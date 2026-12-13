@@ -6,6 +6,7 @@ import {
   EnvelopeCommands,
   EnvelopeQueries,
   ENVELOPE_LIST_PAGE_SIZE,
+  MemberSigning,
   type EnvelopeQuickFilter,
 } from '@signatrak/web/data-access';
 import { ButtonDirective, StatusBadge, TranslatePipe } from '@signatrak/web/ui';
@@ -129,7 +130,24 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
                   <td class="px-4 py-3 text-ink-muted">
                     {{ recipientNames(envelope.recipients) }}
                   </td>
-                  <td class="px-4 py-3"><st-status-badge [status]="envelope.status" /></td>
+                  <td class="px-4 py-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <st-status-badge [status]="envelope.status" />
+                      @if (envelope.canSign) {
+                        <!-- FR-03-064: opens the signing ceremony (FR-04-004). -->
+                        <button
+                          stButton
+                          size="sm"
+                          type="button"
+                          [loading]="signingId() === envelope.id"
+                          [attr.aria-label]="signLabel(envelope.title)"
+                          (click)="sign(envelope.id)"
+                        >
+                          {{ 'action.sign' | t }}
+                        </button>
+                      }
+                    </div>
+                  </td>
                   <td class="px-4 py-3 text-ink-muted">{{ format(envelope.lastActivityAt) }}</td>
                 </tr>
               } @empty {
@@ -190,6 +208,7 @@ export class EnvelopeListPage {
   private readonly queries = inject(EnvelopeQueries);
   private readonly commands = inject(EnvelopeCommands);
   private readonly router = inject(Router);
+  private readonly signing = inject(MemberSigning);
 
   protected readonly envelopes = injectQuery(() => ({
     ...this.queries.list(this.filter(), this.page()),
@@ -214,6 +233,26 @@ export class EnvelopeListPage {
     } finally {
       this.creating.set(false);
     }
+  }
+
+  protected readonly signingId = signal<string | null>(null);
+
+  protected async sign(envelopeId: string): Promise<void> {
+    this.signingId.set(envelopeId);
+    this.createError.set(null);
+    try {
+      const { token } = await this.signing.start(envelopeId);
+      await this.router.navigate(['/firmar', token]);
+    } catch (error) {
+      const m = describeError(error);
+      this.createError.set(translate(m.key, m.params));
+    } finally {
+      this.signingId.set(null);
+    }
+  }
+
+  protected signLabel(title: string): string {
+    return translate('envelopes.signTitle', { titulo: title });
   }
 
   protected toggleQuick(value: EnvelopeQuickFilter): void {

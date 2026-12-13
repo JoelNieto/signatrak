@@ -15,6 +15,7 @@ import {
   describeError,
   EnvelopeCommands,
   EnvelopeLiveUpdates,
+  MemberSigning,
   EnvelopeWorkspaceQueries,
 } from '@signatrak/web/data-access';
 import {
@@ -70,6 +71,12 @@ type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | null;
               </div>
             </div>
             <div class="flex flex-wrap gap-2">
+              @if (env.canSign) {
+                <!-- FR-03-064: the member signs this envelope in the same ceremony (FR-04-004). -->
+                <button stButton type="button" [loading]="busy()" (click)="sign()">
+                  {{ 'action.sign' | t }}
+                </button>
+              }
               @if (can('edit')) {
                 <a stButton [routerLink]="['/sobres', env.id, 'editar']">{{ 'action.edit' | t }}</a>
               }
@@ -339,6 +346,7 @@ export class EnvelopeDetailPage {
   private readonly queries = inject(EnvelopeWorkspaceQueries);
   private readonly commands = inject(EnvelopeCommands);
   private readonly live = inject(EnvelopeLiveUpdates);
+  private readonly signing = inject(MemberSigning);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly workspace = injectQuery(() => this.queries.workspace(this.id()));
@@ -487,6 +495,13 @@ export class EnvelopeDetailPage {
     event.preventDefault();
     const reason = String(new FormData(event.target as HTMLFormElement).get('reason'));
     return this.run(() => this.commands.void(this.id(), reason), translate('detail.voidedNotice'));
+  }
+
+  protected async sign(): Promise<void> {
+    await this.run(async () => {
+      const { token } = await this.signing.start(this.id());
+      await this.router.navigate(['/firmar', token]);
+    });
   }
 
   protected async duplicate(): Promise<void> {

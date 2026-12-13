@@ -5,6 +5,7 @@ import {
   envelopes,
   fields,
   recipients,
+  users,
   type Database,
   type DocumentRow,
   type EnvelopeRow,
@@ -143,6 +144,32 @@ export class EnvelopesService {
         ),
       )
       .orderBy(asc(documents.order));
+  }
+
+  /**
+   * FR-03-064 / FR-04-004: of `envelopeIds`, those the member must sign now:
+   * they are a signer whose turn has started and who has not finished, and the
+   * envelope is Enviado or Visto. Matched by the member's email, as the
+   * ceremony does. API clients never sign.
+   */
+  async signableBy(actor: Actor, envelopeIds: readonly string[]): Promise<Set<string>> {
+    if (actor.kind !== 'member' || envelopeIds.length === 0) return new Set();
+    const rows = await this.db
+      .select({ envelopeId: recipients.envelopeId })
+      .from(recipients)
+      .innerJoin(envelopes, eq(envelopes.id, recipients.envelopeId))
+      .innerJoin(users, eq(users.email, recipients.email))
+      .where(
+        and(
+          eq(recipients.organizationId, actor.organizationId),
+          inArray(recipients.envelopeId, [...envelopeIds]),
+          eq(users.id, actor.userId),
+          eq(recipients.type, 'signer'),
+          inArray(recipients.status, ['sent', 'viewed']),
+          inArray(envelopes.status, ['sent', 'viewed']),
+        ),
+      );
+    return new Set(rows.map((r) => r.envelopeId));
   }
 
   recipientsFor(organizationId: string, envelopeIds: readonly string[]): Promise<RecipientRow[]> {
