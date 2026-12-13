@@ -7,7 +7,13 @@ import {
   type DatabaseExecutor,
 } from '@signatrak/server/db';
 import { DATABASE } from '@signatrak/server/core';
-import { hashAuditEvent, type AuditActor, type AuditEventContent } from './audit-chain';
+import {
+  hashAuditEvent,
+  verifyAuditChain,
+  type AuditActor,
+  type AuditEventContent,
+  type ChainCheck,
+} from './audit-chain';
 import type { EnvelopeAuditEvent } from './audit-events';
 
 export interface RecordAuditEvent {
@@ -29,7 +35,7 @@ export class AuditService {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
 
   async record(tx: DatabaseExecutor, input: RecordAuditEvent): Promise<AuditEventRow> {
-    // Serialize writers per envelope so each event chains to the true latest one.
+    // FR-06-003: serialize writers per envelope so each event chains to the true latest one.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${input.envelopeId}, 0))`);
     const [last] = await tx
       .select({ hash: auditEvents.hash })
@@ -77,4 +83,26 @@ export class AuditService {
       )
       .orderBy(asc(auditEvents.seq));
   }
+
+  /** FR-06-005: whether the envelope's stored events still form an intact chain. */
+  async verify(organizationId: string, envelopeId: string): Promise<ChainCheck> {
+    return verifyChainOf(await this.list(organizationId, envelopeId));
+  }
+}
+
+/** Checks stored rows (oldest first) with the chain rules of `verifyAuditChain`. */
+export function verifyChainOf(rows: readonly AuditEventRow[]): ChainCheck {
+  return verifyAuditChain(
+    rows.map((row) => ({
+      envelopeId: row.envelopeId,
+      type: row.type,
+      actor: row.actor as AuditActor,
+      occurredAt: row.occurredAt,
+      ip: row.ip,
+      userAgent: row.userAgent,
+      payload: (row.payload ?? {}) as Record<string, unknown>,
+      previousHash: row.previousHash,
+      hash: row.hash,
+    })),
+  );
 }

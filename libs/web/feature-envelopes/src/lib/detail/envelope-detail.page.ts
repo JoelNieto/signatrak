@@ -26,7 +26,13 @@ import {
   TranslatePipe,
 } from '@signatrak/web/ui';
 import { LIMITS, panamaDate } from '@signatrak/shared/domain';
-import { formatDateTime, isMessageKey, translate, type MessageKey } from '@signatrak/shared/i18n';
+import {
+  formatDateTime,
+  formatDateTimeUtc,
+  isMessageKey,
+  translate,
+  type MessageKey,
+} from '@signatrak/shared/i18n';
 import type { WorkspaceRecipient } from '../editor/workspace';
 
 type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | null;
@@ -204,16 +210,37 @@ type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | null;
         </section>
 
         @if (env.auditTrail.length > 0) {
-          <section class="flex flex-col gap-3">
-            <h2 class="text-heading-md">{{ 'detail.audit' | t }}</h2>
-            <ol class="flex flex-col gap-2 border-l-2 border-line pl-4 text-body-sm">
-              @for (e of env.auditTrail; track e.id) {
-                <li class="flex flex-wrap gap-x-3">
-                  <span class="text-ink-muted tabular-nums">{{ format(e.occurredAt) }}</span>
-                  <span>{{ auditLabel(e.type) }}</span>
-                  @if (e.recipientId && nameOf(e.recipientId); as who) {
-                    <span class="text-ink-muted">· {{ who }}</span>
-                  }
+          <section class="flex flex-col gap-3" aria-labelledby="audit-heading">
+            <h2 id="audit-heading" class="text-heading-md">{{ 'detail.audit' | t }}</h2>
+            @if (env.auditChainValid === true) {
+              <p class="text-body-sm text-ink-muted">{{ 'audit.chainOk' | t }}</p>
+            } @else if (env.auditChainValid === false) {
+              <p class="text-body-sm text-danger" role="alert">{{ 'audit.chainBroken' | t }}</p>
+            }
+            <!-- FR-06-004: newest first, with actor, Panama and UTC time, IP and device. -->
+            <ol class="flex flex-col gap-3 border-l-2 border-line pl-4 text-body-sm">
+              @for (e of auditNewestFirst(); track e.id) {
+                <li class="flex flex-col gap-0.5" data-audit-event>
+                  <span class="flex flex-wrap gap-x-3">
+                    <span class="text-ink-muted tabular-nums">{{ format(e.occurredAt) }}</span>
+                    <span class="font-medium">{{ auditLabel(e.type) }}</span>
+                    @if (auditActor(e); as who) {
+                      <span class="text-ink-muted">· {{ who }}</span>
+                    }
+                  </span>
+                  <span class="flex flex-wrap gap-x-3 text-caption text-ink-muted">
+                    <span class="tabular-nums">{{
+                      'audit.utc' | t: { fecha: formatUtc(e.occurredAt) }
+                    }}</span>
+                    @if (e.ip) {
+                      <span>{{ 'audit.actor.ip' | t: { ip: e.ip } }}</span>
+                    }
+                    @if (e.userAgent) {
+                      <span class="max-w-full truncate" [title]="e.userAgent">{{
+                        e.userAgent
+                      }}</span>
+                    }
+                  </span>
                 </li>
               }
             </ol>
@@ -435,6 +462,25 @@ export class EnvelopeDetailPage {
   protected auditLabel(type: string): string {
     const key = `audit.${type}`;
     return isMessageKey(key) ? translate(key) : type;
+  }
+
+  protected readonly auditNewestFirst = computed(() =>
+    [...(this.envelope()?.auditTrail ?? [])].reverse(),
+  );
+
+  /** The person who acted, or the recipient the event is about; SignaTrak for system events. */
+  protected auditActor(e: {
+    actorKind: string;
+    actorName?: string | null;
+    recipientId?: string | null;
+  }): string | null {
+    if (e.actorName) return e.actorName;
+    if (e.recipientId) return this.nameOf(e.recipientId);
+    return e.actorKind === 'system' ? translate('audit.actor.system') : null;
+  }
+
+  protected formatUtc(value: string): string {
+    return formatDateTimeUtc(value);
   }
 
   protected nameOf(recipientId: string): string | null {

@@ -287,7 +287,10 @@ describe('download (FR-04-044)', () => {
       sealedPdfStorageKey: `${org.organizationId}/sealed/${e.envelope.id}.pdf`,
       certificateStorageKey: `${org.organizationId}/sealed/${e.envelope.id}-cert.pdf`,
       finalHash: 'f'.repeat(64),
+      certificateHash: 'c'.repeat(64),
       verificationCode: `V-${e.envelope.id}`,
+      sealCertificateFingerprint: 'a'.repeat(64),
+      sealedAt: new Date(),
     });
     expect(await identity.summary({ token: request.token })).toMatchObject({
       params: { sealed: true },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { translate } from './translate';
-import { formatDateTime } from './format';
+import { formatDateTime, formatDateTimeUtc } from './format';
 
 describe('translate', () => {
   it('returns es-PA copy exactly as specified in FRD-03', () => {
@@ -27,5 +27,11 @@ describe('translate', () => {
 describe('formatDateTime', () => {
   it('formats in America/Panama as dd/mm/aaaa HH:mm (XR-02)', () => {
     expect(formatDateTime('2026-12-13T02:05:00Z')).toBe('12/12/2026 21:05');
+  });
+});
+
+describe('formatDateTimeUtc', () => {
+  it('formats the same instant in UTC for the audit trail (XR-02)', () => {
+    expect(formatDateTimeUtc('2026-12-13T02:05:00Z')).toBe('13/12/2026 02:05');
   });
 });

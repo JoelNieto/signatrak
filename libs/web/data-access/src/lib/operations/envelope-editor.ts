@@ -92,8 +92,12 @@ const EnvelopeWorkspaceQuery = graphql(`
         type
         occurredAt
         actorKind
+        actorName
+        ip
+        userAgent
         recipientId
       }
+      auditChainValid
     }
   }
 `);

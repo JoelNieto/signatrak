@@ -158,6 +158,11 @@ export class AuditEventModel {
   @Field(() => String, { description: 'member, signer, api or system' }) actorKind!: string;
   @Field(() => ID, { nullable: true, description: 'The recipient the event is about, if any' })
   recipientId!: string | null;
+  @Field(() => String, { nullable: true, description: 'Who acted, when a person did (FR-06-004)' })
+  actorName!: string | null;
+  @Field(() => String, { nullable: true }) ip!: string | null;
+  @Field(() => String, { nullable: true, description: 'Browser or device of the actor' })
+  userAgent!: string | null;
   @Field(() => String, { description: 'Event details as JSON' }) payloadJson!: string;
   @Field(() => String) hash!: string;
 }
