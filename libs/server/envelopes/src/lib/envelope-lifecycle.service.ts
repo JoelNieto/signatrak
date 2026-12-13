@@ -120,11 +120,11 @@ export class EnvelopeLifecycleService {
         .returning();
 
       // Stored objects are written once under a per-document key and never
-      // overwritten, so the hash taken at processing is the hash at send.
+      // overwritten, so the hash of the stored file is the hash at send.
       for (const doc of docs) {
         await tx
           .update(documents)
-          .set({ hashAtSend: doc.originalHash })
+          .set({ hashAtSend: doc.contentHash })
           .where(eq(documents.id, doc.id));
       }
 
@@ -150,7 +150,8 @@ export class EnvelopeLifecycleService {
           documents: docs.map((d) => ({
             id: d.id,
             name: d.name,
-            sha256: d.originalHash,
+            sha256: d.contentHash,
+            originalSha256: d.originalHash,
             pages: d.pageCount,
           })),
           recipients: people.map((r) => ({
@@ -528,6 +529,7 @@ export class EnvelopeLifecycleService {
             pageCount: d.pageCount,
             pages: d.pages,
             originalHash: d.originalHash,
+            contentHash: d.contentHash,
             hasExistingSignatures: d.hasExistingSignatures,
             processedAt: d.processedAt,
           };
@@ -594,7 +596,7 @@ export class EnvelopeLifecycleService {
       expiryDays: envelope.expiryDays,
       message: envelope.message,
     });
-    if (docs.some((d) => !d.pages || !d.originalHash)) issues.push({ code: 'documentsProcessing' });
+    if (docs.some((d) => !d.pages || !d.contentHash)) issues.push({ code: 'documentsProcessing' });
     return { issues, docs };
   }
 

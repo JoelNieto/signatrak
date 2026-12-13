@@ -13,6 +13,7 @@ import {
 } from '@signatrak/server/db';
 import { DATABASE, RuleViolation, type Actor } from '@signatrak/server/core';
 import { isUuid, LIMITS } from '@signatrak/shared/domain';
+import { translate } from '@signatrak/shared/i18n';
 import { filterConditions, visibleTo, type EnvelopeListFilter } from './envelope-filters';
 
 export interface Page {
@@ -28,10 +29,13 @@ export interface EnvelopePage {
 }
 
 export interface CreateDraftInput {
-  title: string;
+  /** Blank: "Sobre sin título" until the first document names it (FR-03-007). */
+  title?: string;
 }
 
 const MAX_PAGE_SIZE = 100;
+
+export const UNTITLED_ENVELOPE = translate('envelope.untitled');
 
 /**
  * Envelope reads and writes. Transport-agnostic: GraphQL, REST and MCP all call
@@ -82,8 +86,7 @@ export class EnvelopesService {
     if (actor.kind !== 'member') {
       throw new RuleViolation('apiCreatesFromTemplate'); // FRD-08
     }
-    const title = input.title.trim();
-    if (!title) throw new RuleViolation('titleRequired');
+    const title = input.title?.trim() || UNTITLED_ENVELOPE;
     if (title.length > LIMITS.maxTitleLength) {
       throw new RuleViolation('titleTooLong', { max: LIMITS.maxTitleLength });
     }

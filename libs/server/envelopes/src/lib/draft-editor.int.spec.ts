@@ -57,6 +57,7 @@ async function addProcessedDocument(envelopeId: string, name: string, order: num
       pageCount: pages,
       pages: Array.from({ length: pages }, () => LETTER),
       originalHash: 'a'.repeat(64),
+      contentHash: 'a'.repeat(64),
       processedAt: new Date(),
     })
     .returning();

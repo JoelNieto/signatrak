@@ -87,6 +87,8 @@ export const documents = pgTable(
     pages: jsonb('pages').$type<PageSize[]>(),
     /** SHA-256 hex of the uploaded original (FR-03-003). */
     originalHash: text('original_hash'),
+    /** SHA-256 hex of the stored file (the original with forms flattened, FR-03-005). */
+    contentHash: text('content_hash'),
     /** SHA-256 hex at send (FR-03-041). */
     hashAtSend: text('hash_at_send'),
     hasExistingSignatures: boolean('has_existing_signatures').notNull().default(false),

@@ -89,6 +89,7 @@ async function readyDraft(signers: SignerSpec[], opts: { routing?: boolean; cc?:
       pageCount: 1,
       pages: [{ width: 612, height: 792 }],
       originalHash: 'b'.repeat(64),
+      contentHash: 'c'.repeat(64),
       processedAt: new Date(),
     })
     .returning();
@@ -160,7 +161,7 @@ describe('send (FR-03-040..042)', () => {
     expect(envelope.expiresAt?.getTime()).toBeGreaterThan(Date.now() + 29 * 86_400_000);
     expect(notified).toBe(2);
     const [stored] = await db.select().from(documents).where(eq(documents.id, doc.id));
-    expect(stored.hashAtSend).toBe(doc.originalHash);
+    expect(stored.hashAtSend).toBe(doc.contentHash);
 
     // One link per signer, stored only as a hash; Copia gets nothing yet (FR-03-015).
     expect(sent.map((n) => [n.kind, n.to.email])).toEqual([

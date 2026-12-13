@@ -1,5 +1,6 @@
 {
   "app.name": "SignaTrak",
+  "envelope.untitled": "Sobre sin título",
   "envelope.status.draft": "Borrador",
   "envelope.status.sent": "Enviado",
   "envelope.status.viewed": "Visto",
@@ -57,6 +58,7 @@
   "action.addToAllPages": "Agregar a todas las páginas",
   "upload.invalidType": "Solo puedes subir archivos PDF.",
   "upload.encrypted": "Este PDF está protegido con contraseña. Quita la protección y vuelve a subirlo.",
+  "upload.corrupt": "No pudimos leer este PDF. Puede estar dañado; prueba exportarlo de nuevo.",
   "upload.tooLarge": "El archivo supera los 25 MB o las 200 páginas permitidas.",
   "upload.hasSignatures": "Este PDF ya tiene firmas digitales. Al completar el sobre dejarán de ser válidas.",
   "send.missingSignature": "{nombre} necesita al menos un campo de Firma.",
