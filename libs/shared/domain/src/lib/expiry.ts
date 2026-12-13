@@ -26,3 +26,34 @@ export function computeExpiresAt(sentAt: Date, days: number): Date {
 export function isExpired(expiresAt: Date, now: Date = new Date()): boolean {
   return now.getTime() > expiresAt.getTime();
 }
+
+/** The Panama calendar date (YYYY-MM-DD) of an instant. */
+export function panamaDate(instant: Date): string {
+  const local = new Date(instant.getTime() + BUSINESS_UTC_OFFSET_MINUTES * MINUTE_MS);
+  return local.toISOString().slice(0, 10);
+}
+
+/** End of 23:59 America/Panama on a calendar date (YYYY-MM-DD), as a UTC instant. */
+export function endOfPanamaDay(date: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) throw new RangeError(`Expected YYYY-MM-DD, got ${date}`);
+  const [, y, m, d] = match.map(Number);
+  const localMidnight = Date.UTC(y, m - 1, d);
+  if (new Date(localMidnight).getUTCDate() !== d) throw new RangeError(`Invalid date ${date}`);
+  return new Date(localMidnight + DAY_MS - 1 - BUSINESS_UTC_OFFSET_MINUTES * MINUTE_MS);
+}
+
+/**
+ * A new expiry date for a pending envelope (FR-03-054): later than the current
+ * one and within the 120-day maximum counted from today.
+ */
+export function validateExpiryExtension(
+  currentExpiresAt: Date,
+  newDate: string,
+  now: Date = new Date(),
+): 'notLater' | 'tooFar' | null {
+  const next = endOfPanamaDay(newDate);
+  if (next.getTime() <= currentExpiresAt.getTime()) return 'notLater';
+  if (next.getTime() > computeExpiresAt(now, LIMITS.maxExpiryDays).getTime()) return 'tooFar';
+  return null;
+}

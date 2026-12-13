@@ -6,3 +6,5 @@ export * from './lib/expiry';
 export * from './lib/contact';
 export * from './lib/send-validation';
 export * from './lib/sender-actions';
+export * from './lib/fields';
+export * from './lib/signer-colours';

@@ -26,3 +26,24 @@ describe('computeExpiresAt', () => {
     expect(isExpired(expiresAt, new Date('2026-12-14T05:00:00Z'))).toBe(true);
   });
 });
+
+import { endOfPanamaDay, panamaDate, validateExpiryExtension } from './expiry';
+
+describe('Panama calendar helpers', () => {
+  it('converts a calendar date to the end of 23:59 Panama', () => {
+    expect(endOfPanamaDay('2026-12-31').toISOString()).toBe('2027-01-01T04:59:59.999Z');
+    expect(() => endOfPanamaDay('2026-02-30')).toThrow(RangeError);
+  });
+
+  it('reads the Panama date of an instant', () => {
+    expect(panamaDate(new Date('2026-12-13T02:00:00Z'))).toBe('2026-12-12');
+  });
+
+  it('FR-03-054: only extends to a later date within 120 days', () => {
+    const now = new Date('2026-12-13T15:00:00Z');
+    const current = endOfPanamaDay('2026-12-20');
+    expect(validateExpiryExtension(current, '2026-12-19', now)).toBe('notLater');
+    expect(validateExpiryExtension(current, '2027-01-05', now)).toBeNull();
+    expect(validateExpiryExtension(current, '2027-06-01', now)).toBe('tooFar');
+  });
+});

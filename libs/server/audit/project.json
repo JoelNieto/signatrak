@@ -1,0 +1,9 @@
+{
+  "name": "server-audit",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/server/audit/src",
+  "projectType": "library",
+  "tags": ["scope:api", "type:util"],
+  "// targets": "to see all targets run: nx show project server-audit --web",
+  "targets": {}
+}
