@@ -12,7 +12,8 @@
         "command": "vitest run --config=vitest.integration.config.mts",
         "cwd": "{projectRoot}"
       },
-      "cache": false
+      "cache": false,
+      "parallelism": false
     }
   }
 }

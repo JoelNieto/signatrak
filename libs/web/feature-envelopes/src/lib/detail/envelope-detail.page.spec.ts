@@ -1,7 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EnvelopeLiveUpdates, GraphqlClient, provideDataAccess } from '@signatrak/web/data-access';
+import {
+  EnvelopeLiveUpdates,
+  GraphqlClient,
+  MemberSigning,
+  provideDataAccess,
+} from '@signatrak/web/data-access';
+import { Router } from '@angular/router';
 import { EnvelopeDetailPage } from './envelope-detail.page';
 
 const envelope = {
@@ -22,6 +28,7 @@ const envelope = {
   voidReason: null,
   lastActivityAt: '2026-12-13T02:05:00Z',
   draftDeletesAt: null,
+  canSign: false,
   allowedActions: ['remind', 'correctRecipient', 'extendExpiry', 'void', 'duplicate'],
   sendIssues: [],
   documents: [],
@@ -82,6 +89,7 @@ const envelope = {
 
 describe('EnvelopeDetailPage', () => {
   const request = vi.fn();
+  const startSigning = vi.fn();
 
   beforeAll(() => {
     // jsdom has no modal dialogs.
@@ -111,6 +119,7 @@ describe('EnvelopeDetailPage', () => {
         }),
         { provide: GraphqlClient, useValue: { request } },
         { provide: EnvelopeLiveUpdates, useValue: { watch: vi.fn() } },
+        { provide: MemberSigning, useValue: { start: startSigning } },
       ],
     });
   });
@@ -178,5 +187,32 @@ describe('EnvelopeDetailPage', () => {
         reason: 'El cliente pidió cambios',
       }),
     );
+  });
+
+  it('FR-03-064: a member who must sign sees "Firmar", which opens their ceremony (FR-04-004)', async () => {
+    const base = request.getMockImplementation();
+    request.mockImplementation((doc, variables) =>
+      Promise.resolve(base?.(doc, variables)).then((r) =>
+        r && 'envelope' in r ? { envelope: { ...envelope, canSign: true } } : r,
+      ),
+    );
+    startSigning.mockResolvedValue({ token: 'tok.1.sig', verified: true });
+    const fixture = await render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Firmar',
+    );
+    expect(button).toBeDefined();
+    button?.click();
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/firmar', 'tok.1.sig']));
+    expect(startSigning).toHaveBeenCalledWith('e1');
+  });
+
+  it('FR-03-064: no "Firmar" when the member has nothing to sign', async () => {
+    const fixture = await render();
+    const labels = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(labels).not.toContain('Firmar');
   });
 });

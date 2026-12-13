@@ -10,14 +10,22 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { TranslatePipe } from '@signatrak/web/ui';
-import { SigningApi, SigningApiError, type LinkSummary, type SignerEnvelope } from './signing-api';
+import { ButtonDirective, TranslatePipe } from '@signatrak/web/ui';
+import {
+  SigningApi,
+  SigningApiError,
+  type FinishResult,
+  type LinkSummary,
+  type SignerEnvelope,
+} from './signing-api';
 import { errorMessage, linkMessage, type Message } from './signing-messages';
 import { StepIndicator, type CeremonyStep } from './steps/step-indicator';
 import { WelcomeStep } from './steps/welcome.step';
 import { VerifyStep } from './steps/verify.step';
 import { ConsentStep } from './steps/consent.step';
 import { UnavailableView } from './steps/unavailable.view';
+import { DoneView, type DoneState } from './steps/done.view';
+import { DocumentStep } from './document/document.step';
 
 type View =
   | { kind: 'loading' }
@@ -25,13 +33,15 @@ type View =
   | { kind: 'welcome' }
   | { kind: 'verify' }
   | { kind: 'consent' }
-  | { kind: 'document' };
+  | { kind: 'document' }
+  | { kind: 'done'; state: DoneState };
 
 const STEP_OF: Partial<Record<View['kind'], CeremonyStep>> = {
   welcome: 'verify',
   verify: 'verify',
   consent: 'consent',
   document: 'review',
+  done: 'done',
 };
 
 /**
@@ -44,7 +54,17 @@ const STEP_OF: Partial<Record<View['kind'], CeremonyStep>> = {
 @Component({
   selector: 'st-signing-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, StepIndicator, WelcomeStep, VerifyStep, ConsentStep, UnavailableView],
+  imports: [
+    ButtonDirective,
+    TranslatePipe,
+    StepIndicator,
+    WelcomeStep,
+    VerifyStep,
+    ConsentStep,
+    UnavailableView,
+    DocumentStep,
+    DoneView,
+  ],
   providers: [SigningApi],
   template: `
     <div class="flex min-h-dvh flex-col bg-surface-sunken">
@@ -65,13 +85,33 @@ const STEP_OF: Partial<Record<View['kind'], CeremonyStep>> = {
         @if (step(); as s) {
           <st-step-indicator class="mb-4 block" [step]="s" />
         }
-        <section class="rounded-lg border border-line bg-surface p-5 sm:p-8" aria-live="polite">
+        <section class="rounded-lg border border-line bg-surface p-5 sm:p-8">
           @switch (view().kind) {
             @case ('loading') {
               <p class="text-body text-ink-muted" role="status">{{ 'signing.loading' | t }}</p>
             }
             @case ('unavailable') {
-              <st-unavailable-view [message]="unavailableMessage()!" />
+              <st-unavailable-view [message]="unavailableMessage()!">
+                @if (sealedCopyOffered()) {
+                  <!-- FR-04-003 "Descargar": already signed and sealed; a fresh code first (FRD-04 "Decisions"). -->
+                  <p class="mt-3 text-body">{{ 'sign.downloadVerify' | t }}</p>
+                  @if (error(); as e) {
+                    <p class="mt-3 text-body-sm text-danger" role="alert">
+                      {{ e.key | t: e.params }}
+                    </p>
+                  }
+                  <button
+                    stButton
+                    size="lg"
+                    type="button"
+                    class="mt-5 w-full sm:w-auto"
+                    [loading]="busy()"
+                    (click)="startSealedCopy()"
+                  >
+                    {{ 'sign.sendCode' | t }}
+                  </button>
+                }
+              </st-unavailable-view>
             }
             @case ('welcome') {
               <st-welcome-step
@@ -99,15 +139,20 @@ const STEP_OF: Partial<Record<View['kind'], CeremonyStep>> = {
               <st-consent-step [busy]="busy()" [error]="error()" (accept)="consent()" />
             }
             @case ('document') {
-              <h1 class="text-heading-md outline-none" tabindex="-1" data-step-heading>
-                {{ envelope()?.title }}
-              </h1>
-              <p class="mt-3 text-body" role="status">{{ 'sign.documentReady' | t }}</p>
-              @if (envelope()?.message; as m) {
-                <p class="mt-4 whitespace-pre-line rounded-md bg-surface-raised p-4 text-body">
-                  {{ m }}
-                </p>
-              }
+              <st-document-step
+                [envelope]="envelope()!"
+                (envelopeChange)="envelope.set($event)"
+                (finished)="onFinished($event)"
+                (declined)="show({ kind: 'done', state: 'declined' })"
+                (failed)="fail($event)"
+              />
+            }
+            @case ('done') {
+              <st-done-view
+                [state]="doneState()!"
+                [senderName]="envelope()?.senderName ?? ''"
+                [downloadUrl]="downloadUrl()"
+              />
             }
           }
         </section>
@@ -143,7 +188,30 @@ export class SigningPage {
   protected readonly organizationName = computed(
     () => this.envelope()?.organizationName ?? this.ready()?.organizationName ?? '',
   );
-  protected readonly step = computed(() => STEP_OF[this.view().kind] ?? null);
+  protected readonly step = computed<CeremonyStep | null>(() => {
+    const kind = this.view().kind;
+    if (kind === 'document' && this.envelope()?.progress.canFinish) return 'sign';
+    return STEP_OF[kind] ?? null;
+  });
+  protected readonly doneState = computed(() => {
+    const v = this.view();
+    return v.kind === 'done' ? v.state : null;
+  });
+  /** Signed and sealed: the link may still fetch the sealed copy after a new code. */
+  protected readonly sealedCopyOffered = computed(() => {
+    const s = this.summary();
+    return (
+      this.view().kind === 'unavailable' &&
+      s?.state === 'unavailable' &&
+      s.problem === 'signed' &&
+      s.params['sealed'] === true
+    );
+  });
+  private readonly sealedCopy = signal(false);
+  protected readonly downloadUrl = computed(() => {
+    this.token();
+    return this.api.downloadUrl();
+  });
   protected readonly unavailableMessage = computed(() => {
     const v = this.view();
     return v.kind === 'unavailable' ? v.message : null;
@@ -200,7 +268,8 @@ export class SigningPage {
     this.error.set(null);
     try {
       await this.api.verify(code);
-      await this.openEnvelope();
+      if (this.sealedCopy()) this.show({ kind: 'done', state: 'sealed' });
+      else await this.openEnvelope();
     } catch (error) {
       this.fail(error);
     } finally {
@@ -234,21 +303,42 @@ export class SigningPage {
    * ended session goes back to the code (FR-04-011); anything else is shown
    * on the current step.
    */
-  private fail(error: unknown): void {
+  protected fail(error: unknown): void {
     if (error instanceof SigningApiError && error.linkProblem) {
       this.show({ kind: 'unavailable', message: linkMessage(error.linkProblem, error.params) });
       return;
     }
     if (error instanceof SigningApiError && error.reason === 'sessionRequired') {
       this.error.set({ key: 'sign.sessionExpired' });
-      this.show({ kind: 'welcome' });
+      const s = this.summary();
+      if (s?.state === 'unavailable') {
+        this.show({ kind: 'unavailable', message: linkMessage(s.problem, s.params) });
+      } else {
+        this.show({ kind: 'welcome' });
+      }
       return;
     }
     this.error.set(errorMessage(error));
   }
 
+  /** FR-04-044: what the completion screen can offer right now. */
+  protected onFinished(result: FinishResult): void {
+    const state: DoneState = !result.envelopeCompleted
+      ? 'waiting'
+      : result.sealed
+        ? 'sealed'
+        : 'sealing';
+    this.show({ kind: 'done', state });
+  }
+
+  /** The sealed copy of an envelope the signer already signed (FRD-04 "Decisions"). */
+  protected startSealedCopy(): Promise<void> {
+    this.sealedCopy.set(true);
+    return this.sendCode('verify');
+  }
+
   /** Moves to a view and puts focus on its heading for screen readers (FR-04-051). */
-  private show(view: View): void {
+  protected show(view: View): void {
     const changed = view.kind !== this.view().kind;
     this.view.set(view);
     if (!changed) return;

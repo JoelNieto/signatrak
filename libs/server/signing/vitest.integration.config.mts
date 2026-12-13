@@ -15,6 +15,9 @@ export default defineConfig(() => ({
     include: ['src/**/*.int.spec.ts'],
     globalSetup: ['../db/testing/global-setup.mts'],
     testTimeout: 20_000,
+    // The scheduled-job specs move the clock days ahead across the whole database,
+    // so integration files must not run at the same time.
+    fileParallelism: false,
     reporters: ['default'],
   },
 }));

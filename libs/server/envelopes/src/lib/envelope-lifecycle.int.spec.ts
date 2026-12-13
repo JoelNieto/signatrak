@@ -399,3 +399,54 @@ describe('duplicate (FR-03-056)', () => {
     });
   });
 });
+
+describe('signableBy (FR-03-064)', () => {
+  const owner = (): Actor => ({
+    kind: 'member',
+    userId: org.owner.id,
+    organizationId: org.organizationId,
+    role: 'owner',
+  });
+
+  it('is true only for a member signer whose turn has started, in their own organization', async () => {
+    const { draft, doc } = await readyDraft([{ name: 'Ana', order: 1 }], { routing: true });
+    const mine = await editor.addRecipient(member(), draft.id, {
+      type: 'signer',
+      name: org.owner.name,
+      email: org.owner.email,
+      routingOrder: 2,
+    });
+    await editor.upsertFields(member(), draft.id, [
+      {
+        documentId: doc.id,
+        recipientId: mine.id,
+        type: 'signature',
+        page: 1,
+        x: 50,
+        y: 500,
+        width: 165,
+        height: 57,
+      },
+    ]);
+    expect(await envelopesService.signableBy(owner(), [draft.id])).toEqual(new Set());
+
+    await lifecycle.send(member(), draft.id, 'signable-key-1');
+    // Turn 2 has not started yet.
+    expect(await envelopesService.signableBy(owner(), [draft.id])).toEqual(new Set());
+
+    await db.update(recipients).set({ status: 'sent' }).where(eq(recipients.id, mine.id));
+    expect(await envelopesService.signableBy(owner(), [draft.id])).toEqual(new Set([draft.id]));
+    // The sender is not a signer; other tenants and API clients never sign.
+    expect(await envelopesService.signableBy(member(), [draft.id])).toEqual(new Set());
+    expect(await envelopesService.signableBy(outsider(), [draft.id])).toEqual(new Set());
+    expect(
+      await envelopesService.signableBy(
+        { kind: 'api', apiKeyId: 'k', organizationId: org.organizationId, scopes: [] },
+        [draft.id],
+      ),
+    ).toEqual(new Set());
+
+    await db.update(recipients).set({ status: 'signed' }).where(eq(recipients.id, mine.id));
+    expect(await envelopesService.signableBy(owner(), [draft.id])).toEqual(new Set());
+  });
+});

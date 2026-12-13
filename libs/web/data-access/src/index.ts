@@ -7,3 +7,4 @@ export type * from './lib/gql/graphql';
 export * from './lib/operations/envelope-editor';
 export * from './lib/uploads';
 export * from './lib/errors';
+export * from './lib/member-signing';

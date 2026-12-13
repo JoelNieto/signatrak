@@ -26,6 +26,7 @@ const ENVELOPE = {
   consented: false,
   documents: [],
   fields: [],
+  // Nothing to fill: "Finalizar firma" is available straight away.
   signatures: [],
   progress: { order: [], total: 0, completed: 0, next: null, canFinish: true },
 };
@@ -115,7 +116,7 @@ describe('SigningPage (FRD-04 entry)', () => {
     buttonWith('Continuar').click();
     http.expectOne(`${BASE}/consent`).flush({ consented: true });
     await render();
-    expect(text()).toContain('Identidad confirmada. Ya puede revisar el documento.');
+    expect(text()).toContain('Finalizar firma');
     expect(document.activeElement?.hasAttribute('data-step-heading')).toBe(true);
   });
 
@@ -146,6 +147,75 @@ describe('SigningPage (FRD-04 entry)', () => {
     await settle();
     http.expectOne(`${BASE}/envelope`).flush({ ...ENVELOPE, consented: true });
     await render();
-    expect(text()).toContain('Identidad confirmada');
+    expect(text()).toContain('Finalizar firma');
+  });
+
+  const openDocument = async () => {
+    http.expectOne(BASE).flush({ ...READY, verified: true });
+    await settle();
+    http.expectOne(`${BASE}/envelope`).flush({ ...ENVELOPE, consented: true });
+    await render();
+  };
+
+  it('FR-04-044, AC-04-09: finishing before the others shows sign.doneWaiting', async () => {
+    await openDocument();
+    expect(text()).toContain('Paso 4 de 5: Firmar');
+    buttonWith('Finalizar firma').click();
+    http.expectOne(`${BASE}/finish`).flush({ envelopeCompleted: false, sealed: false });
+    await render();
+    expect(text()).toContain('Listo. Su firma quedó registrada.');
+    expect(text()).toContain('Le enviaremos una copia por correo cuando todos firmen.');
+    expect(el('main').querySelector('a[href$="/download"]')).toBeNull();
+  });
+
+  it('FR-04-044: the last signer is told the document is being sealed', async () => {
+    await openDocument();
+    buttonWith('Finalizar firma').click();
+    http.expectOne(`${BASE}/finish`).flush({ envelopeCompleted: true, sealed: false });
+    await render();
+    expect(text()).toContain('Estamos sellando el documento');
+  });
+
+  it('FR-04-011: an ended session sends the signer back for a new code', async () => {
+    await openDocument();
+    buttonWith('Finalizar firma').click();
+    http
+      .expectOne(`${BASE}/finish`)
+      .flush({ reason: 'sessionRequired' }, { status: 401, statusText: 'Unauthorized' });
+    await render();
+    expect(text()).toContain('Su sesión terminó por inactividad.');
+    expect(buttonWith('Enviar código')).toBeTruthy();
+  });
+
+  it('FR-04-003 "Descargar": a signed and sealed link offers the copy after a new code', async () => {
+    http
+      .expectOne(BASE)
+      .flush({ state: 'unavailable', problem: 'signed', params: { sealed: true } });
+    await render();
+    expect(text()).toContain('Usted ya firmó este sobre.');
+    buttonWith('Enviar código').click();
+    http
+      .expectOne(`${BASE}/code`)
+      .flush({ channel: 'email', destination: READY.destination, resendInSeconds: 60 });
+    await render();
+    const input = el<HTMLInputElement>('input[autocomplete="one-time-code"]');
+    input.value = '123456';
+    input.dispatchEvent(new Event('input'));
+    el<HTMLFormElement>('form').dispatchEvent(new Event('submit'));
+    http.expectOne(`${BASE}/verify`).flush({ verified: true });
+    await render();
+    expect(text()).toContain('Todos firmaron y el documento está sellado.');
+    expect(el<HTMLAnchorElement>('a[href$="/download"]').getAttribute('href')).toBe(
+      `${BASE}/download`,
+    );
+  });
+
+  it('a signed link that is not sealed yet offers nothing', async () => {
+    http
+      .expectOne(BASE)
+      .flush({ state: 'unavailable', problem: 'signed', params: { sealed: false } });
+    await render();
+    expect(text()).toContain('Usted ya firmó este sobre.');
+    expect(text()).not.toContain('Enviar código');
   });
 });

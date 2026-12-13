@@ -40,6 +40,24 @@ export function errorMessage(error: unknown): Message {
       };
     case 'sessionRequired':
       return { key: 'sign.sessionExpired' };
+    case 'consentRequired':
+      return { key: 'sign.consentRequired' };
+    case 'fieldsIncomplete':
+      return { key: 'sign.fieldsIncomplete' };
+    case 'documentChanged':
+      return { key: 'sign.documentChanged' };
+    case 'notSealed':
+      return { key: 'sign.notSealed' };
+    case 'textTooLong':
+      return { key: 'sign.textTooLong', params: { max: Number(p['max'] ?? 0) } };
+    case 'signatureEmpty':
+      return { key: 'sign.adopt.drawEmpty' };
+    case 'signatureTooLarge':
+      return { key: 'sign.adopt.tooLarge' };
+    case 'signatureInvalidType':
+      return { key: 'sign.adopt.wrongType' };
+    case 'invalidTypedSignature':
+      return { key: 'sign.adopt.typeTooLong', params: { max: Number(p['max'] ?? 0) } };
     default:
       return { key: 'sign.error' };
   }

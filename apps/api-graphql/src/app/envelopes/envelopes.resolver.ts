@@ -112,6 +112,16 @@ export class EnvelopesResolver {
     return canManage(actor, envelope) ? allowedSenderActions(envelope.status) : [];
   }
 
+  /** FR-03-064: the member must sign this envelope now; the app shows "Firmar". */
+  @ResolveField(() => Boolean)
+  canSign(
+    @Parent() envelope: EnvelopeRow,
+    @CurrentActor() actor: Actor,
+    @Context() ctx: GqlContext,
+  ) {
+    return ctx.loaders(this.service, actor).signableByActor.load(envelope.id);
+  }
+
   /** BR-03-12: when an untouched draft will be deleted; the app warns 7 days before. */
   @ResolveField(() => Date, { nullable: true })
   draftDeletesAt(@Parent() envelope: EnvelopeRow) {

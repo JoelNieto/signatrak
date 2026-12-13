@@ -35,6 +35,7 @@ const EnvelopeWorkspaceQuery = graphql(`
       lastActivityAt
       draftDeletesAt
       allowedActions
+      canSign
       sendIssues {
         code
         recipientId

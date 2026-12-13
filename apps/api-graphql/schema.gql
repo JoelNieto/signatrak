@@ -54,6 +54,7 @@ type Document {
 type Envelope {
   allowedActions: [SenderAction!]!
   auditTrail: [AuditEvent!]!
+  canSign: Boolean!
   completedAt: DateTime
   createdAt: DateTime!
   documents: [Document!]!

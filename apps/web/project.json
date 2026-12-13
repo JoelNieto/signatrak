@@ -18,6 +18,21 @@
           {
             "glob": "**/*",
             "input": "apps/web/public"
+          },
+          {
+            "glob": "*-latin-400-normal.woff2",
+            "input": "node_modules/@fontsource/dancing-script/files",
+            "output": "fonts"
+          },
+          {
+            "glob": "*-latin-400-normal.woff2",
+            "input": "node_modules/@fontsource/caveat/files",
+            "output": "fonts"
+          },
+          {
+            "glob": "*-latin-400-normal.woff2",
+            "input": "node_modules/@fontsource/great-vibes/files",
+            "output": "fonts"
           }
         ],
         "styles": ["apps/web/src/styles.css"]

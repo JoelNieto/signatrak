@@ -25,6 +25,10 @@ export function createEnvelopeLoaders(service: EnvelopesService, actor: Actor) {
     fieldsByEnvelope: new DataLoader<string, FieldRow[]>(async (ids) =>
       groupBy(await service.fieldsFor(org, ids), (r) => r.envelopeId, ids),
     ),
+    signableByActor: new DataLoader<string, boolean>(async (ids) => {
+      const signable = await service.signableBy(actor, ids);
+      return ids.map((id) => signable.has(id));
+    }),
   };
 }
 
