@@ -6,3 +6,5 @@ export * from './lib/envelope-access';
 export * from './lib/draft-editor.service';
 export * from './lib/envelope-lifecycle.service';
 export * from './lib/documents.service';
+export * from './lib/envelope-jobs.service';
+export * from './lib/notifications';

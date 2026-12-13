@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { Module } from '@nestjs/common';
 import { GraphQLModule } from '@nestjs/graphql';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo';
 import depthLimit from 'graphql-depth-limit';
 import { CoreModule } from '@signatrak/server/core';
@@ -13,6 +14,7 @@ import { EnvelopesResolver } from './envelopes/envelopes.resolver';
 import { EnvelopeMutationsResolver } from './envelopes/envelope-mutations.resolver';
 import { AuditModule } from '@signatrak/server/audit';
 import { EnvelopeEvents } from './envelopes/envelope-events';
+import { EnvelopeScheduler } from './jobs/envelope-scheduler';
 
 const isProduction = process.env['NODE_ENV'] === 'production';
 
@@ -24,6 +26,7 @@ const MAX_QUERY_DEPTH = 8;
     CoreModule,
     EnvelopesModule,
     AuditModule,
+    ScheduleModule.forRoot(),
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
       autoSchemaFile: join(process.cwd(), 'apps/api-graphql/schema.gql'),
@@ -42,6 +45,12 @@ const MAX_QUERY_DEPTH = 8;
     }),
   ],
   controllers: [HealthController],
-  providers: [ComplexityPlugin, EnvelopesResolver, EnvelopeMutationsResolver, EnvelopeEvents],
+  providers: [
+    ComplexityPlugin,
+    EnvelopesResolver,
+    EnvelopeMutationsResolver,
+    EnvelopeEvents,
+    EnvelopeScheduler,
+  ],
 })
 export class AppModule {}

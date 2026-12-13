@@ -13,7 +13,7 @@ import {
 import { ActorGuard, CurrentActor, type Actor } from '@signatrak/server/core';
 import { canManage, EnvelopeLifecycleService, EnvelopesService } from '@signatrak/server/envelopes';
 import { AuditService } from '@signatrak/server/audit';
-import { allowedSenderActions } from '@signatrak/shared/domain';
+import { allowedSenderActions, LIMITS } from '@signatrak/shared/domain';
 import type { EnvelopeRow } from '@signatrak/server/db';
 import type { GqlContext } from '../common/gql-context';
 import {
@@ -94,6 +94,13 @@ export class EnvelopesResolver {
   @ResolveField(() => [SenderActionEnum])
   allowedActions(@Parent() envelope: EnvelopeRow, @CurrentActor() actor: Actor) {
     return canManage(actor, envelope) ? allowedSenderActions(envelope.status) : [];
+  }
+
+  /** BR-03-12: when an untouched draft will be deleted; the app warns 7 days before. */
+  @ResolveField(() => Date, { nullable: true })
+  draftDeletesAt(@Parent() envelope: EnvelopeRow) {
+    if (envelope.status !== 'draft') return null;
+    return new Date(envelope.updatedAt.getTime() + LIMITS.draftRetentionDays * 86_400_000);
   }
 
   /** FR-03-033 / FR-03-040: what blocks sending a draft. Empty once sent. */

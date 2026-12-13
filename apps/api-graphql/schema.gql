@@ -57,6 +57,7 @@ type Envelope {
   completedAt: DateTime
   createdAt: DateTime!
   documents: [Document!]!
+  draftDeletesAt: DateTime
   expiresAt: DateTime
   expiryDays: Int!
   fields: [Field!]!

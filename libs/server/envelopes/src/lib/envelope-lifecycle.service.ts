@@ -41,8 +41,8 @@ import {
   validateForSend,
   type SendIssue,
 } from '@signatrak/shared/domain';
-import { translate } from '@signatrak/shared/i18n';
 import { auditActorFor, lockEnvelopeFor } from './envelope-access';
+import { signingRequest } from './notifications';
 
 export interface SendResult {
   envelope: EnvelopeRow;
@@ -199,7 +199,7 @@ export class EnvelopeLifecycleService {
         actor: { kind: 'system' },
         payload: { recipientId: r.id, name: r.name, email: r.email, routingOrder: r.routingOrder },
       });
-      outbox.push(this.signingRequest('signing_request', envelope, r, link.url, senderName));
+      outbox.push(signingRequest('signing_request', envelope, r, link.url, senderName));
     }
     return due.length;
   }
@@ -242,7 +242,7 @@ export class EnvelopeLifecycleService {
       });
       const link = this.links.linkFor(recipient.id, recipient.tokenVersion);
       outbox.push(
-        this.signingRequest(
+        signingRequest(
           'reminder',
           envelope,
           recipient,
@@ -336,7 +336,7 @@ export class EnvelopeLifecycleService {
       await this.updateDerivedStatus(tx, envelope, others);
       if (link) {
         outbox.push(
-          this.signingRequest(
+          signingRequest(
             'signing_request',
             envelope,
             updated,
@@ -643,27 +643,6 @@ export class EnvelopeLifecycleService {
       .from(users)
       .where(eq(users.id, senderId));
     return sender?.name ?? '';
-  }
-
-  private signingRequest(
-    kind: 'signing_request' | 'reminder',
-    envelope: EnvelopeRow,
-    r: RecipientRow,
-    signingUrl: string,
-    senderName: string,
-  ): EnvelopeNotification {
-    return {
-      kind,
-      envelopeId: envelope.id,
-      envelopeTitle: envelope.title,
-      // FR-03-030: the default subject when the sender left it empty.
-      subject: envelope.subject ?? translate('send.defaultSubject', { titulo: envelope.title }),
-      message: envelope.message,
-      senderName,
-      to: { recipientId: r.id, name: r.name, email: r.email, phone: r.phone },
-      signingUrl,
-      expiresAt: envelope.expiresAt,
-    };
   }
 
   /** Delivery failures never undo a committed action; they are logged for retry (FRD-07). */
