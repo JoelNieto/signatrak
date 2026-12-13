@@ -5,6 +5,7 @@ import { DATABASE, SERVER_ENV } from './tokens';
 import { StorageService } from './storage.service';
 import { ActorGuard } from './actor.guard';
 import { LoggingNotifier, Notifier } from './notifier';
+import { SigningLinks } from './signing-links';
 
 const DATABASE_HANDLE = Symbol('DATABASE_HANDLE');
 
@@ -25,9 +26,10 @@ const DATABASE_HANDLE = Symbol('DATABASE_HANDLE');
     },
     StorageService,
     ActorGuard,
+    SigningLinks,
     { provide: Notifier, useFactory: () => new LoggingNotifier() },
   ],
-  exports: [SERVER_ENV, DATABASE, StorageService, ActorGuard, Notifier],
+  exports: [SERVER_ENV, DATABASE, StorageService, ActorGuard, Notifier, SigningLinks],
 })
 export class CoreModule implements OnApplicationShutdown {
   constructor(@Inject(DATABASE_HANDLE) private readonly handle: DatabaseHandle) {}

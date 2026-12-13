@@ -27,7 +27,8 @@ export async function lockEnvelopeFor(
   tx: Transaction,
   actor: Actor,
   envelopeId: string,
-  action: SenderAction,
+  /** null: any status (the caller checks it itself). */
+  action: SenderAction | null,
 ): Promise<EnvelopeRow> {
   if (!isUuid(envelopeId)) throw new NotFoundException();
   const [row] = await tx
@@ -37,8 +38,9 @@ export async function lockEnvelopeFor(
     .for('update', { of: envelopes });
   if (!row) throw new NotFoundException();
   if (!canManage(actor, row)) throw new ForbiddenException();
-  if (!canSenderDo(row.status, action)) {
-    throw new StateConflict(row.status === 'draft' ? 'envelopeIsDraft' : 'envelopeNotDraft', {
+  if (action && !canSenderDo(row.status, action)) {
+    const draftOnly = action === 'edit' || action === 'delete' || action === 'send';
+    throw new StateConflict(draftOnly ? 'envelopeNotDraft' : 'actionNotAllowed', {
       status: row.status,
       action,
     });

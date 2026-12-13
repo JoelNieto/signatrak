@@ -25,7 +25,9 @@ export type SendIssue =
   | { code: 'duplicateSigner'; recipientId: string; email: string }
   | { code: 'missingSignature'; recipientId: string; nombre: string }
   | { code: 'invalidExpiry'; min: number; max: number }
-  | { code: 'messageTooLong'; max: number };
+  | { code: 'messageTooLong'; max: number }
+  /** A document is still being processed (FR-03-003); added by the server. */
+  | { code: 'documentsProcessing' };
 
 /**
  * Lists everything that blocks sending a draft (FR-03-040, BR-03-01/03/04/05).

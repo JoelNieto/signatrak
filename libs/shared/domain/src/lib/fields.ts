@@ -36,11 +36,7 @@ export interface FieldPlacement {
 }
 
 export type FieldIssue =
-  | 'pageOutOfRange'
-  | 'outsidePage'
-  | 'tooSmall'
-  | 'labelRequired'
-  | 'invalidMaxLength';
+  'pageOutOfRange' | 'outsidePage' | 'tooSmall' | 'labelRequired' | 'invalidMaxLength';
 
 /** Checks one field against its page (FR-03-022, FR-03-023, FR-03-025). Empty = valid. */
 export function validateFieldPlacement(
@@ -68,7 +64,9 @@ export function validateFieldPlacement(
     if (!field.label?.trim()) issues.push('labelRequired');
     if (
       field.maxLength != null &&
-      (!Number.isInteger(field.maxLength) || field.maxLength < 1 || field.maxLength > MAX_TEXT_FIELD_LENGTH)
+      (!Number.isInteger(field.maxLength) ||
+        field.maxLength < 1 ||
+        field.maxLength > MAX_TEXT_FIELD_LENGTH)
     ) {
       issues.push('invalidMaxLength');
     }

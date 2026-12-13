@@ -1,6 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { asc, desc, eq, sql } from 'drizzle-orm';
-import { auditEvents, type AuditEventRow, type Database, type DatabaseExecutor } from '@signatrak/server/db';
+import {
+  auditEvents,
+  type AuditEventRow,
+  type Database,
+  type DatabaseExecutor,
+} from '@signatrak/server/db';
 import { DATABASE } from '@signatrak/server/core';
 import { hashAuditEvent, type AuditActor, type AuditEventContent } from './audit-chain';
 import type { EnvelopeAuditEvent } from './audit-events';
@@ -67,7 +72,9 @@ export class AuditService {
     return this.db
       .select()
       .from(auditEvents)
-      .where(sql`${auditEvents.organizationId} = ${organizationId} and ${auditEvents.envelopeId} = ${envelopeId}`)
+      .where(
+        sql`${auditEvents.organizationId} = ${organizationId} and ${auditEvents.envelopeId} = ${envelopeId}`,
+      )
       .orderBy(asc(auditEvents.seq));
   }
 }

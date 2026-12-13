@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { validateFieldPlacement } from './fields';
 import { nextSignerColour } from './signer-colours';
 
-const letter = [{ width: 612, height: 792 }, { width: 612, height: 792 }];
+const letter = [
+  { width: 612, height: 792 },
+  { width: 612, height: 792 },
+];
 const sig = { type: 'signature' as const, page: 2, x: 400, y: 700, width: 165, height: 57 };
 
 describe('validateFieldPlacement', () => {

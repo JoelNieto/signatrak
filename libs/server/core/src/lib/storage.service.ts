@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  CopyObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
   PutObjectCommand,
@@ -58,6 +59,17 @@ export class StorageService {
     );
   }
 
+  copyObject(sourceKey: string, targetKey: string): Promise<unknown> {
+    return this.client.send(
+      new CopyObjectCommand({
+        Bucket: this.env.S3_BUCKET,
+        CopySource: `${this.env.S3_BUCKET}/${encodeURIComponent(sourceKey).replace(/%2F/g, '/')}`,
+        Key: targetKey,
+        ServerSideEncryption: 'AES256',
+      }),
+    );
+  }
+
   /** Deletes objects in batches of 1,000 (the S3 maximum per request). */
   async deleteObjects(keys: readonly string[]): Promise<void> {
     for (let i = 0; i < keys.length; i += 1000) {
@@ -73,6 +85,11 @@ export class StorageService {
 
 export function uploadKey(organizationId: string, uploadId: string): string {
   return `${organizationId}/uploads/${uploadId}.pdf`;
+}
+
+/** Where a processed document lives. Written once and never overwritten (see SendService). */
+export function documentKey(organizationId: string, documentId: string): string {
+  return `${organizationId}/documents/${documentId}.pdf`;
 }
 
 export function isKeyInOrganization(key: string, organizationId: string): boolean {
