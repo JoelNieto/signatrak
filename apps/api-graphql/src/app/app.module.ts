@@ -1,0 +1,44 @@
+import { join } from 'node:path';
+import { Module } from '@nestjs/common';
+import { GraphQLModule } from '@nestjs/graphql';
+import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo';
+import depthLimit from 'graphql-depth-limit';
+import { CoreModule } from '@signatrak/server/core';
+import { EnvelopesModule } from '@signatrak/server/envelopes';
+import { HealthController } from './common/health.controller';
+import { ComplexityPlugin } from './common/complexity.plugin';
+import { createGqlContext } from './common/gql-context';
+import { formatGraphqlError } from './common/format-error';
+import { EnvelopesResolver } from './envelopes/envelopes.resolver';
+import { EnvelopeEvents } from './envelopes/envelope-events';
+
+const isProduction = process.env['NODE_ENV'] === 'production';
+
+/** Max nesting: envelope → documents → fields → recipient … (tech-stack guardrail). */
+const MAX_QUERY_DEPTH = 8;
+
+@Module({
+  imports: [
+    CoreModule,
+    EnvelopesModule,
+    GraphQLModule.forRoot<ApolloDriverConfig>({
+      driver: ApolloDriver,
+      autoSchemaFile: join(process.cwd(), 'apps/api-graphql/schema.gql'),
+      sortSchema: true,
+      // Internal API: no introspection or sandbox in production (tech-stack guardrail).
+      introspection: !isProduction,
+      graphiql: !isProduction,
+      validationRules: [depthLimit(MAX_QUERY_DEPTH)],
+      subscriptions: {
+        'graphql-ws': {
+          path: '/graphql',
+        },
+      },
+      context: createGqlContext,
+      formatError: (formatted) => formatGraphqlError(formatted, isProduction),
+    }),
+  ],
+  controllers: [HealthController],
+  providers: [ComplexityPlugin, EnvelopesResolver, EnvelopeEvents],
+})
+export class AppModule {}

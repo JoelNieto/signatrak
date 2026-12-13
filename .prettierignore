@@ -1,0 +1,17 @@
+# Add files here to ignore them from prettier formatting
+/dist
+/coverage
+/.nx/cache
+/.nx/workspace-data
+.angular
+
+.nx/self-healing
+pnpm-lock.yaml
+# Generated: CI checks they match their generators byte for byte
+apps/api-graphql/schema.gql
+apps/api-rest/openapi.json
+libs/web/data-access/src/lib/gql
+libs/server/db/migrations
+# Verbatim copies of decided documents
+docs/tech-stack.md
+docs/design/tokens.json

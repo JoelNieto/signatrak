@@ -1,0 +1,30 @@
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "rootDir": ".",
+    "sourceMap": true,
+    "declaration": false,
+    "moduleResolution": "bundler",
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "importHelpers": true,
+    "target": "es2022",
+    "module": "esnext",
+    "lib": ["es2022", "dom"],
+    "skipLibCheck": true,
+    "skipDefaultLibCheck": true,
+    "paths": {
+      "@signatrak/shared/domain": ["./libs/shared/domain/src/index.ts"],
+      "@signatrak/shared/i18n": ["./libs/shared/i18n/src/index.ts"],
+      "@signatrak/server/db": ["./libs/server/db/src/index.ts"],
+      "@signatrak/server/core": ["./libs/server/core/src/index.ts"],
+      "@signatrak/server/envelopes": ["./libs/server/envelopes/src/index.ts"],
+      "@signatrak/web/ui": ["./libs/web/ui/src/index.ts"],
+      "@signatrak/web/data-access": ["./libs/web/data-access/src/index.ts"],
+      "@signatrak/web/feature-envelopes": ["./libs/web/feature-envelopes/src/index.ts"],
+      "@signatrak/web/feature-signing": ["./libs/web/feature-signing/src/index.ts"]
+    },
+    "resolveJsonModule": true
+  },
+  "exclude": ["node_modules", "tmp"]
+}

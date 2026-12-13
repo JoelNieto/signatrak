@@ -1,0 +1,62 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Logger, ValidationPipe, VersioningType } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { AppModule } from './app/app.module';
+
+async function bootstrap() {
+  try {
+    process.loadEnvFile();
+  } catch {
+    // No .env file: rely on the real environment.
+  }
+
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  app.enableShutdownHooks();
+  app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+  app.useGlobalPipes(
+    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+  );
+
+  const openApi = SwaggerModule.createDocument(
+    app,
+    new DocumentBuilder()
+      .setTitle('SignaTrak API')
+      .setDescription('Public REST API: envelopes, files, signer ceremony and webhooks (FRD-08).')
+      .setVersion('1.0')
+      .addApiKey({ type: 'apiKey', in: 'header', name: 'Authorization' }, 'apiKey')
+      .build(),
+  );
+
+  // `node main.js --emit-openapi` writes openapi.json (for SDK generation) and exits.
+  if (process.argv.includes('--emit-openapi')) {
+    const out = join(process.cwd(), 'apps/api-rest/openapi.json');
+    writeFileSync(out, `${JSON.stringify(openApi, null, 2)}\n`);
+    await app.close();
+    Logger.log(`OpenAPI document written to ${out}`);
+    return;
+  }
+
+  SwaggerModule.setup('docs', app, openApi);
+  app.enableCors({
+    origin: process.env['WEB_ORIGIN'] ?? 'http://localhost:4200',
+    credentials: true,
+  });
+  const port = Number(process.env['REST_PORT'] ?? 3001);
+  await app.listen(port);
+
+  if (process.env['NX_READY_SIGNAL_SOCKET']) {
+    try {
+      const load = new Function('s', 'return import(s)') as (
+        s: string,
+      ) => Promise<{ emitReadySignal(server: unknown): boolean }>;
+      (await load('@nx/js/ready-signal')).emitReadySignal(app.getHttpServer());
+    } catch {
+      // @nx/js isn't installed
+    }
+  }
+  Logger.log(`REST API on http://localhost:${port}/v1 — docs at /docs`);
+}
+
+void bootstrap();

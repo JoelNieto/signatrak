@@ -1,0 +1,9 @@
+{
+  "name": "server-envelopes",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/server/envelopes/src",
+  "projectType": "library",
+  "tags": ["scope:api", "type:feature"],
+  "// targets": "to see all targets run: nx show project server-envelopes --web",
+  "targets": {}
+}
