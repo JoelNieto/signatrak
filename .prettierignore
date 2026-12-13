@@ -14,4 +14,5 @@ libs/web/data-access/src/lib/gql
 libs/server/db/migrations
 # Verbatim copies of decided documents
 docs/tech-stack.md
+docs/frd
 docs/design/tokens.json
