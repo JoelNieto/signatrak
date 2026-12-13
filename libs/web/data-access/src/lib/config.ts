@@ -10,6 +10,8 @@ export interface DevActor {
 export interface DataAccessConfig {
   graphqlUrl: string;
   graphqlWsUrl: string;
+  /** Absolute base of the REST API, e.g. https://app.signatrak.com/v1 (file transfer). */
+  restUrl: string;
   /**
    * Development only, until FRD-01 auth exists: sent as x-dev-* headers.
    * The API rejects these headers in production.

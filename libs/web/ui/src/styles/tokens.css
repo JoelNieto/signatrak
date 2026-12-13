@@ -202,6 +202,14 @@
   }
 }
 
+/* For a label or card wrapping a visually hidden control (sr-only radio, checkbox). */
+@utility focus-ring-within {
+  &:has(:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
 @layer base {
   html {
     background: var(--surface);

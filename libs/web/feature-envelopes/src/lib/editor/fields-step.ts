@@ -1,0 +1,653 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  OnInit,
+  signal,
+} from '@angular/core';
+import { describeError, EnvelopeCommands } from '@signatrak/web/data-access';
+import { ButtonDirective, InputDirective, signerTone, TranslatePipe } from '@signatrak/web/ui';
+import { FIELD_TYPES, type FieldType } from '@signatrak/shared/domain';
+import { translate, type MessageKey } from '@signatrak/shared/i18n';
+import {
+  clampToPage,
+  copyToAllPages,
+  diffFields,
+  duplicateField,
+  FieldHistory,
+  placeField,
+  type EditorField,
+  type PageSize,
+} from './field-editor-state';
+import { PageImage } from './page-image';
+import type { Workspace, WorkspaceDocument } from './workspace';
+
+const ZOOMS = [50, 75, 100, 125, 150] as const;
+/** Page width in CSS pixels at 100% zoom. */
+const BASE_PAGE_PX = 720;
+const SAVE_DELAY_MS = 500;
+const DRAG_TYPE = 'application/x-signatrak-field';
+
+interface Gesture {
+  key: string;
+  mode: 'move' | 'resize';
+  startX: number;
+  startY: number;
+  origin: EditorField;
+  /** CSS pixels per PDF point on the page being edited. */
+  scale: number;
+  page: PageSize;
+}
+
+/**
+ * Paso 3 — Campos (FR-03-020..027). Positions are kept in PDF points and drawn
+ * as percentages of the page, so a field stays put at any zoom or screen size
+ * (FR-03-025, AC-03-15). Changes save on their own a moment after each action.
+ */
+@Component({
+  selector: 'st-fields-step',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ButtonDirective, InputDirective, TranslatePipe, PageImage],
+  host: { '(window:keydown)': 'onKey($event)' },
+  template: `
+    <!-- FR-03-027: the editor needs a tablet or larger. -->
+    <p class="rounded-md border border-line bg-surface-raised p-4 md:hidden" role="status">
+      {{ 'editor.phoneOnly' | t }}
+    </p>
+
+    <div class="hidden gap-6 md:flex">
+      <aside class="flex w-64 shrink-0 flex-col gap-6 self-start md:sticky md:top-4">
+        @if (signers().length === 0) {
+          <p class="text-body-sm text-ink-muted">{{ 'fields.noSigners' | t }}</p>
+        } @else {
+          <fieldset class="flex flex-col gap-2">
+            <legend class="mb-2 text-label">{{ 'fields.signerFor' | t }}</legend>
+            @for (s of signers(); track s.id; let i = $index) {
+              <label
+                class="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-body-sm focus-ring-within"
+                [class]="
+                  s.id === signerId()
+                    ? tone(s.colour).border + ' ' + tone(s.colour).fill
+                    : 'border-line'
+                "
+              >
+                <input
+                  type="radio"
+                  name="signer"
+                  class="sr-only"
+                  [checked]="s.id === signerId()"
+                  (change)="signerId.set(s.id)"
+                />
+                <span
+                  class="inline-flex size-6 shrink-0 items-center justify-center rounded-pill text-caption"
+                  [class]="tone(s.colour).badge"
+                  aria-hidden="true"
+                  >{{ i + 1 }}</span
+                >
+                <span class="truncate">{{ s.name }}</span>
+              </label>
+            }
+          </fieldset>
+
+          <div class="flex flex-col gap-2">
+            <h2 class="text-label">{{ 'fields.palette' | t }}</h2>
+            <div class="grid grid-cols-2 gap-2">
+              @for (type of fieldTypes; track type) {
+                <button
+                  type="button"
+                  draggable="true"
+                  class="h-10 rounded-md border px-2 text-label focus-ring"
+                  [class]="
+                    tool() === type
+                      ? 'border-brand bg-brand-subtle text-brand'
+                      : 'border-line-control hover:bg-surface-raised'
+                  "
+                  [attr.aria-pressed]="tool() === type"
+                  (click)="tool.set(tool() === type ? null : type)"
+                  (dragstart)="onPaletteDrag($event, type)"
+                >
+                  {{ typeLabel(type) }}
+                </button>
+              }
+            </div>
+            <p class="text-caption text-ink-muted">{{ 'fields.placeHint' | t }}</p>
+          </div>
+        }
+
+        @if (selected(); as f) {
+          <div class="flex flex-col gap-3 rounded-lg border border-line p-4">
+            <h2 class="text-label">{{ 'fields.selected' | t }} · {{ typeLabel(f.type) }}</h2>
+            @if (f.type === 'name' || f.type === 'date_signed') {
+              <p class="text-caption text-ink-muted">{{ 'fields.autoFilled' | t }}</p>
+            } @else {
+              <label class="flex items-center gap-2 text-body-sm">
+                <input
+                  type="checkbox"
+                  class="size-5 accent-brand"
+                  [checked]="f.required"
+                  (change)="update(f.key, { required: $any($event.target).checked })"
+                />
+                {{ 'fields.required' | t }}
+              </label>
+            }
+            @if (f.type === 'text') {
+              <label class="flex flex-col gap-1 text-body-sm">
+                {{ 'fields.label' | t }}
+                <input
+                  stInput
+                  maxlength="100"
+                  [value]="f.label ?? ''"
+                  (change)="update(f.key, { label: $any($event.target).value })"
+                />
+              </label>
+              <label class="flex flex-col gap-1 text-body-sm">
+                {{ 'fields.placeholder' | t }}
+                <input
+                  stInput
+                  maxlength="100"
+                  [value]="f.placeholder ?? ''"
+                  (change)="update(f.key, { placeholder: $any($event.target).value || null })"
+                />
+              </label>
+              <label class="flex flex-col gap-1 text-body-sm">
+                {{ 'fields.maxLength' | t }}
+                <input
+                  stInput
+                  type="number"
+                  min="1"
+                  max="500"
+                  [value]="f.maxLength ?? ''"
+                  (change)="update(f.key, { maxLength: +$any($event.target).value || null })"
+                />
+              </label>
+            }
+            <div class="flex flex-wrap gap-2">
+              <button stButton variant="secondary" size="sm" type="button" (click)="duplicate(f)">
+                {{ 'action.duplicateField' | t }}
+              </button>
+              @if (f.type === 'initials') {
+                <button
+                  stButton
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  (click)="addToAllPages(f)"
+                >
+                  {{ 'action.addToAllPages' | t }}
+                </button>
+              }
+              <button stButton variant="quiet" size="sm" type="button" (click)="remove(f.key)">
+                {{ 'action.deleteField' | t }}
+              </button>
+            </div>
+          </div>
+        }
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            stButton
+            variant="secondary"
+            size="sm"
+            type="button"
+            [disabled]="!canUndo()"
+            (click)="undo()"
+          >
+            {{ 'action.undo' | t }}
+          </button>
+          <button
+            stButton
+            variant="secondary"
+            size="sm"
+            type="button"
+            [disabled]="!canRedo()"
+            (click)="redo()"
+          >
+            {{ 'action.redo' | t }}
+          </button>
+          <label class="ml-auto flex items-center gap-2 text-body-sm">
+            {{ 'fields.zoom' | t }}
+            <select
+              class="h-9 rounded-sm border border-line-control bg-surface px-2"
+              (change)="zoom.set(+$any($event.target).value)"
+            >
+              @for (z of zooms; track z) {
+                <!-- [selected] per option: [value] on the select runs before @for renders. -->
+                <option [value]="z" [selected]="z === zoom()">{{ z }}%</option>
+              }
+            </select>
+          </label>
+        </div>
+        <p
+          class="text-caption"
+          [class]="saveError() ? 'text-danger' : 'text-ink-muted'"
+          aria-live="polite"
+        >
+          {{ saveStatus() }}
+        </p>
+      </aside>
+
+      <div class="flex min-w-0 flex-1 flex-col items-center gap-8 overflow-x-auto">
+        @for (doc of envelope().documents; track doc.id) {
+          <section class="flex flex-col items-center gap-4">
+            <h2 class="self-start text-label">{{ doc.name }}</h2>
+            @for (page of doc.pages ?? []; track $index; let n = $index) {
+              <div
+                data-page
+                role="group"
+                class="relative border border-line bg-surface"
+                [class.cursor-crosshair]="!!tool()"
+                [style.width.px]="pageWidthPx(page)"
+                [style.aspect-ratio]="page.width + ' / ' + page.height"
+                [attr.aria-label]="'fields.page' | t: { n: n + 1, total: doc.pageCount ?? 0 }"
+                [attr.tabindex]="tool() ? 0 : null"
+                (click)="onPageClick($event, doc, n + 1)"
+                (keydown.enter)="onPageEnter($event, doc, n + 1)"
+                (dragover)="$event.preventDefault()"
+                (drop)="onDrop($event, doc, n + 1)"
+              >
+                <st-page-image [documentId]="doc.id" [page]="n + 1" />
+                @for (f of fieldsOn(doc.id, n + 1); track f.key) {
+                  <button
+                    type="button"
+                    class="absolute flex items-start justify-between gap-1 overflow-hidden rounded-sm border-2 px-1 text-left text-caption focus-ring"
+                    [class]="fieldClasses(f)"
+                    [style.left.%]="(f.x / page.width) * 100"
+                    [style.top.%]="(f.y / page.height) * 100"
+                    [style.width.%]="(f.width / page.width) * 100"
+                    [style.height.%]="(f.height / page.height) * 100"
+                    [attr.aria-label]="fieldLabel(f)"
+                    [attr.aria-pressed]="selectedKey() === f.key"
+                    (click)="$event.stopPropagation(); selectedKey.set(f.key)"
+                    (pointerdown)="startGesture($event, f, 'move', page)"
+                  >
+                    <span class="truncate"
+                      >{{ typeLabel(f.type) }}{{ f.required ? '' : ' ?' }}</span
+                    >
+                    <span
+                      class="inline-flex size-4 shrink-0 items-center justify-center rounded-pill text-[10px]"
+                      [class]="tone(colourOf(f.recipientId)).badge"
+                      aria-hidden="true"
+                      >{{ signerNumber(f.recipientId) }}</span
+                    >
+                    @if (selectedKey() === f.key) {
+                      <span
+                        class="absolute right-0 bottom-0 size-3 cursor-se-resize bg-ink"
+                        aria-hidden="true"
+                        (pointerdown)="
+                          $event.stopPropagation(); startGesture($event, f, 'resize', page)
+                        "
+                      ></span>
+                    }
+                  </button>
+                }
+              </div>
+            }
+          </section>
+        }
+      </div>
+    </div>
+  `,
+})
+export class FieldsStep implements OnInit {
+  readonly envelope = input.required<Workspace>();
+
+  protected readonly fieldTypes = FIELD_TYPES;
+  protected readonly zooms = ZOOMS;
+  protected readonly zoom = signal<number>(100);
+  protected readonly tool = signal<FieldType | null>(null);
+  protected readonly signerId = signal<string | null>(null);
+  protected readonly selectedKey = signal<string | null>(null);
+  protected readonly fields = signal<EditorField[]>([]);
+  protected readonly canUndo = signal(false);
+  protected readonly canRedo = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly saveError = signal<string | null>(null);
+  private readonly dirty = signal(false);
+
+  private readonly commands = inject(EnvelopeCommands);
+  private history = new FieldHistory([]);
+  private saved: EditorField[] = [];
+  private saveTimer: ReturnType<typeof setTimeout> | undefined;
+  private saveChain: Promise<void> = Promise.resolve();
+  private gesture: Gesture | null = null;
+  /** Bumped on every change, so a save knows whether newer edits are waiting. */
+  private version = 0;
+
+  protected readonly signers = computed(() =>
+    this.envelope()
+      .recipients.filter((r) => r.type === 'signer')
+      .sort((a, b) => a.routingOrder - b.routingOrder),
+  );
+  protected readonly selected = computed(
+    () => this.fields().find((f) => f.key === this.selectedKey()) ?? null,
+  );
+  protected readonly saveStatus = computed(() => {
+    if (this.saveError()) return this.saveError();
+    if (this.saving() || this.dirty()) return translate('editor.saving');
+    return translate('draft.saved');
+  });
+
+  constructor() {
+    const onMove = (e: PointerEvent) => this.onGestureMove(e);
+    const onUp = () => this.endGesture();
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    inject(DestroyRef).onDestroy(() => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      // Leaving the step: save what is pending right away.
+      if (this.saveTimer) {
+        clearTimeout(this.saveTimer);
+        void this.save();
+      }
+    });
+  }
+
+  ngOnInit(): void {
+    // The editor owns the fields while open; later refetches do not overwrite them.
+    const initial = this.envelope().fields.map((f): EditorField => ({ ...f, key: f.id, id: f.id }));
+    this.history = new FieldHistory(initial);
+    this.saved = initial;
+    this.fields.set(initial);
+    this.signerId.set(this.signers()[0]?.id ?? null);
+  }
+
+  /* ───────────── rendering helpers ───────────── */
+
+  protected tone(colour: string | null | undefined) {
+    return signerTone(colour);
+  }
+  protected colourOf(recipientId: string): string | null {
+    return this.envelope().recipients.find((r) => r.id === recipientId)?.colour ?? null;
+  }
+  protected signerNumber(recipientId: string): number {
+    return this.signers().findIndex((s) => s.id === recipientId) + 1;
+  }
+  protected typeLabel(type: FieldType): string {
+    return translate(`field.type.${type}` as MessageKey);
+  }
+  protected fieldLabel(f: EditorField): string {
+    const signer = this.signers().find((s) => s.id === f.recipientId);
+    return `${this.typeLabel(f.type)} — ${signer?.name ?? ''}`;
+  }
+  protected fieldClasses(f: EditorField): string {
+    const t = this.tone(this.colourOf(f.recipientId));
+    const selected = this.selectedKey() === f.key ? ' ring-2 ring-focus' : '';
+    return `${t.border} ${t.fill} ${t.text} cursor-move touch-none${selected}`;
+  }
+  protected pageWidthPx(page: PageSize): number {
+    // Pages keep their relative sizes: a Letter page at 100% is BASE_PAGE_PX wide.
+    return Math.round((BASE_PAGE_PX * (page.width / 612) * this.zoom()) / 100);
+  }
+  protected fieldsOn(documentId: string, page: number): EditorField[] {
+    return this.fields().filter((f) => f.documentId === documentId && f.page === page);
+  }
+
+  /* ───────────── placing ───────────── */
+
+  protected onPaletteDrag(event: DragEvent, type: FieldType): void {
+    event.dataTransfer?.setData(DRAG_TYPE, type);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+  }
+
+  protected onPageClick(event: MouseEvent, doc: WorkspaceDocument, page: number): void {
+    const type = this.tool();
+    if (!type) {
+      this.selectedKey.set(null);
+      return;
+    }
+    this.place(type, event, doc, page);
+  }
+
+  /** Keyboard placement: Enter on a focused page drops the tool at its centre. */
+  protected onPageEnter(event: Event, doc: WorkspaceDocument, page: number): void {
+    const type = this.tool();
+    const size = doc.pages?.[page - 1];
+    if (!type || !size || event.target !== event.currentTarget) return;
+    event.preventDefault();
+    this.placeAt(type, { x: size.width / 2, y: size.height / 2 }, doc, page);
+  }
+
+  protected onDrop(event: DragEvent, doc: WorkspaceDocument, page: number): void {
+    event.preventDefault();
+    const type = event.dataTransfer?.getData(DRAG_TYPE) as FieldType | undefined;
+    if (type && (FIELD_TYPES as readonly string[]).includes(type))
+      this.place(type, event, doc, page);
+  }
+
+  private place(type: FieldType, event: MouseEvent, doc: WorkspaceDocument, page: number): void {
+    const size = doc.pages?.[page - 1];
+    if (!size) return;
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const at = {
+      x: ((event.clientX - rect.left) / rect.width) * size.width,
+      y: ((event.clientY - rect.top) / rect.height) * size.height,
+    };
+    this.placeAt(type, at, doc, page);
+  }
+
+  private placeAt(
+    type: FieldType,
+    at: { x: number; y: number },
+    doc: WorkspaceDocument,
+    page: number,
+  ): void {
+    const recipientId = this.signerId();
+    const size = doc.pages?.[page - 1];
+    if (!recipientId || !size) return;
+    const field = placeField({ type, recipientId, documentId: doc.id, page }, at, size);
+    this.commit([...this.fields(), field]);
+    this.selectedKey.set(field.key);
+  }
+
+  /* ───────────── editing ───────────── */
+
+  protected update(key: string, change: Partial<EditorField>): void {
+    this.commit(this.fields().map((f) => (f.key === key ? { ...f, ...change } : f)));
+  }
+
+  protected duplicate(f: EditorField): void {
+    const copy = duplicateField(f, this.pageOf(f));
+    this.commit([...this.fields(), copy]);
+    this.selectedKey.set(copy.key);
+  }
+
+  protected addToAllPages(f: EditorField): void {
+    const doc = this.envelope().documents.find((d) => d.id === f.documentId);
+    if (!doc?.pages) return;
+    this.commit([...this.fields(), ...copyToAllPages(f, doc.pages)]);
+  }
+
+  protected remove(key: string): void {
+    this.commit(this.fields().filter((f) => f.key !== key));
+    this.selectedKey.set(null);
+  }
+
+  protected undo(): void {
+    this.fields.set(this.history.undo());
+    this.afterChange();
+  }
+
+  protected redo(): void {
+    this.fields.set(this.history.redo());
+    this.afterChange();
+  }
+
+  protected onKey(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, select, textarea')) return;
+    const mod = event.ctrlKey || event.metaKey;
+    if (mod && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      if (event.shiftKey) this.redo();
+      else this.undo();
+      return;
+    }
+    if (mod && event.key.toLowerCase() === 'y') {
+      event.preventDefault();
+      this.redo();
+      return;
+    }
+    const f = this.selected();
+    if (!f) return;
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      this.remove(f.key);
+      return;
+    }
+    const step = event.shiftKey ? 10 : 1;
+    const moves: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    const move = moves[event.key];
+    if (move) {
+      event.preventDefault();
+      this.update(f.key, clampToPage({ ...f, x: f.x + move[0], y: f.y + move[1] }, this.pageOf(f)));
+    }
+  }
+
+  /* ───────────── move and resize ───────────── */
+
+  protected startGesture(
+    event: PointerEvent,
+    f: EditorField,
+    mode: Gesture['mode'],
+    page: PageSize,
+  ): void {
+    if (event.button !== 0) return;
+    const pageEl = (event.currentTarget as HTMLElement).closest('[data-page]');
+    const width = pageEl?.getBoundingClientRect().width ?? this.pageWidthPx(page);
+    this.selectedKey.set(f.key);
+    this.gesture = {
+      key: f.key,
+      mode,
+      startX: event.clientX,
+      startY: event.clientY,
+      origin: f,
+      scale: width / page.width,
+      page,
+    };
+  }
+
+  private onGestureMove(event: PointerEvent): void {
+    const g = this.gesture;
+    if (!g) return;
+    const dx = (event.clientX - g.startX) / g.scale;
+    const dy = (event.clientY - g.startY) / g.scale;
+    const next =
+      g.mode === 'move'
+        ? { ...g.origin, x: g.origin.x + dx, y: g.origin.y + dy }
+        : { ...g.origin, width: g.origin.width + dx, height: g.origin.height + dy };
+    const clamped = clampToPage(next, g.page);
+    // Live preview only; the history gets one entry when the gesture ends.
+    this.fields.update((list) => list.map((f) => (f.key === g.key ? clamped : f)));
+  }
+
+  private endGesture(): void {
+    const g = this.gesture;
+    this.gesture = null;
+    if (!g) return;
+    const moved = this.fields().find((f) => f.key === g.key);
+    if (
+      moved &&
+      (moved.x !== g.origin.x ||
+        moved.y !== g.origin.y ||
+        moved.width !== g.origin.width ||
+        moved.height !== g.origin.height)
+    ) {
+      this.commit(this.fields());
+    }
+  }
+
+  private pageOf(f: EditorField): PageSize {
+    const doc = this.envelope().documents.find((d) => d.id === f.documentId);
+    return doc?.pages?.[f.page - 1] ?? { width: 612, height: 792 };
+  }
+
+  /* ───────────── history and saving ───────────── */
+
+  private commit(next: EditorField[]): void {
+    this.fields.set(this.history.push(next));
+    this.afterChange();
+  }
+
+  private afterChange(): void {
+    this.canUndo.set(this.history.canUndo);
+    this.canRedo.set(this.history.canRedo);
+    this.version++;
+    this.dirty.set(true);
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = undefined;
+      void this.save();
+    }, SAVE_DELAY_MS);
+  }
+
+  /** Saves are chained so two never overlap and each diffs against the last success. */
+  private save(): Promise<void> {
+    this.saveChain = this.saveChain.then(() => this.saveOnce());
+    return this.saveChain;
+  }
+
+  private async saveOnce(): Promise<void> {
+    const current = this.history.current;
+    const version = this.version;
+    const { upserts, deletes } = diffFields(this.saved, current);
+    if (upserts.length === 0 && deletes.length === 0) {
+      this.dirty.set(false);
+      return;
+    }
+    const envelopeId = this.envelope().id;
+    this.saving.set(true);
+    try {
+      if (deletes.length > 0) await this.commands.deleteFields(envelopeId, deletes);
+      if (upserts.length > 0) {
+        const ids = await this.commands.upsertFields(
+          envelopeId,
+          upserts.map((f) => ({
+            id: f.id ?? undefined,
+            documentId: f.documentId,
+            recipientId: f.recipientId,
+            type: f.type,
+            page: f.page,
+            x: f.x,
+            y: f.y,
+            width: f.width,
+            height: f.height,
+            required: f.required,
+            label: f.label,
+            placeholder: f.placeholder,
+            maxLength: f.maxLength,
+          })),
+        );
+        const created = new Map<string, string>();
+        upserts.forEach((f, i) => f.id === null && created.set(f.key, ids[i]));
+        this.history.assignIds(created);
+        this.fields.update((list) =>
+          list.map((f) =>
+            f.id === null && created.has(f.key) ? { ...f, id: created.get(f.key) ?? null } : f,
+          ),
+        );
+      }
+      this.saved = current.map((f) => ({ ...f, id: f.id ?? this.idFor(f.key) }));
+      this.saveError.set(null);
+      this.dirty.set(this.version !== version);
+      await this.commands.refresh(envelopeId);
+    } catch (error) {
+      const m = describeError(error);
+      this.saveError.set(`${translate('editor.saveError')} ${translate(m.key, m.params)}`);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  private idFor(key: string): string | null {
+    return this.history.current.find((f) => f.key === key)?.id ?? null;
+  }
+}

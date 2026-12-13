@@ -26,3 +26,7 @@ export function translate(
     name in params ? String(params[name]) : match,
   );
 }
+
+export function isMessageKey(key: string, locale: Locale = DEFAULT_LOCALE): key is MessageKey {
+  return Object.prototype.hasOwnProperty.call(catalogs[locale], key);
+}

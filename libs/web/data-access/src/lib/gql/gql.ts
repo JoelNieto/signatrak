@@ -14,14 +14,54 @@ import type { TypedDocumentNode as DocumentNode } from '@graphql-typed-document-
  * Learn more about it here: https://the-guild.dev/graphql/codegen/plugins/presets/preset-client#reducing-bundle-size
  */
 type Documents = {
+    "\n  query EnvelopeWorkspace($id: ID!) {\n    envelope(id: $id) {\n      id\n      title\n      subject\n      message\n      status\n      senderId\n      routingEnabled\n      expiryDays\n      expiresAt\n      reminderEnabled\n      reminderIntervalDays\n      sentAt\n      completedAt\n      voidedAt\n      voidReason\n      lastActivityAt\n      draftDeletesAt\n      allowedActions\n      sendIssues {\n        code\n        recipientId\n        nombre\n        email\n        min\n        max\n      }\n      documents {\n        id\n        name\n        order\n        pageCount\n        pages {\n          width\n          height\n        }\n        hasExistingSignatures\n      }\n      recipients {\n        id\n        type\n        name\n        email\n        phone\n        routingOrder\n        verificationMethod\n        status\n        colour\n        sentAt\n        viewedAt\n        signedAt\n        declinedAt\n        declineReason\n        lastReminderAt\n      }\n      fields {\n        id\n        documentId\n        recipientId\n        type\n        page\n        x\n        y\n        width\n        height\n        required\n        label\n        placeholder\n        maxLength\n      }\n      auditTrail {\n        id\n        type\n        occurredAt\n        actorKind\n        recipientId\n      }\n    }\n  }\n": typeof types.EnvelopeWorkspaceDocument,
+    "\n  query PageImage($documentId: ID!, $page: Int!) {\n    pageImageUrl(documentId: $documentId, page: $page)\n  }\n": typeof types.PageImageDocument,
+    "\n  query RecipientSuggestions($query: String!) {\n    recipientSuggestions(query: $query) {\n      name\n      email\n    }\n  }\n": typeof types.RecipientSuggestionsDocument,
+    "\n  mutation CreateDraft($input: CreateEnvelopeInput) {\n    createEnvelope(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateDraftDocument,
+    "\n  mutation UpdateEnvelope($id: ID!, $input: UpdateEnvelopeInput!) {\n    updateEnvelope(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateEnvelopeDocument,
+    "\n  mutation DeleteDraft($id: ID!) {\n    deleteDraft(id: $id)\n  }\n": typeof types.DeleteDraftDocument,
+    "\n  mutation SetRoutingEnabled($envelopeId: ID!, $enabled: Boolean!) {\n    setRoutingEnabled(envelopeId: $envelopeId, enabled: $enabled) {\n      id\n    }\n  }\n": typeof types.SetRoutingEnabledDocument,
+    "\n  mutation ReorderDocuments($envelopeId: ID!, $documentIds: [ID!]!) {\n    reorderDocuments(envelopeId: $envelopeId, documentIds: $documentIds) {\n      id\n    }\n  }\n": typeof types.ReorderDocumentsDocument,
+    "\n  mutation RenameDocument($id: ID!, $name: String!) {\n    renameDocument(id: $id, name: $name) {\n      id\n    }\n  }\n": typeof types.RenameDocumentDocument,
+    "\n  mutation RemoveDocument($id: ID!) {\n    removeDocument(id: $id) {\n      id\n    }\n  }\n": typeof types.RemoveDocumentDocument,
+    "\n  mutation AddRecipient($envelopeId: ID!, $input: RecipientInput!) {\n    addRecipient(envelopeId: $envelopeId, input: $input) {\n      id\n    }\n  }\n": typeof types.AddRecipientDocument,
+    "\n  mutation AddSelfAsSigner($envelopeId: ID!) {\n    addSelfAsSigner(envelopeId: $envelopeId) {\n      id\n    }\n  }\n": typeof types.AddSelfAsSignerDocument,
+    "\n  mutation UpdateRecipient($id: ID!, $input: RecipientPatchInput!) {\n    updateRecipient(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateRecipientDocument,
+    "\n  mutation RemoveRecipient($id: ID!) {\n    removeRecipient(id: $id) {\n      id\n    }\n  }\n": typeof types.RemoveRecipientDocument,
+    "\n  mutation UpsertFields($envelopeId: ID!, $fields: [FieldInput!]!) {\n    upsertFields(envelopeId: $envelopeId, fields: $fields) {\n      id\n    }\n  }\n": typeof types.UpsertFieldsDocument,
+    "\n  mutation DeleteFields($envelopeId: ID!, $ids: [ID!]!) {\n    deleteFields(envelopeId: $envelopeId, ids: $ids)\n  }\n": typeof types.DeleteFieldsDocument,
+    "\n  mutation SendEnvelope($id: ID!, $idempotencyKey: String!) {\n    sendEnvelope(id: $id, idempotencyKey: $idempotencyKey) {\n      notified\n    }\n  }\n": typeof types.SendEnvelopeDocument,
+    "\n  mutation RemindRecipient($id: ID!) {\n    remindRecipient(id: $id) {\n      id\n    }\n  }\n": typeof types.RemindRecipientDocument,
+    "\n  mutation CorrectRecipient($id: ID!, $input: CorrectRecipientInput!) {\n    correctRecipient(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.CorrectRecipientDocument,
+    "\n  mutation ExtendExpiry($id: ID!, $date: String!) {\n    extendExpiry(id: $id, date: $date) {\n      id\n    }\n  }\n": typeof types.ExtendExpiryDocument,
+    "\n  mutation VoidEnvelope($id: ID!, $reason: String!) {\n    voidEnvelope(id: $id, reason: $reason) {\n      id\n    }\n  }\n": typeof types.VoidEnvelopeDocument,
+    "\n  mutation DuplicateEnvelope($id: ID!) {\n    duplicateEnvelope(id: $id) {\n      id\n    }\n  }\n": typeof types.DuplicateEnvelopeDocument,
     "\n  query EnvelopeList($filter: EnvelopeFilterInput, $page: Int!, $pageSize: Int!) {\n    envelopes(filter: $filter, page: $page, pageSize: $pageSize) {\n      total\n      page\n      pageSize\n      items {\n        id\n        title\n        status\n        senderId\n        lastActivityAt\n        recipients {\n          id\n          name\n          email\n          type\n          status\n        }\n      }\n    }\n  }\n": typeof types.EnvelopeListDocument,
-    "\n  query EnvelopeDetail($id: ID!) {\n    envelope(id: $id) {\n      id\n      title\n      subject\n      message\n      status\n      routingEnabled\n      expiresAt\n      sentAt\n      completedAt\n      voidedAt\n      voidReason\n      lastActivityAt\n      documents {\n        id\n        name\n        order\n        pageCount\n      }\n      recipients {\n        id\n        name\n        email\n        type\n        status\n        routingOrder\n        sentAt\n        viewedAt\n        signedAt\n        declinedAt\n      }\n    }\n  }\n": typeof types.EnvelopeDetailDocument,
-    "\n  mutation CreateEnvelope($input: CreateEnvelopeInput!) {\n    createEnvelope(input: $input) {\n      id\n      title\n      status\n    }\n  }\n": typeof types.CreateEnvelopeDocument,
 };
 const documents: Documents = {
+    "\n  query EnvelopeWorkspace($id: ID!) {\n    envelope(id: $id) {\n      id\n      title\n      subject\n      message\n      status\n      senderId\n      routingEnabled\n      expiryDays\n      expiresAt\n      reminderEnabled\n      reminderIntervalDays\n      sentAt\n      completedAt\n      voidedAt\n      voidReason\n      lastActivityAt\n      draftDeletesAt\n      allowedActions\n      sendIssues {\n        code\n        recipientId\n        nombre\n        email\n        min\n        max\n      }\n      documents {\n        id\n        name\n        order\n        pageCount\n        pages {\n          width\n          height\n        }\n        hasExistingSignatures\n      }\n      recipients {\n        id\n        type\n        name\n        email\n        phone\n        routingOrder\n        verificationMethod\n        status\n        colour\n        sentAt\n        viewedAt\n        signedAt\n        declinedAt\n        declineReason\n        lastReminderAt\n      }\n      fields {\n        id\n        documentId\n        recipientId\n        type\n        page\n        x\n        y\n        width\n        height\n        required\n        label\n        placeholder\n        maxLength\n      }\n      auditTrail {\n        id\n        type\n        occurredAt\n        actorKind\n        recipientId\n      }\n    }\n  }\n": types.EnvelopeWorkspaceDocument,
+    "\n  query PageImage($documentId: ID!, $page: Int!) {\n    pageImageUrl(documentId: $documentId, page: $page)\n  }\n": types.PageImageDocument,
+    "\n  query RecipientSuggestions($query: String!) {\n    recipientSuggestions(query: $query) {\n      name\n      email\n    }\n  }\n": types.RecipientSuggestionsDocument,
+    "\n  mutation CreateDraft($input: CreateEnvelopeInput) {\n    createEnvelope(input: $input) {\n      id\n    }\n  }\n": types.CreateDraftDocument,
+    "\n  mutation UpdateEnvelope($id: ID!, $input: UpdateEnvelopeInput!) {\n    updateEnvelope(id: $id, input: $input) {\n      id\n    }\n  }\n": types.UpdateEnvelopeDocument,
+    "\n  mutation DeleteDraft($id: ID!) {\n    deleteDraft(id: $id)\n  }\n": types.DeleteDraftDocument,
+    "\n  mutation SetRoutingEnabled($envelopeId: ID!, $enabled: Boolean!) {\n    setRoutingEnabled(envelopeId: $envelopeId, enabled: $enabled) {\n      id\n    }\n  }\n": types.SetRoutingEnabledDocument,
+    "\n  mutation ReorderDocuments($envelopeId: ID!, $documentIds: [ID!]!) {\n    reorderDocuments(envelopeId: $envelopeId, documentIds: $documentIds) {\n      id\n    }\n  }\n": types.ReorderDocumentsDocument,
+    "\n  mutation RenameDocument($id: ID!, $name: String!) {\n    renameDocument(id: $id, name: $name) {\n      id\n    }\n  }\n": types.RenameDocumentDocument,
+    "\n  mutation RemoveDocument($id: ID!) {\n    removeDocument(id: $id) {\n      id\n    }\n  }\n": types.RemoveDocumentDocument,
+    "\n  mutation AddRecipient($envelopeId: ID!, $input: RecipientInput!) {\n    addRecipient(envelopeId: $envelopeId, input: $input) {\n      id\n    }\n  }\n": types.AddRecipientDocument,
+    "\n  mutation AddSelfAsSigner($envelopeId: ID!) {\n    addSelfAsSigner(envelopeId: $envelopeId) {\n      id\n    }\n  }\n": types.AddSelfAsSignerDocument,
+    "\n  mutation UpdateRecipient($id: ID!, $input: RecipientPatchInput!) {\n    updateRecipient(id: $id, input: $input) {\n      id\n    }\n  }\n": types.UpdateRecipientDocument,
+    "\n  mutation RemoveRecipient($id: ID!) {\n    removeRecipient(id: $id) {\n      id\n    }\n  }\n": types.RemoveRecipientDocument,
+    "\n  mutation UpsertFields($envelopeId: ID!, $fields: [FieldInput!]!) {\n    upsertFields(envelopeId: $envelopeId, fields: $fields) {\n      id\n    }\n  }\n": types.UpsertFieldsDocument,
+    "\n  mutation DeleteFields($envelopeId: ID!, $ids: [ID!]!) {\n    deleteFields(envelopeId: $envelopeId, ids: $ids)\n  }\n": types.DeleteFieldsDocument,
+    "\n  mutation SendEnvelope($id: ID!, $idempotencyKey: String!) {\n    sendEnvelope(id: $id, idempotencyKey: $idempotencyKey) {\n      notified\n    }\n  }\n": types.SendEnvelopeDocument,
+    "\n  mutation RemindRecipient($id: ID!) {\n    remindRecipient(id: $id) {\n      id\n    }\n  }\n": types.RemindRecipientDocument,
+    "\n  mutation CorrectRecipient($id: ID!, $input: CorrectRecipientInput!) {\n    correctRecipient(id: $id, input: $input) {\n      id\n    }\n  }\n": types.CorrectRecipientDocument,
+    "\n  mutation ExtendExpiry($id: ID!, $date: String!) {\n    extendExpiry(id: $id, date: $date) {\n      id\n    }\n  }\n": types.ExtendExpiryDocument,
+    "\n  mutation VoidEnvelope($id: ID!, $reason: String!) {\n    voidEnvelope(id: $id, reason: $reason) {\n      id\n    }\n  }\n": types.VoidEnvelopeDocument,
+    "\n  mutation DuplicateEnvelope($id: ID!) {\n    duplicateEnvelope(id: $id) {\n      id\n    }\n  }\n": types.DuplicateEnvelopeDocument,
     "\n  query EnvelopeList($filter: EnvelopeFilterInput, $page: Int!, $pageSize: Int!) {\n    envelopes(filter: $filter, page: $page, pageSize: $pageSize) {\n      total\n      page\n      pageSize\n      items {\n        id\n        title\n        status\n        senderId\n        lastActivityAt\n        recipients {\n          id\n          name\n          email\n          type\n          status\n        }\n      }\n    }\n  }\n": types.EnvelopeListDocument,
-    "\n  query EnvelopeDetail($id: ID!) {\n    envelope(id: $id) {\n      id\n      title\n      subject\n      message\n      status\n      routingEnabled\n      expiresAt\n      sentAt\n      completedAt\n      voidedAt\n      voidReason\n      lastActivityAt\n      documents {\n        id\n        name\n        order\n        pageCount\n      }\n      recipients {\n        id\n        name\n        email\n        type\n        status\n        routingOrder\n        sentAt\n        viewedAt\n        signedAt\n        declinedAt\n      }\n    }\n  }\n": types.EnvelopeDetailDocument,
-    "\n  mutation CreateEnvelope($input: CreateEnvelopeInput!) {\n    createEnvelope(input: $input) {\n      id\n      title\n      status\n    }\n  }\n": types.CreateEnvelopeDocument,
 };
 
 /**
@@ -41,15 +81,95 @@ export function graphql(source: string): unknown;
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
+export function graphql(source: "\n  query EnvelopeWorkspace($id: ID!) {\n    envelope(id: $id) {\n      id\n      title\n      subject\n      message\n      status\n      senderId\n      routingEnabled\n      expiryDays\n      expiresAt\n      reminderEnabled\n      reminderIntervalDays\n      sentAt\n      completedAt\n      voidedAt\n      voidReason\n      lastActivityAt\n      draftDeletesAt\n      allowedActions\n      sendIssues {\n        code\n        recipientId\n        nombre\n        email\n        min\n        max\n      }\n      documents {\n        id\n        name\n        order\n        pageCount\n        pages {\n          width\n          height\n        }\n        hasExistingSignatures\n      }\n      recipients {\n        id\n        type\n        name\n        email\n        phone\n        routingOrder\n        verificationMethod\n        status\n        colour\n        sentAt\n        viewedAt\n        signedAt\n        declinedAt\n        declineReason\n        lastReminderAt\n      }\n      fields {\n        id\n        documentId\n        recipientId\n        type\n        page\n        x\n        y\n        width\n        height\n        required\n        label\n        placeholder\n        maxLength\n      }\n      auditTrail {\n        id\n        type\n        occurredAt\n        actorKind\n        recipientId\n      }\n    }\n  }\n"): (typeof documents)["\n  query EnvelopeWorkspace($id: ID!) {\n    envelope(id: $id) {\n      id\n      title\n      subject\n      message\n      status\n      senderId\n      routingEnabled\n      expiryDays\n      expiresAt\n      reminderEnabled\n      reminderIntervalDays\n      sentAt\n      completedAt\n      voidedAt\n      voidReason\n      lastActivityAt\n      draftDeletesAt\n      allowedActions\n      sendIssues {\n        code\n        recipientId\n        nombre\n        email\n        min\n        max\n      }\n      documents {\n        id\n        name\n        order\n        pageCount\n        pages {\n          width\n          height\n        }\n        hasExistingSignatures\n      }\n      recipients {\n        id\n        type\n        name\n        email\n        phone\n        routingOrder\n        verificationMethod\n        status\n        colour\n        sentAt\n        viewedAt\n        signedAt\n        declinedAt\n        declineReason\n        lastReminderAt\n      }\n      fields {\n        id\n        documentId\n        recipientId\n        type\n        page\n        x\n        y\n        width\n        height\n        required\n        label\n        placeholder\n        maxLength\n      }\n      auditTrail {\n        id\n        type\n        occurredAt\n        actorKind\n        recipientId\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query PageImage($documentId: ID!, $page: Int!) {\n    pageImageUrl(documentId: $documentId, page: $page)\n  }\n"): (typeof documents)["\n  query PageImage($documentId: ID!, $page: Int!) {\n    pageImageUrl(documentId: $documentId, page: $page)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query RecipientSuggestions($query: String!) {\n    recipientSuggestions(query: $query) {\n      name\n      email\n    }\n  }\n"): (typeof documents)["\n  query RecipientSuggestions($query: String!) {\n    recipientSuggestions(query: $query) {\n      name\n      email\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CreateDraft($input: CreateEnvelopeInput) {\n    createEnvelope(input: $input) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation CreateDraft($input: CreateEnvelopeInput) {\n    createEnvelope(input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateEnvelope($id: ID!, $input: UpdateEnvelopeInput!) {\n    updateEnvelope(id: $id, input: $input) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateEnvelope($id: ID!, $input: UpdateEnvelopeInput!) {\n    updateEnvelope(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteDraft($id: ID!) {\n    deleteDraft(id: $id)\n  }\n"): (typeof documents)["\n  mutation DeleteDraft($id: ID!) {\n    deleteDraft(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation SetRoutingEnabled($envelopeId: ID!, $enabled: Boolean!) {\n    setRoutingEnabled(envelopeId: $envelopeId, enabled: $enabled) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation SetRoutingEnabled($envelopeId: ID!, $enabled: Boolean!) {\n    setRoutingEnabled(envelopeId: $envelopeId, enabled: $enabled) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ReorderDocuments($envelopeId: ID!, $documentIds: [ID!]!) {\n    reorderDocuments(envelopeId: $envelopeId, documentIds: $documentIds) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation ReorderDocuments($envelopeId: ID!, $documentIds: [ID!]!) {\n    reorderDocuments(envelopeId: $envelopeId, documentIds: $documentIds) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RenameDocument($id: ID!, $name: String!) {\n    renameDocument(id: $id, name: $name) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation RenameDocument($id: ID!, $name: String!) {\n    renameDocument(id: $id, name: $name) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RemoveDocument($id: ID!) {\n    removeDocument(id: $id) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation RemoveDocument($id: ID!) {\n    removeDocument(id: $id) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation AddRecipient($envelopeId: ID!, $input: RecipientInput!) {\n    addRecipient(envelopeId: $envelopeId, input: $input) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation AddRecipient($envelopeId: ID!, $input: RecipientInput!) {\n    addRecipient(envelopeId: $envelopeId, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation AddSelfAsSigner($envelopeId: ID!) {\n    addSelfAsSigner(envelopeId: $envelopeId) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation AddSelfAsSigner($envelopeId: ID!) {\n    addSelfAsSigner(envelopeId: $envelopeId) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateRecipient($id: ID!, $input: RecipientPatchInput!) {\n    updateRecipient(id: $id, input: $input) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateRecipient($id: ID!, $input: RecipientPatchInput!) {\n    updateRecipient(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RemoveRecipient($id: ID!) {\n    removeRecipient(id: $id) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation RemoveRecipient($id: ID!) {\n    removeRecipient(id: $id) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpsertFields($envelopeId: ID!, $fields: [FieldInput!]!) {\n    upsertFields(envelopeId: $envelopeId, fields: $fields) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation UpsertFields($envelopeId: ID!, $fields: [FieldInput!]!) {\n    upsertFields(envelopeId: $envelopeId, fields: $fields) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteFields($envelopeId: ID!, $ids: [ID!]!) {\n    deleteFields(envelopeId: $envelopeId, ids: $ids)\n  }\n"): (typeof documents)["\n  mutation DeleteFields($envelopeId: ID!, $ids: [ID!]!) {\n    deleteFields(envelopeId: $envelopeId, ids: $ids)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation SendEnvelope($id: ID!, $idempotencyKey: String!) {\n    sendEnvelope(id: $id, idempotencyKey: $idempotencyKey) {\n      notified\n    }\n  }\n"): (typeof documents)["\n  mutation SendEnvelope($id: ID!, $idempotencyKey: String!) {\n    sendEnvelope(id: $id, idempotencyKey: $idempotencyKey) {\n      notified\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RemindRecipient($id: ID!) {\n    remindRecipient(id: $id) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation RemindRecipient($id: ID!) {\n    remindRecipient(id: $id) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CorrectRecipient($id: ID!, $input: CorrectRecipientInput!) {\n    correctRecipient(id: $id, input: $input) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation CorrectRecipient($id: ID!, $input: CorrectRecipientInput!) {\n    correctRecipient(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ExtendExpiry($id: ID!, $date: String!) {\n    extendExpiry(id: $id, date: $date) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation ExtendExpiry($id: ID!, $date: String!) {\n    extendExpiry(id: $id, date: $date) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation VoidEnvelope($id: ID!, $reason: String!) {\n    voidEnvelope(id: $id, reason: $reason) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation VoidEnvelope($id: ID!, $reason: String!) {\n    voidEnvelope(id: $id, reason: $reason) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DuplicateEnvelope($id: ID!) {\n    duplicateEnvelope(id: $id) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation DuplicateEnvelope($id: ID!) {\n    duplicateEnvelope(id: $id) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
 export function graphql(source: "\n  query EnvelopeList($filter: EnvelopeFilterInput, $page: Int!, $pageSize: Int!) {\n    envelopes(filter: $filter, page: $page, pageSize: $pageSize) {\n      total\n      page\n      pageSize\n      items {\n        id\n        title\n        status\n        senderId\n        lastActivityAt\n        recipients {\n          id\n          name\n          email\n          type\n          status\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  query EnvelopeList($filter: EnvelopeFilterInput, $page: Int!, $pageSize: Int!) {\n    envelopes(filter: $filter, page: $page, pageSize: $pageSize) {\n      total\n      page\n      pageSize\n      items {\n        id\n        title\n        status\n        senderId\n        lastActivityAt\n        recipients {\n          id\n          name\n          email\n          type\n          status\n        }\n      }\n    }\n  }\n"];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(source: "\n  query EnvelopeDetail($id: ID!) {\n    envelope(id: $id) {\n      id\n      title\n      subject\n      message\n      status\n      routingEnabled\n      expiresAt\n      sentAt\n      completedAt\n      voidedAt\n      voidReason\n      lastActivityAt\n      documents {\n        id\n        name\n        order\n        pageCount\n      }\n      recipients {\n        id\n        name\n        email\n        type\n        status\n        routingOrder\n        sentAt\n        viewedAt\n        signedAt\n        declinedAt\n      }\n    }\n  }\n"): (typeof documents)["\n  query EnvelopeDetail($id: ID!) {\n    envelope(id: $id) {\n      id\n      title\n      subject\n      message\n      status\n      routingEnabled\n      expiresAt\n      sentAt\n      completedAt\n      voidedAt\n      voidReason\n      lastActivityAt\n      documents {\n        id\n        name\n        order\n        pageCount\n      }\n      recipients {\n        id\n        name\n        email\n        type\n        status\n        routingOrder\n        sentAt\n        viewedAt\n        signedAt\n        declinedAt\n      }\n    }\n  }\n"];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(source: "\n  mutation CreateEnvelope($input: CreateEnvelopeInput!) {\n    createEnvelope(input: $input) {\n      id\n      title\n      status\n    }\n  }\n"): (typeof documents)["\n  mutation CreateEnvelope($input: CreateEnvelopeInput!) {\n    createEnvelope(input: $input) {\n      id\n      title\n      status\n    }\n  }\n"];
 
 export function graphql(source: string) {
   return (documents as any)[source] ?? {};

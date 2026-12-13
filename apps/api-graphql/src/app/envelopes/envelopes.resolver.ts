@@ -11,7 +11,12 @@ import {
   Subscription,
 } from '@nestjs/graphql';
 import { ActorGuard, CurrentActor, type Actor } from '@signatrak/server/core';
-import { canManage, EnvelopeLifecycleService, EnvelopesService } from '@signatrak/server/envelopes';
+import {
+  canManage,
+  DocumentsService,
+  EnvelopeLifecycleService,
+  EnvelopesService,
+} from '@signatrak/server/envelopes';
 import { AuditService } from '@signatrak/server/audit';
 import { allowedSenderActions, LIMITS } from '@signatrak/shared/domain';
 import type { EnvelopeRow } from '@signatrak/server/db';
@@ -37,9 +42,20 @@ export class EnvelopesResolver {
   constructor(
     private readonly service: EnvelopesService,
     private readonly lifecycle: EnvelopeLifecycleService,
+    private readonly documentsService: DocumentsService,
     private readonly audit: AuditService,
     private readonly events: EnvelopeEvents,
   ) {}
+
+  /** FR-03-003: a short-lived URL of a page image for the editor. */
+  @Query(() => String)
+  pageImageUrl(
+    @CurrentActor() actor: Actor,
+    @Args('documentId', { type: () => ID }) documentId: string,
+    @Args('page', { type: () => Int }) page: number,
+  ) {
+    return this.documentsService.pageImageUrl(actor, documentId, page);
+  }
 
   /** FR-03-012 */
   @Query(() => [RecipientSuggestionModel])

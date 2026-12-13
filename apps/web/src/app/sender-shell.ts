@@ -12,7 +12,7 @@ import { RouterLink, RouterOutlet } from '@angular/router';
         <!-- Final artwork only (design system: never retype the wordmark). See public/logos/README.md. -->
         <a routerLink="/" class="focus-ring rounded-sm">
           <img
-            src="logos/signatrak-horizontal-color.svg"
+            src="/logos/signatrak-horizontal-color.svg"
             alt="SignaTrak"
             height="28"
             class="h-7 w-auto"

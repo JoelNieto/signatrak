@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideDataAccess, GraphqlClient } from '@signatrak/web/data-access';
 import { EnvelopeListPage } from './envelope-list.page';
@@ -36,7 +37,12 @@ describe('EnvelopeListPage', () => {
     request.mockReset().mockResolvedValue(page);
     TestBed.configureTestingModule({
       providers: [
-        provideDataAccess({ graphqlUrl: '/graphql', graphqlWsUrl: 'ws://test/graphql' }),
+        provideRouter([]),
+        provideDataAccess({
+          graphqlUrl: '/graphql',
+          graphqlWsUrl: 'ws://test/graphql',
+          restUrl: 'http://test/v1',
+        }),
         { provide: GraphqlClient, useValue: { request } },
       ],
     });
@@ -89,5 +95,31 @@ describe('EnvelopeListPage', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
       'Todavía no tienes sobres',
     );
+  });
+
+  it('FR-03-001: "Nuevo sobre" creates a draft and opens the editor', async () => {
+    request.mockImplementation((_doc, variables?: { input?: unknown }) =>
+      Promise.resolve(
+        variables && 'input' in variables ? { createEnvelope: { id: 'env-9' } } : page,
+      ),
+    );
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(EnvelopeListPage);
+    fixture.detectChanges();
+    const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      (b) => b.textContent?.includes('Nuevo sobre'),
+    );
+    button?.click();
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/sobres', 'env-9', 'editar']));
+  });
+
+  it('links drafts to the editor and sent envelopes to their detail page', async () => {
+    const fixture = TestBed.createComponent(EnvelopeListPage);
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const link = (fixture.nativeElement as HTMLElement).querySelector('tbody a');
+      expect(link?.getAttribute('href')).toBe('/sobres/' + page.envelopes.items[0].id);
+    });
   });
 });

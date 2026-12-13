@@ -13,6 +13,11 @@ export const queryKeys = {
     details: () => [...queryKeys.envelopes.all, 'detail'] as const,
     detail: (id: string) => [...queryKeys.envelopes.details(), id] as const,
   },
+  documents: {
+    page: (documentId: string, page: number) => ['documents', documentId, 'page', page] as const,
+  },
+  recipientSuggestions: (query: string) =>
+    ['recipientSuggestions', query.trim().toLowerCase()] as const,
   templates: {
     all: ['templates'] as const,
   },

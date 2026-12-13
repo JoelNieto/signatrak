@@ -222,6 +222,7 @@ type PageSize {
 type Query {
   envelope(id: ID!): Envelope!
   envelopes(filter: EnvelopeFilterInput, page: Int! = 1, pageSize: Int! = 25): EnvelopePage!
+  pageImageUrl(documentId: ID!, page: Int!): String!
   recipientSuggestions(query: String!): [RecipientSuggestion!]!
 }
 
