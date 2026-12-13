@@ -2,19 +2,19 @@
 
 ## Specifications (FRDs)
 
-The MVP is specified as nine FRDs. They live as SignaTrak docs on claude.ai (owner access).
+The MVP is specified as nine FRDs. Copies of the written ones live in [`frd/`](frd/); each file says which claude.ai doc it was exported from. Edit the doc, then re-export the file here.
 
-| FRD    | Module                                                                                           | Status in repo                                                |
-| ------ | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| FRD-00 | [Overview](https://claude.ai/artifact/KVmFc1CmQV962TbhM1mxcw): scope, roles, domain model, XR-nn | Domain model in `libs/server/db`, XR rules applied            |
-| FRD-01 | Accounts and authentication                                                                      | Not written yet; dev actor headers stand in                   |
-| FRD-02 | Organizations and teams                                                                          | Not written yet; tables exist                                 |
-| FRD-03 | [Documents and envelopes](https://claude.ai/artifact/GqruLwkJLeuAnV5Ue7V8vN)                     | Domain rules, list/detail/create, uploads presign             |
-| FRD-04 | Signing ceremony                                                                                 | Not written yet; route placeholder                            |
-| FRD-05 | Templates                                                                                        | Not written yet; table placeholder                            |
-| FRD-06 | Audit trail, sealing and certificate                                                             | Not written yet; tables exist                                 |
-| FRD-07 | Notifications                                                                                    | Not written yet                                               |
-| FRD-08 | Public API and webhooks                                                                          | Not written yet; API key / webhook / idempotency tables exist |
+| FRD    | Module                                                                | Status in repo                                                |
+| ------ | --------------------------------------------------------------------- | ------------------------------------------------------------- |
+| FRD-00 | [Overview](frd/FRD-00-overview.md): scope, roles, domain model, XR-nn | Domain model in `libs/server/db`, XR rules applied            |
+| FRD-01 | Accounts and authentication                                           | Not written yet; dev actor headers stand in                   |
+| FRD-02 | Organizations and teams                                               | Not written yet; tables exist                                 |
+| FRD-03 | [Documents and envelopes](frd/FRD-03-documents-and-envelopes.md)      | Domain rules, list/detail/create, uploads presign             |
+| FRD-04 | Signing ceremony                                                      | Not written yet; route placeholder                            |
+| FRD-05 | Templates                                                             | Not written yet; table placeholder                            |
+| FRD-06 | Audit trail, sealing and certificate                                  | Not written yet; tables exist                                 |
+| FRD-07 | Notifications                                                         | Not written yet                                               |
+| FRD-08 | Public API and webhooks                                               | Not written yet; API key / webhook / idempotency tables exist |
 
 ## Other
 

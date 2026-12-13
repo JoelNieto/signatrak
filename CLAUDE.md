@@ -1,6 +1,7 @@
 # SignaTrak — notes for Claude
 
-- Read `README.md` first; specs index in `docs/README.md`, stack in `docs/tech-stack.md`.
+- Read `README.md` first; specs index in `docs/README.md`, the FRDs themselves in `docs/frd/`,
+  stack in `docs/tech-stack.md`. Implement behaviour from the FRD text, citing its IDs.
 - Run tasks through Nx with pnpm: `pnpm nx run-many -t lint typecheck test build`,
   or `pnpm nx affected -t ...`. Don't call vitest/tsc/eslint directly.
 - Business logic goes in `libs/`; `apps/` only wire transports. Respect the ESLint
