@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import {
   documents,
   envelopes,
@@ -11,8 +11,9 @@ import {
   type FieldRow,
   type RecipientRow,
 } from '@signatrak/server/db';
-import { DATABASE, type Actor } from '@signatrak/server/core';
-import { isUuid } from '@signatrak/shared/domain';
+import { DATABASE, RuleViolation, type Actor } from '@signatrak/server/core';
+import { isUuid, LIMITS } from '@signatrak/shared/domain';
+import { translate } from '@signatrak/shared/i18n';
 import { filterConditions, visibleTo, type EnvelopeListFilter } from './envelope-filters';
 
 export interface Page {
@@ -28,10 +29,13 @@ export interface EnvelopePage {
 }
 
 export interface CreateDraftInput {
-  title: string;
+  /** Blank: "Sobre sin título" until the first document names it (FR-03-007). */
+  title?: string;
 }
 
 const MAX_PAGE_SIZE = 100;
+
+export const UNTITLED_ENVELOPE = translate('envelope.untitled');
 
 /**
  * Envelope reads and writes. Transport-agnostic: GraphQL, REST and MCP all call
@@ -71,20 +75,58 @@ export class EnvelopesService {
     return row;
   }
 
-  /** FR-03-001: an empty draft; documents are added afterwards. */
+  /**
+   * FR-03-001: an empty draft; documents are added afterwards.
+   *
+   * Not audited here: drafts can be deleted (FR-03-057) but the audit trail is
+   * append-only (XR-05), and "the audit trail starts at send". `envelope.created`
+   * is written as the first event of the send, carrying the creation time.
+   */
   async createDraft(actor: Actor, input: CreateDraftInput): Promise<EnvelopeRow> {
     if (actor.kind !== 'member') {
-      throw new Error('API clients create envelopes from templates (FRD-08)');
+      throw new RuleViolation('apiCreatesFromTemplate'); // FRD-08
+    }
+    const title = input.title?.trim() || UNTITLED_ENVELOPE;
+    if (title.length > LIMITS.maxTitleLength) {
+      throw new RuleViolation('titleTooLong', { max: LIMITS.maxTitleLength });
     }
     const [row] = await this.db
       .insert(envelopes)
-      .values({
-        organizationId: actor.organizationId,
-        senderId: actor.userId,
-        title: input.title.trim(),
-      })
+      .values({ organizationId: actor.organizationId, senderId: actor.userId, title })
       .returning();
     return row;
+  }
+
+  /**
+   * FR-03-012: people the organization has sent to before, matching the start
+   * of the email or any part of the name. Most recently used first.
+   */
+  async recipientSuggestions(
+    actor: Actor,
+    query: string,
+  ): Promise<{ name: string; email: string }[]> {
+    const q = query.trim().toLowerCase();
+    if (q.length < 2 || q.length > 100) return [];
+    const like = q.replace(/[\\%_]/g, (c) => `\\${c}`);
+    const rows = await this.db
+      .selectDistinctOn([recipients.email], {
+        name: recipients.name,
+        email: recipients.email,
+        lastUsed: recipients.createdAt,
+      })
+      .from(recipients)
+      .where(
+        and(
+          eq(recipients.organizationId, actor.organizationId),
+          or(ilike(recipients.email, `${like}%`), ilike(recipients.name, `%${like}%`)),
+        ),
+      )
+      .orderBy(recipients.email, desc(recipients.createdAt))
+      .limit(50);
+    return rows
+      .sort((a, b) => b.lastUsed.getTime() - a.lastUsed.getTime())
+      .slice(0, 10)
+      .map(({ name, email }) => ({ name, email }));
   }
 
   /* Batch loaders for nested GraphQL fields. Callers have already passed `get`/`list`,

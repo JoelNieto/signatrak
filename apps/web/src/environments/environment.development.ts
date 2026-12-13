@@ -6,6 +6,7 @@ import type { DataAccessConfig } from '@signatrak/web/data-access';
  */
 export const environment: DataAccessConfig = {
   graphqlUrl: `${location.origin}/graphql`,
+  restUrl: `${location.origin}/v1`,
   graphqlWsUrl: `ws://${location.host}/graphql`,
   devActor: {
     userId: '00000000-0000-4000-8000-000000000101',

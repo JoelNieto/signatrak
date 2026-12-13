@@ -4,6 +4,10 @@ import * as schema from './schema';
 
 export type Database = NodePgDatabase<typeof schema>;
 
+/** A transaction handle; services accept either so they can join a caller's transaction. */
+export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
+export type DatabaseExecutor = Database | Transaction;
+
 export interface DatabaseHandle {
   db: Database;
   pool: Pool;

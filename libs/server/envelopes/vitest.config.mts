@@ -12,6 +12,8 @@ export default defineConfig(() => ({
     globals: true,
     environment: 'node',
     include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
+    // Integration specs need PostgreSQL; they run in the `integration` target.
+    exclude: ['**/*.int.spec.ts', '**/node_modules/**'],
     reporters: ['default'],
     coverage: {
       reportsDirectory: '../../../coverage/libs/server/envelopes',

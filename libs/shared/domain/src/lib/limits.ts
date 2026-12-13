@@ -13,6 +13,8 @@ export const LIMITS = {
   maxExpiryDays: 120,
   /** FR-03-032 */
   defaultReminderIntervalDays: 3,
+  minReminderIntervalDays: 1,
+  maxReminderIntervalDays: 30,
   /** FR-03-052 */
   manualReminderCooldownMs: 60 * 60 * 1000,
   /** BR-03-11 */
@@ -23,6 +25,17 @@ export const LIMITS = {
   draftDeletionWarningDays: 7,
   /** FR-03-022 */
   editorUndoDepth: 20,
+  /*
+   * Input-size guards, not in XR-12: they keep a single request or envelope
+   * from growing without bound. Revisit if a pilot hits them.
+   */
+  maxTitleLength: 200,
+  maxSubjectLength: 200,
+  maxNameLength: 200,
+  maxDocumentNameLength: 255,
+  maxFieldLabelLength: 100,
+  maxFieldsPerEnvelope: 2000,
+  maxFieldsPerRequest: 500,
 } as const;
 
 /** Display and business time zone (XR-02). Panama has no DST: always UTC-05:00. */

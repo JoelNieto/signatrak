@@ -1,12 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { injectQuery } from '@tanstack/angular-query';
 import {
+  describeError,
+  EnvelopeCommands,
   EnvelopeQueries,
   ENVELOPE_LIST_PAGE_SIZE,
   type EnvelopeQuickFilter,
 } from '@signatrak/web/data-access';
 import { ButtonDirective, StatusBadge, TranslatePipe } from '@signatrak/web/ui';
-import { formatDateTime, type MessageKey } from '@signatrak/shared/i18n';
+import { formatDateTime, translate, type MessageKey } from '@signatrak/shared/i18n';
 
 const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
   { value: 'needsMySignature', label: 'envelopes.filter.needsMySignature' },
@@ -20,13 +23,29 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
 @Component({
   selector: 'st-envelope-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonDirective, StatusBadge, TranslatePipe],
+  imports: [RouterLink, ButtonDirective, StatusBadge, TranslatePipe],
   template: `
     <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6">
       <header class="flex flex-wrap items-center justify-between gap-4">
         <h1 class="text-heading-lg">{{ 'envelopes.title' | t }}</h1>
-        <button stButton variant="primary" type="button">{{ 'envelopes.new' | t }}</button>
+        <button
+          stButton
+          variant="primary"
+          type="button"
+          [loading]="creating()"
+          (click)="newEnvelope()"
+        >
+          {{ 'envelopes.new' | t }}
+        </button>
       </header>
+      @if (createError()) {
+        <p
+          class="rounded-md border border-danger bg-danger-subtle px-4 py-3 text-danger"
+          role="alert"
+        >
+          {{ createError() }}
+        </p>
+      }
 
       <div class="flex flex-col gap-4">
         <label class="flex flex-col gap-1 sm:max-w-sm">
@@ -96,7 +115,17 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
             } @else {
               @for (envelope of items(); track envelope.id) {
                 <tr class="border-t border-line hover:bg-surface-raised">
-                  <td class="px-4 py-3 font-medium">{{ envelope.title }}</td>
+                  <td class="px-4 py-3 font-medium">
+                    <a
+                      class="focus-ring hover:underline"
+                      [routerLink]="
+                        envelope.status === 'draft'
+                          ? ['/sobres', envelope.id, 'editar']
+                          : ['/sobres', envelope.id]
+                      "
+                      >{{ envelope.title }}</a
+                    >
+                  </td>
                   <td class="px-4 py-3 text-ink-muted">
                     {{ recipientNames(envelope.recipients) }}
                   </td>
@@ -155,7 +184,12 @@ export class EnvelopeListPage {
     search: this.search().trim() || undefined,
   }));
 
+  protected readonly creating = signal(false);
+  protected readonly createError = signal<string | null>(null);
+
   private readonly queries = inject(EnvelopeQueries);
+  private readonly commands = inject(EnvelopeCommands);
+  private readonly router = inject(Router);
 
   protected readonly envelopes = injectQuery(() => ({
     ...this.queries.list(this.filter(), this.page()),
@@ -166,6 +200,21 @@ export class EnvelopeListPage {
   protected readonly pageCount = computed(() =>
     Math.ceil((this.envelopes.data()?.envelopes.total ?? 0) / ENVELOPE_LIST_PAGE_SIZE),
   );
+
+  /** FR-03-001: a new envelope starts as an untitled draft in the editor. */
+  protected async newEnvelope(): Promise<void> {
+    this.creating.set(true);
+    this.createError.set(null);
+    try {
+      const id = await this.commands.createDraft();
+      await this.router.navigate(['/sobres', id, 'editar']);
+    } catch (error) {
+      const m = describeError(error);
+      this.createError.set(translate(m.key, m.params));
+    } finally {
+      this.creating.set(false);
+    }
+  }
 
   protected toggleQuick(value: EnvelopeQuickFilter): void {
     this.quick.set(this.quick() === value ? null : value);

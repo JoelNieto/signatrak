@@ -2,16 +2,19 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { CoreModule } from '@signatrak/server/core';
+import { EnvelopesModule } from '@signatrak/server/envelopes';
 import { HealthController } from './common/health.controller';
 import { UploadsController } from './uploads/uploads.controller';
+import { DocumentsController } from './documents/documents.controller';
 
 @Module({
   imports: [
     CoreModule,
+    EnvelopesModule,
     // Default limit; endpoints tighten it with @Throttle (FRD-08 per-endpoint limits).
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120 }]),
   ],
-  controllers: [HealthController, UploadsController],
+  controllers: [HealthController, UploadsController, DocumentsController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

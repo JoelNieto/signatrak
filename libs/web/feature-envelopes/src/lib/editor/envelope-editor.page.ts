@@ -1,0 +1,175 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { injectQuery } from '@tanstack/angular-query';
+import {
+  describeError,
+  EnvelopeCommands,
+  EnvelopeWorkspaceQueries,
+} from '@signatrak/web/data-access';
+import { ButtonDirective, InputDirective, TranslatePipe } from '@signatrak/web/ui';
+import { translate, type MessageKey } from '@signatrak/shared/i18n';
+import { DocumentsStep } from './documents-step';
+import { RecipientsStep } from './recipients-step';
+import { FieldsStep } from './fields-step';
+import { ReviewStep } from './review-step';
+import { STEPS, type Step } from './workspace';
+
+const STEP_LABELS: Record<Step, MessageKey> = {
+  documentos: 'stepper.documents',
+  destinatarios: 'stepper.recipients',
+  campos: 'stepper.fields',
+  revisar: 'stepper.review',
+};
+
+/**
+ * Nuevo sobre: Documentos → Destinatarios → Campos → Revisar y enviar (FRD-03).
+ * Every change is saved to the draft as it happens; the stepper only navigates.
+ */
+@Component({
+  selector: 'st-envelope-editor-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    RouterLink,
+    ButtonDirective,
+    InputDirective,
+    TranslatePipe,
+    DocumentsStep,
+    RecipientsStep,
+    FieldsStep,
+    ReviewStep,
+  ],
+  template: `
+    <div class="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
+      @if (workspace.isPending()) {
+        <p class="text-ink-muted" role="status">{{ 'editor.loading' | t }}</p>
+      } @else if (workspace.isError()) {
+        <div role="alert" class="flex flex-col items-start gap-3">
+          <p class="text-danger">{{ loadError() }}</p>
+          <button stButton variant="secondary" type="button" (click)="workspace.refetch()">
+            {{ 'action.retry' | t }}
+          </button>
+        </div>
+      } @else if (envelope(); as env) {
+        @if (env.status !== 'draft') {
+          <div class="flex flex-col items-start gap-3" role="status">
+            <p>{{ 'editor.notDraft' | t }}</p>
+            <a stButton variant="secondary" [routerLink]="['/sobres', env.id]">
+              {{ 'editor.viewEnvelope' | t }}
+            </a>
+          </div>
+        } @else {
+          <header class="flex flex-col gap-4">
+            <label class="flex max-w-xl flex-col gap-1">
+              <span class="text-label">{{ 'editor.titleLabel' | t }}</span>
+              <input
+                stInput
+                class="text-heading-md"
+                [value]="env.title"
+                (change)="saveTitle($event)"
+                maxlength="200"
+              />
+            </label>
+            <nav [attr.aria-label]="'stepper.documents' | t">
+              <ol class="flex flex-wrap gap-2">
+                @for (s of steps; track s; let i = $index) {
+                  <li>
+                    <a
+                      class="flex h-9 items-center gap-2 rounded-pill border px-3 text-label focus-ring"
+                      [class]="
+                        s === current()
+                          ? 'border-brand bg-brand-subtle text-brand'
+                          : 'border-line text-ink-muted hover:bg-surface-raised'
+                      "
+                      [routerLink]="[]"
+                      [queryParams]="{ paso: s }"
+                      [attr.aria-current]="s === current() ? 'step' : null"
+                    >
+                      <span aria-hidden="true">{{ i + 1 }}</span>
+                      {{ labels[s] | t }}
+                    </a>
+                  </li>
+                }
+              </ol>
+            </nav>
+            @if (saveError()) {
+              <p class="text-body-sm text-danger" role="alert">{{ saveError() }}</p>
+            }
+          </header>
+
+          <main>
+            @switch (current()) {
+              @case ('documentos') {
+                <st-documents-step [envelope]="env" />
+              }
+              @case ('destinatarios') {
+                <st-recipients-step [envelope]="env" />
+              }
+              @case ('campos') {
+                <st-fields-step [envelope]="env" />
+              }
+              @case ('revisar') {
+                <st-review-step [envelope]="env" (goTo)="go($event)" />
+              }
+            }
+          </main>
+
+          <footer class="flex flex-wrap justify-between gap-3 border-t border-line pt-6">
+            <button
+              stButton
+              variant="secondary"
+              type="button"
+              [disabled]="index() === 0"
+              (click)="go(steps[index() - 1])"
+            >
+              {{ 'action.back' | t }}
+            </button>
+            @if (index() < steps.length - 1) {
+              <button stButton type="button" (click)="go(steps[index() + 1])">
+                {{ 'action.continue' | t }}
+              </button>
+            }
+          </footer>
+        }
+      }
+    </div>
+  `,
+})
+export class EnvelopeEditorPage {
+  /** Route params, bound by the router (withComponentInputBinding). */
+  readonly id = input.required<string>();
+  readonly paso = input<string | undefined>();
+
+  protected readonly steps = STEPS;
+  protected readonly labels = STEP_LABELS;
+  protected readonly current = computed<Step>(() =>
+    (STEPS as readonly string[]).includes(this.paso() ?? '') ? (this.paso() as Step) : 'documentos',
+  );
+  protected readonly index = computed(() => STEPS.indexOf(this.current()));
+  protected readonly saveError = signal<string | null>(null);
+
+  private readonly router = inject(Router);
+  private readonly queries = inject(EnvelopeWorkspaceQueries);
+  private readonly commands = inject(EnvelopeCommands);
+
+  protected readonly workspace = injectQuery(() => this.queries.workspace(this.id()));
+  protected readonly envelope = computed(() => this.workspace.data()?.envelope);
+  protected readonly loadError = computed(() => {
+    const m = describeError(this.workspace.error());
+    return translate(m.key, m.params);
+  });
+
+  protected go(step: Step): void {
+    void this.router.navigate([], { queryParams: { paso: step } });
+  }
+
+  protected async saveTitle(event: Event): Promise<void> {
+    const title = (event.target as HTMLInputElement).value;
+    try {
+      await this.commands.update(this.id(), { title });
+      this.saveError.set(null);
+    } catch (error) {
+      const m = describeError(error);
+      this.saveError.set(translate(m.key, m.params));
+    }
+  }
+}

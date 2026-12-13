@@ -17,12 +17,15 @@
       "@signatrak/shared/domain": ["./libs/shared/domain/src/index.ts"],
       "@signatrak/shared/i18n": ["./libs/shared/i18n/src/index.ts"],
       "@signatrak/server/db": ["./libs/server/db/src/index.ts"],
+      "@signatrak/server/db/testing": ["./libs/server/db/src/testing.ts"],
       "@signatrak/server/core": ["./libs/server/core/src/index.ts"],
       "@signatrak/server/envelopes": ["./libs/server/envelopes/src/index.ts"],
       "@signatrak/web/ui": ["./libs/web/ui/src/index.ts"],
       "@signatrak/web/data-access": ["./libs/web/data-access/src/index.ts"],
       "@signatrak/web/feature-envelopes": ["./libs/web/feature-envelopes/src/index.ts"],
-      "@signatrak/web/feature-signing": ["./libs/web/feature-signing/src/index.ts"]
+      "@signatrak/web/feature-signing": ["./libs/web/feature-signing/src/index.ts"],
+      "@signatrak/server/audit": ["./libs/server/audit/src/index.ts"],
+      "@signatrak/server/pdf": ["./libs/server/pdf/src/index.ts"]
     },
     "resolveJsonModule": true
   },

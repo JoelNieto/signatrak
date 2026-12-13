@@ -1,6 +1,6 @@
 # Logos
 
-Drop the final SignaTrak logo files here, exported from the design system
+Final SignaTrak logo files, copied byte for byte from the design system
 (**Assets → Logos**). The app references:
 
 - `signatrak-horizontal-color.svg` — app bar on light surfaces

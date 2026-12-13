@@ -1,0 +1,522 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { injectQuery } from '@tanstack/angular-query';
+import {
+  describeError,
+  EnvelopeCommands,
+  EnvelopeLiveUpdates,
+  EnvelopeWorkspaceQueries,
+} from '@signatrak/web/data-access';
+import {
+  ButtonDirective,
+  DialogComponent,
+  InputDirective,
+  StatusBadge,
+  TranslatePipe,
+} from '@signatrak/web/ui';
+import { LIMITS, panamaDate } from '@signatrak/shared/domain';
+import { formatDateTime, isMessageKey, translate, type MessageKey } from '@signatrak/shared/i18n';
+import type { WorkspaceRecipient } from '../editor/workspace';
+
+type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | null;
+
+/** Detalle del sobre (FR-03-050..058). */
+@Component({
+  selector: 'st-envelope-detail-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    RouterLink,
+    ButtonDirective,
+    DialogComponent,
+    InputDirective,
+    StatusBadge,
+    TranslatePipe,
+  ],
+  template: `
+    <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-8 sm:px-6">
+      @if (workspace.isPending()) {
+        <p class="text-ink-muted" role="status">{{ 'editor.loading' | t }}</p>
+      } @else if (workspace.isError()) {
+        <div role="alert" class="flex flex-col items-start gap-3">
+          <p class="text-danger">{{ loadError() }}</p>
+          <a stButton variant="secondary" routerLink="/">{{ 'envelopes.title' | t }}</a>
+        </div>
+      } @else if (envelope(); as env) {
+        <header class="flex flex-col gap-4">
+          <a class="text-label text-brand focus-ring" routerLink="/"
+            >‹ {{ 'envelopes.title' | t }}</a
+          >
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="flex flex-col gap-2">
+              <h1 class="text-heading-lg">{{ env.title }}</h1>
+              <div class="flex flex-wrap items-center gap-3 text-body-sm text-ink-muted">
+                <st-status-badge [status]="env.status" />
+                @if (env.sentAt) {
+                  <span>{{ 'detail.sentOn' | t: { fecha: format(env.sentAt) } }}</span>
+                }
+                @if (env.expiresAt && (env.status === 'sent' || env.status === 'viewed')) {
+                  <span>{{ 'detail.expires' | t: { fecha: format(env.expiresAt) } }}</span>
+                }
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              @if (can('edit')) {
+                <a stButton [routerLink]="['/sobres', env.id, 'editar']">{{ 'action.edit' | t }}</a>
+              }
+              @if (can('extendExpiry')) {
+                <button stButton variant="secondary" type="button" (click)="open('extend')">
+                  {{ 'action.extendExpiry' | t }}
+                </button>
+              }
+              @if (can('duplicate')) {
+                <button
+                  stButton
+                  variant="secondary"
+                  type="button"
+                  [loading]="busy()"
+                  (click)="duplicate()"
+                >
+                  {{ 'action.duplicate' | t }}
+                </button>
+              }
+              @if (can('void')) {
+                <button stButton variant="danger" type="button" (click)="open('void')">
+                  {{ 'action.voidEnvelope' | t }}
+                </button>
+              }
+              @if (can('delete')) {
+                <button stButton variant="danger" type="button" (click)="open('delete')">
+                  {{ 'action.deleteDraft' | t }}
+                </button>
+              }
+            </div>
+          </div>
+          @if (notice()) {
+            <p
+              class="rounded-md border border-success bg-success-subtle px-4 py-3 text-success"
+              role="status"
+            >
+              {{ notice() }}
+            </p>
+          }
+          @if (error()) {
+            <p
+              class="rounded-md border border-danger bg-danger-subtle px-4 py-3 text-danger"
+              role="alert"
+            >
+              {{ error() }}
+            </p>
+          }
+          @if (env.status === 'voided' && env.voidedAt) {
+            <p class="text-body-sm text-ink-muted">
+              {{
+                'detail.voided' | t: { fecha: format(env.voidedAt), motivo: env.voidReason ?? '' }
+              }}
+            </p>
+          }
+          @if (draftWarning()) {
+            <p
+              class="rounded-md border border-warning bg-warning-subtle px-4 py-3 text-warning"
+              role="status"
+            >
+              {{ draftWarning() }}
+            </p>
+          }
+        </header>
+
+        <section class="flex flex-col gap-3">
+          <h2 class="text-heading-md">{{ 'detail.recipients' | t }}</h2>
+          <ul class="flex flex-col divide-y divide-line rounded-lg border border-line">
+            @for (r of recipients(); track r.id) {
+              <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <div class="flex min-w-0 flex-col">
+                  <span class="font-medium">
+                    {{ r.name }}
+                    <span class="text-body-sm font-normal text-ink-muted"
+                      >· {{ typeLabel(r.type) }}</span
+                    >
+                    @if (env.routingEnabled && r.type === 'signer') {
+                      <span class="text-body-sm font-normal text-ink-muted">
+                        · {{ 'detail.order' | t: { n: r.routingOrder } }}
+                      </span>
+                    }
+                  </span>
+                  <span class="text-body-sm text-ink-muted">{{ r.email }}</span>
+                  <span class="text-body-sm">{{ timeline(r) }}</span>
+                  @if (r.declineReason) {
+                    <span class="text-body-sm text-danger">
+                      {{ 'detail.declineReason' | t: { motivo: r.declineReason } }}
+                    </span>
+                  }
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  @if (canRemind(r)) {
+                    @let next = nextReminderAt(r);
+                    <button
+                      stButton
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      [disabled]="!!next"
+                      [attr.aria-describedby]="next ? 'next-reminder-' + r.id : null"
+                      (click)="remind(r)"
+                    >
+                      {{ 'action.remind' | t }}
+                    </button>
+                    @if (next) {
+                      <span class="text-caption text-ink-muted" [id]="'next-reminder-' + r.id">{{
+                        next
+                      }}</span>
+                    }
+                  }
+                  @if (canCorrect(r)) {
+                    <button
+                      stButton
+                      variant="quiet"
+                      size="sm"
+                      type="button"
+                      (click)="startCorrect(r)"
+                    >
+                      {{ 'action.correctRecipient' | t }}
+                    </button>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        </section>
+
+        @if (env.auditTrail.length > 0) {
+          <section class="flex flex-col gap-3">
+            <h2 class="text-heading-md">{{ 'detail.audit' | t }}</h2>
+            <ol class="flex flex-col gap-2 border-l-2 border-line pl-4 text-body-sm">
+              @for (e of env.auditTrail; track e.id) {
+                <li class="flex flex-wrap gap-x-3">
+                  <span class="text-ink-muted tabular-nums">{{ format(e.occurredAt) }}</span>
+                  <span>{{ auditLabel(e.type) }}</span>
+                  @if (e.recipientId && nameOf(e.recipientId); as who) {
+                    <span class="text-ink-muted">· {{ who }}</span>
+                  }
+                </li>
+              }
+            </ol>
+          </section>
+        }
+
+        <st-dialog
+          [open]="dialog() === 'void'"
+          [heading]="'action.voidEnvelope' | t"
+          (closed)="close()"
+        >
+          <p>{{ 'void.confirm' | t }}</p>
+          <form class="flex flex-col gap-4" (submit)="voidEnvelope($event)">
+            <label class="flex flex-col gap-1">
+              <span class="text-label">{{ 'void.reasonLabel' | t }}</span>
+              <textarea
+                stInput
+                name="reason"
+                rows="3"
+                required
+                [attr.minlength]="limits.voidReasonMinLength"
+                [attr.maxlength]="limits.voidReasonMaxLength"
+              ></textarea>
+            </label>
+            <div class="flex justify-end gap-2">
+              <button stButton variant="secondary" type="button" (click)="close()">
+                {{ 'action.cancel' | t }}
+              </button>
+              <button stButton variant="danger" type="submit" [loading]="busy()">
+                {{ 'action.voidEnvelope' | t }}
+              </button>
+            </div>
+          </form>
+        </st-dialog>
+
+        <st-dialog
+          [open]="dialog() === 'extend'"
+          [heading]="'action.extendExpiry' | t"
+          (closed)="close()"
+        >
+          <form class="flex flex-col gap-4" (submit)="extend($event)">
+            <label class="flex flex-col gap-1">
+              <span class="text-label">{{ 'detail.newExpiry' | t }}</span>
+              <input
+                stInput
+                type="date"
+                name="date"
+                required
+                [min]="minExpiryDate()"
+                [max]="maxExpiryDate()"
+              />
+            </label>
+            <div class="flex justify-end gap-2">
+              <button stButton variant="secondary" type="button" (click)="close()">
+                {{ 'action.cancel' | t }}
+              </button>
+              <button stButton type="submit" [loading]="busy()">{{ 'action.save' | t }}</button>
+            </div>
+          </form>
+        </st-dialog>
+
+        <st-dialog
+          [open]="dialog() === 'correct'"
+          [heading]="'detail.correctTitle' | t"
+          (closed)="close()"
+        >
+          @if (correcting(); as r) {
+            <p class="text-body-sm text-ink-muted">{{ 'detail.correctHelp' | t }}</p>
+            <form class="flex flex-col gap-4" (submit)="correct($event, r)">
+              <label class="flex flex-col gap-1">
+                <span class="text-label">{{ 'recipients.name' | t }}</span>
+                <input stInput name="name" required [value]="r.name" />
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="text-label">{{ 'recipients.email' | t }}</span>
+                <input stInput name="email" type="email" required [value]="r.email" />
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="text-label">{{ 'recipients.phone' | t }}</span>
+                <input stInput name="phone" type="tel" [value]="r.phone ?? ''" />
+              </label>
+              <div class="flex justify-end gap-2">
+                <button stButton variant="secondary" type="button" (click)="close()">
+                  {{ 'action.cancel' | t }}
+                </button>
+                <button stButton type="submit" [loading]="busy()">{{ 'action.save' | t }}</button>
+              </div>
+            </form>
+          }
+        </st-dialog>
+
+        <st-dialog
+          [open]="dialog() === 'delete'"
+          [heading]="'action.deleteDraft' | t"
+          (closed)="close()"
+        >
+          <p>{{ 'detail.deleteConfirm' | t }}</p>
+          <div class="flex justify-end gap-2">
+            <button stButton variant="secondary" type="button" (click)="close()">
+              {{ 'action.cancel' | t }}
+            </button>
+            <button
+              stButton
+              variant="danger"
+              type="button"
+              [loading]="busy()"
+              (click)="deleteDraft()"
+            >
+              {{ 'action.deleteDraft' | t }}
+            </button>
+          </div>
+        </st-dialog>
+      }
+    </div>
+  `,
+})
+export class EnvelopeDetailPage {
+  readonly id = input.required<string>();
+
+  protected readonly limits = LIMITS;
+  protected readonly dialog = signal<DialogKind>(null);
+  protected readonly correcting = signal<WorkspaceRecipient | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly notice = signal<string | null>(
+    (inject(Router).currentNavigation()?.extras.state?.['notice'] as string | undefined) ?? null,
+  );
+
+  private readonly router = inject(Router);
+  private readonly queries = inject(EnvelopeWorkspaceQueries);
+  private readonly commands = inject(EnvelopeCommands);
+  private readonly live = inject(EnvelopeLiveUpdates);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly workspace = injectQuery(() => this.queries.workspace(this.id()));
+  protected readonly envelope = computed(() => this.workspace.data()?.envelope);
+  protected readonly loadError = computed(() => {
+    const m = describeError(this.workspace.error());
+    return translate(m.key, m.params);
+  });
+
+  protected readonly recipients = computed(() =>
+    [...(this.envelope()?.recipients ?? [])].sort((a, b) =>
+      this.envelope()?.routingEnabled ? a.routingOrder - b.routingOrder : 0,
+    ),
+  );
+
+  /** BR-03-12: warn during the last 7 days before an untouched draft is deleted. */
+  protected readonly draftWarning = computed(() => {
+    const at = this.envelope()?.draftDeletesAt;
+    if (!at) return null;
+    const msLeft = new Date(at).getTime() - Date.now();
+    return msLeft <= LIMITS.draftDeletionWarningDays * 86_400_000
+      ? translate('detail.draftDeletes', { fecha: formatDateTime(at) })
+      : null;
+  });
+
+  protected readonly minExpiryDate = computed(() => {
+    const at = this.envelope()?.expiresAt;
+    return at ? panamaDate(new Date(new Date(at).getTime() + 86_400_000)) : '';
+  });
+  protected readonly maxExpiryDate = computed(() =>
+    panamaDate(new Date(Date.now() + LIMITS.maxExpiryDays * 86_400_000)),
+  );
+
+  constructor() {
+    // FR-03-051: live status while the page is open.
+    effect(() => {
+      const id = this.id();
+      untracked(() => this.live.watch(id, this.destroyRef));
+    });
+  }
+
+  protected can(action: string): boolean {
+    return (this.envelope()?.allowedActions ?? []).includes(action as never);
+  }
+
+  /** BR-03-09: only signers whose turn has started and who have not finished. */
+  protected canRemind(r: WorkspaceRecipient): boolean {
+    return (
+      this.can('remind') && r.type === 'signer' && (r.status === 'sent' || r.status === 'viewed')
+    );
+  }
+
+  /** FR-03-052: one manual reminder per recipient per hour; null when allowed now. */
+  protected nextReminderAt(r: WorkspaceRecipient): string | null {
+    if (!r.lastReminderAt) return null;
+    const at = new Date(r.lastReminderAt).getTime() + LIMITS.manualReminderCooldownMs;
+    if (at <= Date.now()) return null;
+    return translate('detail.remindAvailableAt', { hora: formatDateTime(new Date(at)).slice(-5) });
+  }
+
+  /** BR-03-08, AC-03-09: not once signed or declined. */
+  protected canCorrect(r: WorkspaceRecipient): boolean {
+    return this.can('correctRecipient') && r.status !== 'signed' && r.status !== 'declined';
+  }
+
+  protected typeLabel(type: string): string {
+    return translate(`recipient.type.${type}` as MessageKey);
+  }
+
+  protected timeline(r: WorkspaceRecipient): string {
+    if (r.type === 'cc') return translate('detail.timeline.ccOnly');
+    const parts: string[] = [];
+    if (r.sentAt) parts.push(translate('detail.timeline.sent', { fecha: this.format(r.sentAt) }));
+    if (r.viewedAt)
+      parts.push(translate('detail.timeline.viewed', { fecha: this.format(r.viewedAt) }));
+    if (r.signedAt)
+      parts.push(translate('detail.timeline.signed', { fecha: this.format(r.signedAt) }));
+    if (r.declinedAt)
+      parts.push(translate('detail.timeline.declined', { fecha: this.format(r.declinedAt) }));
+    if (parts.length === 0) {
+      return this.envelope()?.status === 'draft' ? '' : translate('detail.timeline.waiting');
+    }
+    return parts.join(' · ');
+  }
+
+  protected auditLabel(type: string): string {
+    const key = `audit.${type}`;
+    return isMessageKey(key) ? translate(key) : type;
+  }
+
+  protected nameOf(recipientId: string): string | null {
+    return this.envelope()?.recipients.find((r) => r.id === recipientId)?.name ?? null;
+  }
+
+  protected format(value: string): string {
+    return formatDateTime(value);
+  }
+
+  protected open(kind: Exclude<DialogKind, null>): void {
+    this.error.set(null);
+    this.dialog.set(kind);
+  }
+
+  protected close(): void {
+    this.dialog.set(null);
+    this.correcting.set(null);
+  }
+
+  protected startCorrect(r: WorkspaceRecipient): void {
+    this.correcting.set(r);
+    this.open('correct');
+  }
+
+  protected remind(r: WorkspaceRecipient): Promise<void> {
+    return this.run(
+      () => this.commands.remind(this.id(), r.id),
+      translate('detail.reminded', { nombre: r.name }),
+    );
+  }
+
+  protected correct(event: Event, r: WorkspaceRecipient): Promise<void> {
+    event.preventDefault();
+    const data = new FormData(event.target as HTMLFormElement);
+    const email = String(data.get('email'));
+    return this.run(
+      () =>
+        this.commands.correctRecipient(this.id(), r.id, {
+          name: String(data.get('name')),
+          email,
+          phone: String(data.get('phone') ?? '') || null,
+        }),
+      translate('detail.corrected', { email: email.trim().toLowerCase() }),
+    );
+  }
+
+  protected extend(event: Event): Promise<void> {
+    event.preventDefault();
+    const date = String(new FormData(event.target as HTMLFormElement).get('date'));
+    return this.run(
+      () => this.commands.extendExpiry(this.id(), date),
+      translate('detail.extended'),
+    );
+  }
+
+  protected voidEnvelope(event: Event): Promise<void> {
+    event.preventDefault();
+    const reason = String(new FormData(event.target as HTMLFormElement).get('reason'));
+    return this.run(() => this.commands.void(this.id(), reason), translate('detail.voidedNotice'));
+  }
+
+  protected async duplicate(): Promise<void> {
+    await this.run(async () => {
+      const copyId = await this.commands.duplicate(this.id());
+      await this.router.navigate(['/sobres', copyId, 'editar']);
+    });
+  }
+
+  protected async deleteDraft(): Promise<void> {
+    await this.run(async () => {
+      await this.commands.deleteDraft(this.id());
+      await this.router.navigate(['/']);
+    });
+  }
+
+  private async run(action: () => Promise<unknown>, success?: string): Promise<void> {
+    this.busy.set(true);
+    try {
+      await action();
+      this.error.set(null);
+      this.notice.set(success ?? null);
+      this.close();
+    } catch (error) {
+      const m = describeError(error);
+      this.error.set(translate(m.key, m.params));
+      this.notice.set(null);
+      this.close();
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

@@ -12,6 +12,7 @@ import {
   type VerificationMethod,
 } from '@signatrak/shared/domain';
 import { QUICK_FILTERS, type QuickFilter } from '@signatrak/server/envelopes';
+import { SENDER_ACTIONS } from '@signatrak/shared/domain';
 
 /*
  * Thin GraphQL types over the Drizzle rows (tech-stack guardrail: keep @ObjectType
@@ -28,6 +29,7 @@ export const RecipientTypeEnum = asEnum(RECIPIENT_TYPES);
 export const VerificationMethodEnum = asEnum(VERIFICATION_METHODS);
 export const FieldTypeEnum = asEnum(FIELD_TYPES);
 export const QuickFilterEnum = asEnum(QUICK_FILTERS);
+export const SenderActionEnum = asEnum(SENDER_ACTIONS);
 
 registerEnumType(EnvelopeStatusEnum, { name: 'EnvelopeStatus' });
 registerEnumType(RecipientStatusEnum, { name: 'RecipientStatus' });
@@ -35,6 +37,7 @@ registerEnumType(RecipientTypeEnum, { name: 'RecipientType' });
 registerEnumType(VerificationMethodEnum, { name: 'VerificationMethod' });
 registerEnumType(FieldTypeEnum, { name: 'FieldType' });
 registerEnumType(QuickFilterEnum, { name: 'EnvelopeQuickFilter' });
+registerEnumType(SenderActionEnum, { name: 'SenderAction' });
 
 @ObjectType('PageSize')
 export class PageSizeModel {
@@ -49,7 +52,12 @@ export class DocumentModel {
   @Field(() => Int) order!: number;
   @Field(() => Int, { nullable: true }) pageCount!: number | null;
   @Field(() => [PageSizeModel], { nullable: true }) pages!: PageSizeModel[] | null;
-  @Field(() => String, { nullable: true }) originalHash!: string | null;
+  @Field(() => String, { nullable: true, description: 'SHA-256 of the file as uploaded' })
+  originalHash!: string | null;
+  @Field(() => String, { nullable: true, description: 'SHA-256 of the stored file' })
+  contentHash!: string | null;
+  @Field(() => String, { nullable: true, description: 'SHA-256 recorded at send (FR-03-041)' })
+  hashAtSend!: string | null;
   @Field(() => Boolean) hasExistingSignatures!: boolean;
 }
 
@@ -68,6 +76,8 @@ export class RecipientModel {
   @Field(() => Date, { nullable: true }) viewedAt!: Date | null;
   @Field(() => Date, { nullable: true }) signedAt!: Date | null;
   @Field(() => Date, { nullable: true }) declinedAt!: Date | null;
+  @Field(() => String, { nullable: true }) declineReason!: string | null;
+  @Field(() => Date, { nullable: true }) lastReminderAt!: Date | null;
 }
 
 @ObjectType('Field')
@@ -128,7 +138,106 @@ export class EnvelopeFilterInput {
   @Field(() => Date, { nullable: true }) to?: Date;
 }
 
+@ObjectType('SendIssue', {
+  description: 'Something that blocks sending (FR-03-040); code maps to send.<code>',
+})
+export class SendIssueModel {
+  @Field(() => String) code!: string;
+  @Field(() => ID, { nullable: true }) recipientId?: string;
+  @Field(() => String, { nullable: true }) nombre?: string;
+  @Field(() => String, { nullable: true }) email?: string;
+  @Field(() => Int, { nullable: true }) min?: number;
+  @Field(() => Int, { nullable: true }) max?: number;
+}
+
+@ObjectType('AuditEvent', { description: 'One entry of the envelope audit trail (XR-05)' })
+export class AuditEventModel {
+  @Field(() => ID) id!: string;
+  @Field(() => String) type!: string;
+  @Field(() => Date) occurredAt!: Date;
+  @Field(() => String, { description: 'member, signer, api or system' }) actorKind!: string;
+  @Field(() => ID, { nullable: true, description: 'The recipient the event is about, if any' })
+  recipientId!: string | null;
+  @Field(() => String, { description: 'Event details as JSON' }) payloadJson!: string;
+  @Field(() => String) hash!: string;
+}
+
+@ObjectType('SendResult')
+export class SendResultModel {
+  @Field(() => EnvelopeModel) envelope!: EnvelopeModel;
+  @Field(() => Int, { description: 'Recipients notified by this call; 0 on a replay (FR-03-042)' })
+  notified!: number;
+}
+
+@ObjectType('RecipientSuggestion')
+export class RecipientSuggestionModel {
+  @Field(() => String) name!: string;
+  @Field(() => String) email!: string;
+}
+
+@ObjectType('EnvelopeListChange')
+export class EnvelopeListChangeModel {
+  @Field(() => ID) envelopeId!: string;
+}
+
 @InputType()
 export class CreateEnvelopeInput {
-  @Field(() => String) title!: string;
+  @Field(() => String, { nullable: true, description: 'Blank: named after the first document' })
+  title?: string;
+}
+
+@InputType()
+export class UpdateEnvelopeInput {
+  @Field(() => String, { nullable: true }) title?: string;
+  @Field(() => String, { nullable: true }) subject?: string | null;
+  @Field(() => String, { nullable: true }) message?: string | null;
+  @Field(() => Int, { nullable: true }) expiryDays?: number;
+  @Field(() => Boolean, { nullable: true }) reminderEnabled?: boolean;
+  @Field(() => Int, { nullable: true }) reminderIntervalDays?: number;
+}
+
+@InputType()
+export class RecipientInput {
+  @Field(() => RecipientTypeEnum) type!: RecipientType;
+  @Field(() => String) name!: string;
+  @Field(() => String) email!: string;
+  @Field(() => String, { nullable: true }) phone?: string | null;
+  @Field(() => Int, { nullable: true }) routingOrder?: number;
+  @Field(() => VerificationMethodEnum, { nullable: true }) verificationMethod?: VerificationMethod;
+  @Field(() => Boolean, { nullable: true, description: 'BR-03-05' }) confirmSignerAndCopy?: boolean;
+}
+
+@InputType()
+export class RecipientPatchInput {
+  @Field(() => RecipientTypeEnum, { nullable: true }) type?: RecipientType;
+  @Field(() => String, { nullable: true }) name?: string;
+  @Field(() => String, { nullable: true }) email?: string;
+  @Field(() => String, { nullable: true }) phone?: string | null;
+  @Field(() => Int, { nullable: true }) routingOrder?: number;
+  @Field(() => VerificationMethodEnum, { nullable: true }) verificationMethod?: VerificationMethod;
+  @Field(() => Boolean, { nullable: true }) confirmSignerAndCopy?: boolean;
+}
+
+@InputType()
+export class CorrectRecipientInput {
+  @Field(() => String, { nullable: true }) name?: string;
+  @Field(() => String, { nullable: true }) email?: string;
+  @Field(() => String, { nullable: true }) phone?: string | null;
+}
+
+@InputType()
+export class FieldInput {
+  @Field(() => ID, { nullable: true, description: 'Omit to create a field' }) id?: string;
+  @Field(() => ID) documentId!: string;
+  @Field(() => ID) recipientId!: string;
+  @Field(() => FieldTypeEnum) type!: FieldType;
+  @Field(() => Int) page!: number;
+  @Field(() => Float) x!: number;
+  @Field(() => Float) y!: number;
+  @Field(() => Float) width!: number;
+  @Field(() => Float) height!: number;
+  @Field(() => Boolean, { nullable: true }) required?: boolean;
+  @Field(() => String, { nullable: true }) label?: string | null;
+  @Field(() => String, { nullable: true }) placeholder?: string | null;
+  @Field(() => Int, { nullable: true }) maxLength?: number | null;
 }

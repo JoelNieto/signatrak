@@ -1,5 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  CopyObjectCommand,
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  NoSuchKey,
+  NotFound,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { ServerEnv } from './config';
 import { SERVER_ENV } from './tokens';
@@ -52,10 +61,79 @@ export class StorageService {
       { expiresIn: this.env.PRESIGNED_URL_TTL_SECONDS },
     );
   }
+
+  /** The object's bytes, or null when it does not exist. */
+  async getObject(key: string): Promise<Uint8Array | null> {
+    try {
+      const res = await this.client.send(
+        new GetObjectCommand({ Bucket: this.env.S3_BUCKET, Key: key }),
+      );
+      return res.Body ? await res.Body.transformToByteArray() : null;
+    } catch (error) {
+      if (error instanceof NoSuchKey || error instanceof NotFound) return null;
+      throw error;
+    }
+  }
+
+  async putObject(key: string, bytes: Uint8Array, contentType: string): Promise<void> {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.env.S3_BUCKET,
+        Key: key,
+        Body: bytes,
+        ContentType: contentType,
+        ServerSideEncryption: 'AES256',
+      }),
+    );
+  }
+
+  async exists(key: string): Promise<boolean> {
+    try {
+      await this.client.send(new HeadObjectCommand({ Bucket: this.env.S3_BUCKET, Key: key }));
+      return true;
+    } catch (error) {
+      if (error instanceof NotFound || (error as { name?: string }).name === 'NotFound')
+        return false;
+      throw error;
+    }
+  }
+
+  copyObject(sourceKey: string, targetKey: string): Promise<unknown> {
+    return this.client.send(
+      new CopyObjectCommand({
+        Bucket: this.env.S3_BUCKET,
+        CopySource: `${this.env.S3_BUCKET}/${encodeURIComponent(sourceKey).replace(/%2F/g, '/')}`,
+        Key: targetKey,
+        ServerSideEncryption: 'AES256',
+      }),
+    );
+  }
+
+  /** Deletes objects in batches of 1,000 (the S3 maximum per request). */
+  async deleteObjects(keys: readonly string[]): Promise<void> {
+    for (let i = 0; i < keys.length; i += 1000) {
+      await this.client.send(
+        new DeleteObjectsCommand({
+          Bucket: this.env.S3_BUCKET,
+          Delete: { Objects: keys.slice(i, i + 1000).map((Key) => ({ Key })), Quiet: true },
+        }),
+      );
+    }
+  }
 }
 
 export function uploadKey(organizationId: string, uploadId: string): string {
   return `${organizationId}/uploads/${uploadId}.pdf`;
+}
+
+/** Where a processed document lives. Written once and never overwritten (see SendService). */
+export function documentKey(organizationId: string, documentId: string): string {
+  return `${organizationId}/documents/${documentId}.pdf`;
+}
+
+/** Rendered editor image of a document page (FR-03-003), cached after the first request. */
+export function pageImageKey(organizationId: string, documentId: string, page: number): string {
+  return `${organizationId}/pages/${documentId}/${page}.png`;
 }
 
 export function isKeyInOrganization(key: string, organizationId: string): boolean {

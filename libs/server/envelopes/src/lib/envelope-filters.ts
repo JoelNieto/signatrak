@@ -40,7 +40,11 @@ export function visibleTo(actor: Actor): SQL {
   if (actor.kind === 'api' || isOrgAdmin(actor)) return tenant;
   return and(
     tenant,
-    or(eq(envelopes.senderId, actor.userId), actorIsRecipient(actor.userId)),
+    or(
+      eq(envelopes.senderId, actor.userId),
+      // Recipients only see an envelope once it has been sent.
+      actorIsRecipient(actor.userId, sql`${envelopes.status} <> 'draft'`),
+    ),
   ) as SQL;
 }
 

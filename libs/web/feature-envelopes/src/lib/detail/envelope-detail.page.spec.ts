@@ -1,0 +1,182 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EnvelopeLiveUpdates, GraphqlClient, provideDataAccess } from '@signatrak/web/data-access';
+import { EnvelopeDetailPage } from './envelope-detail.page';
+
+const envelope = {
+  id: 'e1',
+  title: 'Contrato de arrendamiento',
+  subject: null,
+  message: null,
+  status: 'sent',
+  senderId: 'u1',
+  routingEnabled: true,
+  expiryDays: 30,
+  expiresAt: '2027-01-12T04:59:59Z',
+  reminderEnabled: true,
+  reminderIntervalDays: 3,
+  sentAt: '2026-12-13T02:05:00Z',
+  completedAt: null,
+  voidedAt: null,
+  voidReason: null,
+  lastActivityAt: '2026-12-13T02:05:00Z',
+  draftDeletesAt: null,
+  allowedActions: ['remind', 'correctRecipient', 'extendExpiry', 'void', 'duplicate'],
+  sendIssues: [],
+  documents: [],
+  fields: [],
+  recipients: [
+    {
+      id: 'r1',
+      type: 'signer',
+      name: 'Ana Pérez',
+      email: 'ana@cliente.com',
+      phone: null,
+      routingOrder: 1,
+      verificationMethod: 'none',
+      status: 'signed',
+      colour: 'a',
+      sentAt: '2026-12-13T02:05:00Z',
+      viewedAt: '2026-12-13T02:10:00Z',
+      signedAt: '2026-12-13T02:12:00Z',
+      declinedAt: null,
+      declineReason: null,
+      lastReminderAt: null,
+    },
+    {
+      id: 'r2',
+      type: 'signer',
+      name: 'Luis Gómez',
+      email: 'luis@cliente.com',
+      phone: null,
+      routingOrder: 2,
+      verificationMethod: 'none',
+      status: 'sent',
+      colour: 'b',
+      sentAt: '2026-12-13T02:12:00Z',
+      viewedAt: null,
+      signedAt: null,
+      declinedAt: null,
+      declineReason: null,
+      lastReminderAt: null,
+    },
+  ],
+  auditTrail: [
+    {
+      id: 'a1',
+      type: 'envelope.sent',
+      occurredAt: '2026-12-13T02:05:00Z',
+      actorKind: 'user',
+      recipientId: null,
+    },
+    {
+      id: 'a2',
+      type: 'recipient.signed',
+      occurredAt: '2026-12-13T02:12:00Z',
+      actorKind: 'recipient',
+      recipientId: 'r1',
+    },
+  ],
+};
+
+describe('EnvelopeDetailPage', () => {
+  const request = vi.fn();
+
+  beforeAll(() => {
+    // jsdom has no modal dialogs.
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+      this.open = false;
+    };
+  });
+
+  beforeEach(() => {
+    request
+      .mockReset()
+      .mockImplementation((_doc, variables?: Record<string, unknown>) =>
+        Promise.resolve(
+          variables && 'reason' in variables ? { voidEnvelope: { id: 'e1' } } : { envelope },
+        ),
+      );
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideDataAccess({
+          graphqlUrl: '/graphql',
+          graphqlWsUrl: 'ws://test/graphql',
+          restUrl: 'http://test/v1',
+        }),
+        { provide: GraphqlClient, useValue: { request } },
+        { provide: EnvelopeLiveUpdates, useValue: { watch: vi.fn() } },
+      ],
+    });
+  });
+
+  async function render() {
+    const fixture = TestBed.createComponent(EnvelopeDetailPage);
+    fixture.componentRef.setInput('id', 'e1');
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(envelope.title);
+    });
+    return fixture;
+  }
+
+  it('FR-03-050: shows each recipient with their progress and the audit trail', async () => {
+    const fixture = await render();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Ana Pérez');
+    expect(text).toContain('Luis Gómez');
+    expect(text).toContain('Firmado');
+    expect(TestBed.inject(EnvelopeLiveUpdates).watch).toHaveBeenCalledWith('e1', expect.anything());
+  });
+
+  it('BR-03-09: offers Recordar only to signers who have not finished', async () => {
+    const fixture = await render();
+    const items = [...(fixture.nativeElement as HTMLElement).querySelectorAll('li')];
+    const ana = items.find((li) => li.textContent?.includes('Ana Pérez'));
+    const luis = items.find((li) => li.textContent?.includes('Luis Gómez'));
+    expect(ana?.textContent).not.toContain('Recordar');
+    expect(luis?.textContent).toContain('Recordar');
+  });
+
+  it('FR-03-052: disables Recordar for an hour after the last reminder', async () => {
+    const recent = new Date(Date.now() - 10 * 60_000).toISOString();
+    const withReminder = {
+      ...envelope,
+      recipients: envelope.recipients.map((r) =>
+        r.id === 'r2' ? { ...r, lastReminderAt: recent } : r,
+      ),
+    };
+    request.mockReset().mockResolvedValue({ envelope: withReminder });
+    const fixture = await render();
+    const luis = [...(fixture.nativeElement as HTMLElement).querySelectorAll('li')].find((li) =>
+      li.textContent?.includes('Luis Gómez'),
+    );
+    const button = [...(luis?.querySelectorAll('button') ?? [])].find((b) =>
+      b.textContent?.includes('Recordar'),
+    );
+    expect(button?.disabled).toBe(true);
+    expect(luis?.textContent).toContain('Puedes volver a recordar desde las');
+  });
+
+  it('BR-03-11: voids with the reason given', async () => {
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+    [...root.querySelectorAll('button')].find((b) => b.textContent?.includes('Anular'))?.click();
+    fixture.detectChanges();
+    const textarea = root.querySelector('textarea[name="reason"]') as HTMLTextAreaElement;
+    textarea.value = 'El cliente pidió cambios';
+    textarea.closest('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    await vi.waitFor(() =>
+      expect(request).toHaveBeenCalledWith(expect.anything(), {
+        id: 'e1',
+        reason: 'El cliente pidió cambios',
+      }),
+    );
+  });
+});

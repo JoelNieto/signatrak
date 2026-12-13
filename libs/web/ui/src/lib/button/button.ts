@@ -22,7 +22,7 @@ const SIZES: Record<ButtonSize, string> = {
  * While `loading`, the button is disabled so an action is never sent twice.
  */
 @Directive({
-  selector: 'button[stButton], a[stButton]',
+  selector: 'button[stButton], a[stButton], label[stButton]',
   host: {
     '[class]': 'classes()',
     '[attr.disabled]': 'loading() || disabled() ? "" : null',

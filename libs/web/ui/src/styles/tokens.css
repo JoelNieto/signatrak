@@ -87,6 +87,18 @@
   }
 }
 
+/* `dark:` follows the same rule as the tokens above: data-theme wins, else the OS. */
+@custom-variant dark {
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme='light']), :root:not([data-theme='light']) *) {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   /* Replace Tailwind's palette entirely: only brand tokens are available. */
   --color-*: initial;
@@ -197,6 +209,14 @@
 /* Keyboard focus: 2 px ring outside a 2 px gap. */
 @utility focus-ring {
   &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+/* For a label or card wrapping a visually hidden control (sr-only radio, checkbox). */
+@utility focus-ring-within {
+  &:has(:focus-visible) {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }

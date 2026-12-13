@@ -1,0 +1,31 @@
+import { ConflictException, UnprocessableEntityException } from '@nestjs/common';
+
+/**
+ * Errors that carry a stable `reason` code (and params) the web app maps to an
+ * i18n key. Transports keep the reason: GraphQL puts it in `extensions.reason`,
+ * REST in the response body.
+ */
+export interface ReasonBody {
+  reason: string;
+  params: Record<string, unknown>;
+}
+
+/** The input breaks a business rule or validation (FR-/BR- IDs). HTTP 422. */
+export class RuleViolation extends UnprocessableEntityException {
+  constructor(
+    readonly reason: string,
+    readonly params: Record<string, unknown> = {},
+  ) {
+    super({ statusCode: 422, error: 'Unprocessable Entity', message: reason, reason, params });
+  }
+}
+
+/** The action is not allowed in the entity's current state (e.g. editing a sent envelope). HTTP 409. */
+export class StateConflict extends ConflictException {
+  constructor(
+    readonly reason: string,
+    readonly params: Record<string, unknown> = {},
+  ) {
+    super({ statusCode: 409, error: 'Conflict', message: reason, reason, params });
+  }
+}
