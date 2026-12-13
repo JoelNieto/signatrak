@@ -139,3 +139,12 @@ export function pageImageKey(organizationId: string, documentId: string, page: n
 export function isKeyInOrganization(key: string, organizationId: string): boolean {
   return key.startsWith(`${organizationId}/`);
 }
+
+/** An adopted signature or initials image, stored with its envelope (BR-04-08). */
+export function signatureImageKey(
+  organizationId: string,
+  envelopeId: string,
+  adoptedSignatureId: string,
+): string {
+  return `${organizationId}/signatures/${envelopeId}/${adoptedSignatureId}.png`;
+}

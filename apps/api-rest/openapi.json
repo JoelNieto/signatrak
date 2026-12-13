@@ -245,6 +245,304 @@
         ]
       }
     },
+    "/v1/signing/{token}/consent": {
+      "post": {
+        "operationId": "SigningController_consent_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentedDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "sessionRequired"
+          },
+          "410": {
+            "description": "The link no longer works; reason is link.<problem> (FR-04-003)"
+          }
+        },
+        "tags": [
+          "signing"
+        ]
+      }
+    },
+    "/v1/signing/{token}/envelope": {
+      "get": {
+        "operationId": "SigningController_envelope_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignerEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "sessionRequired"
+          },
+          "410": {
+            "description": "The link no longer works; reason is link.<problem> (FR-04-003)"
+          }
+        },
+        "tags": [
+          "signing"
+        ]
+      }
+    },
+    "/v1/signing/{token}/documents/{documentId}/pages/{n}": {
+      "get": {
+        "operationId": "SigningController_pageImage_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "n",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Location: signed PNG URL"
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "signing"
+        ]
+      }
+    },
+    "/v1/signing/{token}/documents/{documentId}/original": {
+      "get": {
+        "operationId": "SigningController_original_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Location: signed PDF URL"
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "signing"
+        ]
+      }
+    },
+    "/v1/signing/{token}/signatures/{kind}": {
+      "put": {
+        "operationId": "SigningController_adoptSignature_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdoptSignatureDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdoptedSignatureDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "consentRequired"
+          },
+          "422": {
+            "description": "signatureEmpty, signatureTooLarge, signatureInvalidType, invalidSignatureFont, invalidTypedSignature"
+          }
+        },
+        "tags": [
+          "signing"
+        ]
+      }
+    },
+    "/v1/signing/{token}/fields/{fieldId}": {
+      "put": {
+        "operationId": "SigningController_fillField_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fieldId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FillFieldDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldChangeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not one of this signer’s fields (AC-04-13)"
+          },
+          "409": {
+            "description": "consentRequired"
+          },
+          "422": {
+            "description": "signatureNotAdopted, textTooLong, invalidCheckboxValue, fieldNotFillable"
+          }
+        },
+        "tags": [
+          "signing"
+        ]
+      },
+      "delete": {
+        "operationId": "SigningController_clearField_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fieldId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldChangeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "signing"
+        ]
+      }
+    },
     "/v1/envelopes/{id}/signing-session": {
       "post": {
         "operationId": "MemberSigningController_start_v1",
@@ -569,6 +867,399 @@
         },
         "required": [
           "verified"
+        ]
+      },
+      "ConsentedDto": {
+        "type": "object",
+        "properties": {
+          "consented": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "consented"
+        ]
+      },
+      "SignerIdentityDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "defaultInitials": {
+            "type": "string",
+            "description": "FR-04-031"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "defaultInitials"
+        ]
+      },
+      "PageSizeViewDto": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "number",
+            "description": "PDF points"
+          },
+          "height": {
+            "type": "number",
+            "description": "PDF points"
+          }
+        },
+        "required": [
+          "width",
+          "height"
+        ]
+      },
+      "SignerDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "order": {
+            "type": "number"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PageSizeViewDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "order",
+          "pages"
+        ]
+      },
+      "SignerFieldDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "documentId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "signature",
+              "initials",
+              "name",
+              "date_signed",
+              "text",
+              "checkbox"
+            ]
+          },
+          "page": {
+            "type": "number",
+            "description": "1-based"
+          },
+          "x": {
+            "type": "number",
+            "description": "PDF points from the top-left corner"
+          },
+          "y": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "placeholder": {
+            "type": "string",
+            "nullable": true
+          },
+          "maxLength": {
+            "type": "number",
+            "nullable": true
+          },
+          "value": {
+            "type": "string",
+            "nullable": true
+          },
+          "filled": {
+            "type": "boolean"
+          },
+          "adoptedSignatureId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "documentId",
+          "type",
+          "page",
+          "x",
+          "y",
+          "width",
+          "height",
+          "required",
+          "label",
+          "placeholder",
+          "maxLength",
+          "value",
+          "filled",
+          "adoptedSignatureId"
+        ]
+      },
+      "AdoptedSignatureDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "signature",
+              "initials"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "draw",
+              "type",
+              "upload"
+            ]
+          },
+          "font": {
+            "type": "string",
+            "nullable": true
+          },
+          "typedText": {
+            "type": "string",
+            "nullable": true
+          },
+          "imageUrl": {
+            "type": "string",
+            "description": "Short-lived URL of the PNG"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "method",
+          "font",
+          "typedText",
+          "imageUrl"
+        ]
+      },
+      "AdoptedSignaturesDto": {
+        "type": "object",
+        "properties": {
+          "signature": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdoptedSignatureDto"
+              }
+            ]
+          },
+          "initials": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdoptedSignatureDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "signature",
+          "initials"
+        ]
+      },
+      "SignerProgressDto": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "description": "Guide order: required first (FR-04-023)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "completed": {
+            "type": "number"
+          },
+          "next": {
+            "type": "string",
+            "nullable": true
+          },
+          "canFinish": {
+            "type": "boolean",
+            "description": "\"Finalizar firma\" is available (FR-04-040)"
+          }
+        },
+        "required": [
+          "order",
+          "total",
+          "completed",
+          "next",
+          "canFinish"
+        ]
+      },
+      "AutoFillPreviewDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Nombre"
+          },
+          "dateSigned": {
+            "type": "string",
+            "description": "Fecha de firma, dd/mm/aaaa (BR-04-12)"
+          }
+        },
+        "required": [
+          "name",
+          "dateSigned"
+        ]
+      },
+      "SignerEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "senderName": {
+            "type": "string"
+          },
+          "organizationName": {
+            "type": "string"
+          },
+          "signer": {
+            "$ref": "#/components/schemas/SignerIdentityDto"
+          },
+          "consented": {
+            "type": "boolean"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignerDocumentDto"
+            }
+          },
+          "fields": {
+            "description": "Only this signer’s own fields",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignerFieldDto"
+            }
+          },
+          "signatures": {
+            "$ref": "#/components/schemas/AdoptedSignaturesDto"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/SignerProgressDto"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/AutoFillPreviewDto"
+          }
+        },
+        "required": [
+          "title",
+          "message",
+          "senderName",
+          "organizationName",
+          "signer",
+          "consented",
+          "documents",
+          "fields",
+          "signatures",
+          "progress",
+          "preview"
+        ]
+      },
+      "AdoptSignatureDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "draw",
+              "type",
+              "upload"
+            ]
+          },
+          "image": {
+            "type": "string",
+            "description": "PNG or JPG, base64, at most 2 MB decoded (BR-04-08)"
+          },
+          "font": {
+            "type": "string",
+            "enum": [
+              "dancing-script",
+              "caveat",
+              "great-vibes"
+            ],
+            "description": "Typed signatures"
+          },
+          "typedText": {
+            "type": "string",
+            "description": "Typed signatures: the text as typed"
+          }
+        },
+        "required": [
+          "method",
+          "image"
+        ]
+      },
+      "FillFieldDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "Texto: the text. Casilla: \"true\" or \"false\". Firma/Iniciales: omit."
+          }
+        }
+      },
+      "FieldChangeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "$ref": "#/components/schemas/SignerFieldDto"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/SignerProgressDto"
+          }
+        },
+        "required": [
+          "field",
+          "progress"
         ]
       },
       "MemberSigningStartDto": {

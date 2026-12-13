@@ -11,7 +11,12 @@ import {
   type RecipientRow,
 } from '@signatrak/server/db';
 import type { Tenant } from '@signatrak/server/db/testing';
-import { SigningLinks, type EnvelopeNotification, type Notifier } from '@signatrak/server/core';
+import {
+  SigningLinks,
+  type EnvelopeNotification,
+  type Notifier,
+  type StorageService,
+} from '@signatrak/server/core';
 import type { FieldType, VerificationMethod } from '@signatrak/shared/domain';
 
 /** Test-only helpers for the signing integration specs. */
@@ -146,4 +151,20 @@ export async function sentEnvelope(
     }
   }
   return { envelope, document, signers: rows, fields: placed, tokens };
+}
+
+/** In-memory object storage: enough for the signing specs. */
+export function memoryStorage() {
+  const objects = new Map<string, Uint8Array>();
+  return {
+    objects,
+    storage: {
+      exists: async (key: string) => objects.has(key),
+      getObject: async (key: string) => objects.get(key) ?? null,
+      putObject: async (key: string, bytes: Uint8Array) => void objects.set(key, bytes),
+      deleteObjects: async (keys: readonly string[]) => keys.forEach((k) => objects.delete(k)),
+      presignDownload: async (key: string, name?: string) =>
+        `https://s3.test/${key}${name ? `?name=${encodeURIComponent(name)}` : ''}`,
+    } as unknown as StorageService,
+  };
 }
