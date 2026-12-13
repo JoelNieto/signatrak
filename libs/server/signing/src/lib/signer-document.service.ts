@@ -6,6 +6,7 @@ import {
   consents,
   documents,
   fields,
+  notifyEnvelopeUpdated,
   type AdoptedSignatureRow,
   type Database,
   type DocumentRow,
@@ -365,6 +366,10 @@ export class SignerDocumentService {
             adoptedSignatureId: adopted.id,
             method: adopted.method,
           },
+        });
+        await notifyEnvelopeUpdated(tx, {
+          organizationId: signer.recipient.organizationId,
+          envelopeId: signer.envelope.id,
         });
       } else {
         const value = input.value ?? '';

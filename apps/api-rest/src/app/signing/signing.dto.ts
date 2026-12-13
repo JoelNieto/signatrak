@@ -189,3 +189,22 @@ export class FieldChangeDto {
   @ApiProperty({ type: SignerFieldDto }) field!: SignerFieldDto;
   @ApiProperty({ type: SignerProgressDto }) progress!: SignerProgressDto;
 }
+
+export class FinishResultDto {
+  @ApiProperty({ description: 'Every signer has signed: the envelope is Firmado (FR-04-042)' })
+  envelopeCompleted!: boolean;
+
+  @ApiProperty({ description: 'The sealed copy can be downloaded now (FR-04-044)' })
+  sealed!: boolean;
+}
+
+export class DeclineDto {
+  @ApiProperty({ minLength: 5, maxLength: 500, example: 'El monto es incorrecto' })
+  @IsString()
+  @MaxLength(2000)
+  reason!: string;
+}
+
+export class DeclinedDto {
+  @ApiProperty() declined!: true;
+}

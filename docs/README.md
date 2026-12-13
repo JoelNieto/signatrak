@@ -10,7 +10,7 @@ The MVP is specified as nine FRDs. Copies of the written ones live in [`frd/`](f
 | FRD-01 | Accounts and authentication                                           | Not written yet; dev actor headers stand in                   |
 | FRD-02 | Organizations and teams                                               | Not written yet; tables exist                                 |
 | FRD-03 | [Documents and envelopes](frd/FRD-03-documents-and-envelopes.md)      | Domain rules, list/detail/create, uploads presign             |
-| FRD-04 | [Signing ceremony](frd/FRD-04-signing-ceremony.md)                    | In progress: server API through review and fill               |
+| FRD-04 | [Signing ceremony](frd/FRD-04-signing-ceremony.md)                    | Server API done; signer page next                             |
 | FRD-05 | Templates                                                             | Not written yet; table placeholder                            |
 | FRD-06 | Audit trail, sealing and certificate                                  | Not written yet; tables exist                                 |
 | FRD-07 | Notifications                                                         | Not written yet                                               |

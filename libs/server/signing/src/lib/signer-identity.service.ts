@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import {
   envelopes,
+  notifyEnvelopeUpdated,
   recipients,
   signerSessions,
   users,
@@ -138,7 +139,9 @@ export class SignerIdentityService {
   async sendCode(request: SignerRequest, now: Date = new Date()): Promise<CodeSent> {
     let notification: EnvelopeNotification | null = null;
     const result = await this.db.transaction(async (tx) => {
-      const link = await this.access.usable(tx, request.token, now);
+      const link = await this.access.usable(tx, request.token, now, {
+        allowSealedCopy: true,
+      });
       const { recipient, envelope } = link;
       const recent = await tx
         .select({ createdAt: verificationCodes.createdAt })
@@ -226,7 +229,9 @@ export class SignerIdentityService {
     now: Date = new Date(),
   ): Promise<SignerSessionStarted> {
     const outcome = await this.db.transaction(async (tx) => {
-      const link = await this.access.usable(tx, request.token, now);
+      const link = await this.access.usable(tx, request.token, now, {
+        allowSealedCopy: true,
+      });
       const { recipient } = link;
       if (isLockedOut(recipient.verificationLockedUntil, now)) {
         return { kind: 'locked' } as WrongCode;
@@ -410,6 +415,10 @@ export class SignerIdentityService {
         .update(envelopes)
         .set({ status, lastActivityAt: now })
         .where(eq(envelopes.id, envelope.id));
+      await notifyEnvelopeUpdated(tx, {
+        organizationId: envelope.organizationId,
+        envelopeId: envelope.id,
+      });
     }
     return { sessionSecret };
   }

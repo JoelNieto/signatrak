@@ -13,7 +13,8 @@ import { MemberSigningController, SigningController } from './signing/signing.co
   imports: [
     CoreModule,
     EnvelopesModule,
-    SigningModule,
+    // The signing flow hands routing to the envelopes lib (FR-04-042).
+    SigningModule.register({ routing: [EnvelopesModule] }),
     // Default limit; endpoints tighten it with @Throttle (FRD-08 per-endpoint limits).
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120 }]),
   ],
