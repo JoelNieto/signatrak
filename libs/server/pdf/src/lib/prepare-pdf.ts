@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { EncryptedPDFError, PDFDocument, PDFName, PDFSignature } from 'pdf-lib';
 import { LIMITS } from '@signatrak/shared/domain';
-import { openWithPdfJs } from './pdfjs';
+import { isPdfJsParseError, openWithPdfJs } from './pdfjs';
 
 /** Why an upload was refused. Maps to i18n keys under `upload.*`. */
 export type PdfProblem = 'empty' | 'tooLarge' | 'notPdf' | 'encrypted' | 'corrupt' | 'tooManyPages';
@@ -116,6 +116,7 @@ async function measurePages(bytes: Uint8Array, maxPages: number): Promise<PageSi
   try {
     opened = await openWithPdfJs(bytes);
   } catch (error) {
+    if (!isPdfJsParseError(error)) throw error;
     const name = (error as { name?: string }).name;
     throw new PdfRejected(name === 'PasswordException' ? 'encrypted' : 'corrupt');
   }
@@ -132,7 +133,10 @@ async function measurePages(bytes: Uint8Array, maxPages: number): Promise<PageSi
     }
     return sizes;
   } catch (error) {
-    throw error instanceof PdfRejected ? error : new PdfRejected('corrupt');
+    if (error instanceof PdfRejected) throw error;
+    // A page that cannot be parsed is a broken file; anything else is a bug.
+    if (isPdfJsParseError(error)) throw new PdfRejected('corrupt');
+    throw error;
   } finally {
     await close();
   }

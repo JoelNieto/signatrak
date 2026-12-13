@@ -36,6 +36,96 @@
           "uploads"
         ]
       }
+    },
+    "/v1/envelopes/{id}/documents": {
+      "post": {
+        "operationId": "DocumentsController_register_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDocumentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisteredDocumentDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          },
+          "422": {
+            "description": "upload.invalidType, upload.encrypted, upload.corrupt, upload.tooLarge, tooManyDocuments, uploadNotFound"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/pages/{n}": {
+      "get": {
+        "operationId": "DocumentsController_pageImage_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "n",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Location: signed PNG URL"
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
     }
   },
   "info": {
@@ -105,6 +195,110 @@
           "url",
           "method",
           "expiresIn"
+        ]
+      },
+      "RegisterDocumentDto": {
+        "type": "object",
+        "properties": {
+          "uploadId": {
+            "type": "string",
+            "description": "From POST /v1/uploads, after the file was PUT to its URL"
+          },
+          "name": {
+            "type": "string",
+            "example": "Contrato de arrendamiento.pdf"
+          }
+        },
+        "required": [
+          "uploadId",
+          "name"
+        ]
+      },
+      "PageSizeDto": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "number",
+            "description": "PDF points"
+          },
+          "height": {
+            "type": "number",
+            "description": "PDF points"
+          }
+        },
+        "required": [
+          "width",
+          "height"
+        ]
+      },
+      "DocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "envelopeId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "order": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PageSizeDto"
+            }
+          },
+          "originalHash": {
+            "type": "string",
+            "description": "SHA-256 of the file as uploaded"
+          },
+          "contentHash": {
+            "type": "string",
+            "description": "SHA-256 of the stored file (forms flattened)"
+          },
+          "hasExistingSignatures": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "envelopeId",
+          "name",
+          "order",
+          "pageCount",
+          "pages",
+          "originalHash",
+          "contentHash",
+          "hasExistingSignatures"
+        ]
+      },
+      "RegisteredDocumentDto": {
+        "type": "object",
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/DocumentDto"
+          },
+          "warnings": {
+            "type": "array",
+            "description": "Non-blocking notices (FR-03-004); i18n keys under upload.*",
+            "items": {
+              "type": "string",
+              "enum": [
+                "hasSignatures"
+              ]
+            }
+          }
+        },
+        "required": [
+          "document",
+          "warnings"
         ]
       }
     }

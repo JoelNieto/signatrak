@@ -4,7 +4,6 @@ import {
   Context,
   ID,
   Int,
-  Mutation,
   Parent,
   Query,
   ResolveField,
@@ -12,17 +11,23 @@ import {
   Subscription,
 } from '@nestjs/graphql';
 import { ActorGuard, CurrentActor, type Actor } from '@signatrak/server/core';
-import { EnvelopesService } from '@signatrak/server/envelopes';
+import { canManage, EnvelopeLifecycleService, EnvelopesService } from '@signatrak/server/envelopes';
+import { AuditService } from '@signatrak/server/audit';
+import { allowedSenderActions } from '@signatrak/shared/domain';
 import type { EnvelopeRow } from '@signatrak/server/db';
 import type { GqlContext } from '../common/gql-context';
 import {
-  CreateEnvelopeInput,
+  AuditEventModel,
   DocumentModel,
   EnvelopeFilterInput,
   EnvelopeModel,
   EnvelopePageModel,
   FieldModel,
+  EnvelopeListChangeModel,
   RecipientModel,
+  RecipientSuggestionModel,
+  SendIssueModel,
+  SenderActionEnum,
 } from './envelope.models';
 import { ENVELOPE_UPDATED, EnvelopeEvents, type EnvelopeUpdatedEvent } from './envelope-events';
 
@@ -31,8 +36,19 @@ import { ENVELOPE_UPDATED, EnvelopeEvents, type EnvelopeUpdatedEvent } from './e
 export class EnvelopesResolver {
   constructor(
     private readonly service: EnvelopesService,
+    private readonly lifecycle: EnvelopeLifecycleService,
+    private readonly audit: AuditService,
     private readonly events: EnvelopeEvents,
   ) {}
+
+  /** FR-03-012 */
+  @Query(() => [RecipientSuggestionModel])
+  recipientSuggestions(
+    @CurrentActor() actor: Actor,
+    @Args('query', { type: () => String }) query: string,
+  ) {
+    return this.service.recipientSuggestions(actor, query);
+  }
 
   /** FR-03-060..063 */
   @Query(() => EnvelopePageModel)
@@ -51,19 +67,6 @@ export class EnvelopesResolver {
     return this.service.get(actor, id);
   }
 
-  @Mutation(() => EnvelopeModel)
-  async createEnvelope(
-    @CurrentActor() actor: Actor,
-    @Args('input', { type: () => CreateEnvelopeInput }) input: CreateEnvelopeInput,
-  ) {
-    const envelope = await this.service.createDraft(actor, input);
-    await this.events.publishUpdated({
-      organizationId: actor.organizationId,
-      envelopeId: envelope.id,
-    });
-    return envelope;
-  }
-
   /** FR-03-051: live status while the detail page is open. */
   @Subscription(() => EnvelopeModel, {
     filter: (event: EnvelopeUpdatedEvent, variables: { id: string }, ctx: GqlContext) =>
@@ -75,6 +78,47 @@ export class EnvelopesResolver {
   })
   envelopeUpdated(@Args('id', { type: () => ID }) _id: string) {
     return this.events.pubSub.asyncIterableIterator(ENVELOPE_UPDATED);
+  }
+
+  /** Changes to any envelope of the organization; the list refetches (FR-03-060). */
+  @Subscription(() => EnvelopeListChangeModel, {
+    filter: (event: EnvelopeUpdatedEvent, _vars: unknown, ctx: GqlContext) =>
+      event.organizationId === ctx.req.actor?.organizationId,
+    resolve: (event: EnvelopeUpdatedEvent) => ({ envelopeId: event.envelopeId }),
+  })
+  envelopeListUpdated() {
+    return this.events.pubSub.asyncIterableIterator(ENVELOPE_UPDATED);
+  }
+
+  /** What the actor can do now (FRD-03 "States and transitions"); empty if not theirs to manage. */
+  @ResolveField(() => [SenderActionEnum])
+  allowedActions(@Parent() envelope: EnvelopeRow, @CurrentActor() actor: Actor) {
+    return canManage(actor, envelope) ? allowedSenderActions(envelope.status) : [];
+  }
+
+  /** FR-03-033 / FR-03-040: what blocks sending a draft. Empty once sent. */
+  @ResolveField(() => [SendIssueModel], { complexity: 10 })
+  async sendIssues(@Parent() envelope: EnvelopeRow, @CurrentActor() actor: Actor) {
+    if (envelope.status !== 'draft' || !canManage(actor, envelope)) return [];
+    return this.lifecycle.sendIssues(actor, envelope.id);
+  }
+
+  /** FR-03-050: the audit trail summary on the detail page. */
+  @ResolveField(() => [AuditEventModel], { complexity: 20 })
+  async auditTrail(@Parent() envelope: EnvelopeRow) {
+    const events = await this.audit.list(envelope.organizationId, envelope.id);
+    return events.map((e) => {
+      const payload = (e.payload ?? {}) as Record<string, unknown>;
+      return {
+        id: e.id,
+        type: e.type,
+        occurredAt: e.occurredAt,
+        actorKind: (e.actor as { kind?: string }).kind ?? 'system',
+        recipientId: typeof payload['recipientId'] === 'string' ? payload['recipientId'] : null,
+        payloadJson: JSON.stringify(payload),
+        hash: e.hash,
+      };
+    });
   }
 
   @ResolveField(() => [DocumentModel], { complexity: 10 })

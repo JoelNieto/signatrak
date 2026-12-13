@@ -10,6 +10,8 @@ import { ComplexityPlugin } from './common/complexity.plugin';
 import { createGqlContext } from './common/gql-context';
 import { formatGraphqlError } from './common/format-error';
 import { EnvelopesResolver } from './envelopes/envelopes.resolver';
+import { EnvelopeMutationsResolver } from './envelopes/envelope-mutations.resolver';
+import { AuditModule } from '@signatrak/server/audit';
 import { EnvelopeEvents } from './envelopes/envelope-events';
 
 const isProduction = process.env['NODE_ENV'] === 'production';
@@ -21,6 +23,7 @@ const MAX_QUERY_DEPTH = 8;
   imports: [
     CoreModule,
     EnvelopesModule,
+    AuditModule,
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
       autoSchemaFile: join(process.cwd(), 'apps/api-graphql/schema.gql'),
@@ -39,6 +42,6 @@ const MAX_QUERY_DEPTH = 8;
     }),
   ],
   controllers: [HealthController],
-  providers: [ComplexityPlugin, EnvelopesResolver, EnvelopeEvents],
+  providers: [ComplexityPlugin, EnvelopesResolver, EnvelopeMutationsResolver, EnvelopeEvents],
 })
 export class AppModule {}

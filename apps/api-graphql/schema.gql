@@ -2,8 +2,31 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+"""One entry of the envelope audit trail (XR-05)"""
+type AuditEvent {
+  """member, signer, api or system"""
+  actorKind: String!
+  hash: String!
+  id: ID!
+  occurredAt: DateTime!
+
+  """Event details as JSON"""
+  payloadJson: String!
+
+  """The recipient the event is about, if any"""
+  recipientId: ID
+  type: String!
+}
+
+input CorrectRecipientInput {
+  email: String
+  name: String
+  phone: String
+}
+
 input CreateEnvelopeInput {
-  title: String!
+  """Blank: named after the first document"""
+  title: String
 }
 
 """
@@ -12,16 +35,25 @@ A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date
 scalar DateTime
 
 type Document {
+  """SHA-256 of the stored file"""
+  contentHash: String
   hasExistingSignatures: Boolean!
+
+  """SHA-256 recorded at send (FR-03-041)"""
+  hashAtSend: String
   id: ID!
   name: String!
   order: Int!
+
+  """SHA-256 of the file as uploaded"""
   originalHash: String
   pageCount: Int
   pages: [PageSize!]
 }
 
 type Envelope {
+  allowedActions: [SenderAction!]!
+  auditTrail: [AuditEvent!]!
   completedAt: DateTime
   createdAt: DateTime!
   documents: [Document!]!
@@ -35,6 +67,7 @@ type Envelope {
   reminderEnabled: Boolean!
   reminderIntervalDays: Int!
   routingEnabled: Boolean!
+  sendIssues: [SendIssue!]!
   senderId: ID!
   sentAt: DateTime
   status: EnvelopeStatus!
@@ -54,6 +87,10 @@ input EnvelopeFilterInput {
   senderId: ID
   statuses: [EnvelopeStatus!]
   to: DateTime
+}
+
+type EnvelopeListChange {
+  envelopeId: ID!
 }
 
 type EnvelopePage {
@@ -99,6 +136,24 @@ type Field {
   y: Float!
 }
 
+input FieldInput {
+  documentId: ID!
+  height: Float!
+
+  """Omit to create a field"""
+  id: ID
+  label: String
+  maxLength: Int
+  page: Int!
+  placeholder: String
+  recipientId: ID!
+  required: Boolean
+  type: FieldType!
+  width: Float!
+  x: Float!
+  y: Float!
+}
+
 enum FieldType {
   checkbox
   date_signed
@@ -109,7 +164,53 @@ enum FieldType {
 }
 
 type Mutation {
-  createEnvelope(input: CreateEnvelopeInput!): Envelope!
+  addRecipient(envelopeId: ID!, input: RecipientInput!): Recipient!
+
+  """
+  FR-03-011 "Firmo yo también"
+  """
+  addSelfAsSigner(envelopeId: ID!): Recipient!
+
+  """FR-03-053"""
+  correctRecipient(id: ID!, input: CorrectRecipientInput!): Recipient!
+
+  """FR-03-001"""
+  createEnvelope(input: CreateEnvelopeInput): Envelope!
+
+  """FR-03-057"""
+  deleteDraft(id: ID!): Boolean!
+
+  """Returns how many fields were deleted"""
+  deleteFields(envelopeId: ID!, ids: [ID!]!): Int!
+
+  """FR-03-056"""
+  duplicateEnvelope(id: ID!): Envelope!
+
+  """FR-03-054; date is YYYY-MM-DD in America/Panama"""
+  extendExpiry(date: String!, id: ID!): Envelope!
+
+  """FR-03-052"""
+  remindRecipient(id: ID!): Recipient!
+  removeDocument(id: ID!): Envelope!
+  removeRecipient(id: ID!): Envelope!
+  renameDocument(id: ID!, name: String!): Document!
+  reorderDocuments(documentIds: [ID!]!, envelopeId: ID!): [Document!]!
+
+  """FR-03-040..042; idempotent per key"""
+  sendEnvelope(id: ID!, idempotencyKey: String!): SendResult!
+
+  """FR-03-013"""
+  setRoutingEnabled(enabled: Boolean!, envelopeId: ID!): Envelope!
+
+  """FR-03-007, FR-03-030..032"""
+  updateEnvelope(id: ID!, input: UpdateEnvelopeInput!): Envelope!
+  updateRecipient(id: ID!, input: RecipientPatchInput!): Recipient!
+
+  """Batch save from the editor"""
+  upsertFields(envelopeId: ID!, fields: [FieldInput!]!): [Field!]!
+
+  """FR-03-055, BR-03-11"""
+  voidEnvelope(id: ID!, reason: String!): Envelope!
 }
 
 type PageSize {
@@ -120,13 +221,16 @@ type PageSize {
 type Query {
   envelope(id: ID!): Envelope!
   envelopes(filter: EnvelopeFilterInput, page: Int! = 1, pageSize: Int! = 25): EnvelopePage!
+  recipientSuggestions(query: String!): [RecipientSuggestion!]!
 }
 
 type Recipient {
   colour: String
+  declineReason: String
   declinedAt: DateTime
   email: String!
   id: ID!
+  lastReminderAt: DateTime
   name: String!
   phone: String
   routingOrder: Int!
@@ -138,6 +242,27 @@ type Recipient {
   viewedAt: DateTime
 }
 
+input RecipientInput {
+  """BR-03-05"""
+  confirmSignerAndCopy: Boolean
+  email: String!
+  name: String!
+  phone: String
+  routingOrder: Int
+  type: RecipientType!
+  verificationMethod: VerificationMethod
+}
+
+input RecipientPatchInput {
+  confirmSignerAndCopy: Boolean
+  email: String
+  name: String
+  phone: String
+  routingOrder: Int
+  type: RecipientType
+  verificationMethod: VerificationMethod
+}
+
 enum RecipientStatus {
   declined
   pending
@@ -146,13 +271,57 @@ enum RecipientStatus {
   viewed
 }
 
+type RecipientSuggestion {
+  email: String!
+  name: String!
+}
+
 enum RecipientType {
   cc
   signer
 }
 
+"""Something that blocks sending (FR-03-040); code maps to send.<code>"""
+type SendIssue {
+  code: String!
+  email: String
+  max: Int
+  min: Int
+  nombre: String
+  recipientId: ID
+}
+
+type SendResult {
+  envelope: Envelope!
+
+  """Recipients notified by this call; 0 on a replay (FR-03-042)"""
+  notified: Int!
+}
+
+enum SenderAction {
+  correctRecipient
+  delete
+  download
+  duplicate
+  edit
+  extendExpiry
+  remind
+  send
+  void
+}
+
 type Subscription {
+  envelopeListUpdated: EnvelopeListChange!
   envelopeUpdated(id: ID!): Envelope!
+}
+
+input UpdateEnvelopeInput {
+  expiryDays: Int
+  message: String
+  reminderEnabled: Boolean
+  reminderIntervalDays: Int
+  subject: String
+  title: String
 }
 
 enum VerificationMethod {

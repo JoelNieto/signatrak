@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import {
   documents,
   envelopes,
@@ -95,6 +95,38 @@ export class EnvelopesService {
       .values({ organizationId: actor.organizationId, senderId: actor.userId, title })
       .returning();
     return row;
+  }
+
+  /**
+   * FR-03-012: people the organization has sent to before, matching the start
+   * of the email or any part of the name. Most recently used first.
+   */
+  async recipientSuggestions(
+    actor: Actor,
+    query: string,
+  ): Promise<{ name: string; email: string }[]> {
+    const q = query.trim().toLowerCase();
+    if (q.length < 2 || q.length > 100) return [];
+    const like = q.replace(/[\\%_]/g, (c) => `\\${c}`);
+    const rows = await this.db
+      .selectDistinctOn([recipients.email], {
+        name: recipients.name,
+        email: recipients.email,
+        lastUsed: recipients.createdAt,
+      })
+      .from(recipients)
+      .where(
+        and(
+          eq(recipients.organizationId, actor.organizationId),
+          or(ilike(recipients.email, `${like}%`), ilike(recipients.name, `%${like}%`)),
+        ),
+      )
+      .orderBy(recipients.email, desc(recipients.createdAt))
+      .limit(50);
+    return rows
+      .sort((a, b) => b.lastUsed.getTime() - a.lastUsed.getTime())
+      .slice(0, 10)
+      .map(({ name, email }) => ({ name, email }));
   }
 
   /* Batch loaders for nested GraphQL fields. Callers have already passed `get`/`list`,

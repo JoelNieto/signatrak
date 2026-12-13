@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import type { PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api';
 
@@ -10,8 +11,28 @@ function loadPdfJs(): Promise<PdfJs> {
   return pdfjs;
 }
 
+let fontsDir: string | undefined;
+
+/**
+ * pdf.js's bundled standard fonts, for PDFs that use the base-14 fonts without
+ * embedding them. Resolved from the entry script, not with `require.resolve`,
+ * which webpack rewrites into a module id in the API bundles.
+ */
 function standardFontDataUrl(): string {
-  return `${join(dirname(require.resolve('pdfjs-dist/package.json')), 'standard_fonts')}/`;
+  if (!fontsDir) {
+    const from = process.argv[1] ?? join(process.cwd(), 'index.js');
+    const pkg = createRequire(from).resolve('pdfjs-dist/package.json');
+    fontsDir = `${join(dirname(pkg), 'standard_fonts')}/`;
+  }
+  return fontsDir;
+}
+
+/** Errors pdf.js raises for unreadable files (as opposed to bugs or missing setup). */
+export function isPdfJsParseError(error: unknown): boolean {
+  const name = (error as { name?: string } | null)?.name ?? '';
+  return /^(InvalidPDFException|PasswordException|UnknownErrorException|ResponseException|FormatError)$/.test(
+    name,
+  );
 }
 
 export interface OpenedPdf {

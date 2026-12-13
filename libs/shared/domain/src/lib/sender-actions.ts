@@ -1,15 +1,17 @@
 import type { EnvelopeStatus, RecipientStatus } from './enums';
 
-export type SenderAction =
-  | 'edit'
-  | 'delete'
-  | 'send'
-  | 'remind'
-  | 'correctRecipient'
-  | 'extendExpiry'
-  | 'void'
-  | 'duplicate'
-  | 'download';
+export const SENDER_ACTIONS = [
+  'edit',
+  'delete',
+  'send',
+  'remind',
+  'correctRecipient',
+  'extendExpiry',
+  'void',
+  'duplicate',
+  'download',
+] as const;
+export type SenderAction = (typeof SENDER_ACTIONS)[number];
 
 /** What the sender can do in each envelope status (FRD-03 "States and transitions"). */
 const ACTIONS: Record<EnvelopeStatus, readonly SenderAction[]> = {
