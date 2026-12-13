@@ -1,0 +1,90 @@
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { degrees, PDFDocument, PDFName, StandardFonts } from 'pdf-lib';
+import { flattenFields, type FlattenField } from './flatten';
+import { renderPdfPage } from './render-page';
+
+async function solidPng(): Promise<Uint8Array> {
+  const { createCanvas } = await import('@napi-rs/canvas');
+  const canvas = createCanvas(40, 20);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, 40, 20);
+  return canvas.encode('png');
+}
+
+/** The grey level (0 black, 255 white) at a point in display space, from a render at 1 px per point. */
+async function inkAt(bytes: Uint8Array, x: number, y: number, size: number): Promise<number> {
+  const page = await renderPdfPage(bytes, 1, size);
+  const { loadImage, createCanvas } = await import('@napi-rs/canvas');
+  const image = await loadImage(page.png);
+  const canvas = createCanvas(image.width, image.height);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(image, 0, 0);
+  const [r] = ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data;
+  return r;
+}
+
+describe('flattenFields', () => {
+  it.each([0, 90, 180, 270])(
+    'FR-06-011: draws a signature where it was shown on a page rotated %i° with an offset crop box',
+    async (rotation) => {
+      const doc = await PDFDocument.create();
+      const page = doc.addPage([600, 800]);
+      page.setCropBox(50, 100, 400, 500); // shown: 400 × 500 before rotation
+      page.setRotation(degrees(rotation));
+      const original = await doc.save();
+      const displayW = rotation % 180 === 0 ? 400 : 500;
+      const displayH = rotation % 180 === 0 ? 500 : 400;
+
+      const field: FlattenField = {
+        page: 1,
+        x: 40,
+        y: 60,
+        width: 80,
+        height: 40,
+        kind: 'image',
+        png: await solidPng(),
+      };
+      const { bytes } = await flattenFields(original, [field]);
+      const size = Math.max(displayW, displayH); // 1 render px per point
+      expect(await inkAt(bytes, 80, 80, size)).toBeLessThan(60); // inside the field
+      expect(await inkAt(bytes, 20, 20, size)).toBeGreaterThan(200); // outside it
+      expect(await inkAt(bytes, displayW - 20, displayH - 20, size)).toBeGreaterThan(200);
+    },
+  );
+
+  it('FR-06-011: draws text and a tick, removes annotations and the form, and hashes the result', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([612, 792]);
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    page.drawText('Contrato', { x: 50, y: 740, size: 18, font });
+    doc
+      .getForm()
+      .createTextField('nombre')
+      .addToPage(page, { x: 50, y: 600, width: 200, height: 20 });
+    const original = await doc.save();
+
+    const { bytes, sha256 } = await flattenFields(original, [
+      { page: 1, x: 50, y: 100, width: 200, height: 20, kind: 'text', text: 'Ana Pérez Núñez' },
+      { page: 1, x: 300, y: 100, width: 20, height: 20, kind: 'check' },
+    ]);
+
+    expect(sha256).toBe(createHash('sha256').update(bytes).digest('hex'));
+    const out = await PDFDocument.load(bytes);
+    expect(out.catalog.get(PDFName.of('AcroForm'))).toBeUndefined();
+    expect(out.getPage(0).node.get(PDFName.of('Annots'))).toBeUndefined();
+    expect(await inkAt(bytes, 310, 113, 792)).toBeLessThan(160); // the tick's stroke
+    expect(await inkAt(bytes, 400, 300, 792)).toBeGreaterThan(200);
+  });
+
+  it('refuses a field on a page that does not exist', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    await expect(
+      flattenFields(await doc.save(), [
+        { page: 2, x: 0, y: 0, width: 10, height: 10, kind: 'check' },
+      ]),
+    ).rejects.toThrow(/missing page 2/);
+  });
+});
