@@ -15,6 +15,13 @@
       "when": 1797178331764,
       "tag": "0001_document-content-hash",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797196697664,
+      "tag": "0002_signing-ceremony",
+      "breakpoints": true
     }
   ]
 }

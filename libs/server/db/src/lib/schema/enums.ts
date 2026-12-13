@@ -5,6 +5,9 @@ import {
   MEMBER_ROLES,
   RECIPIENT_STATUSES,
   RECIPIENT_TYPES,
+  SIGNATURE_KINDS,
+  SIGNATURE_METHODS,
+  SIGNER_SESSION_METHODS,
   VERIFICATION_METHODS,
 } from '@signatrak/shared/domain';
 
@@ -14,3 +17,6 @@ export const recipientStatus = pgEnum('recipient_status', RECIPIENT_STATUSES);
 export const verificationMethod = pgEnum('verification_method', VERIFICATION_METHODS);
 export const fieldType = pgEnum('field_type', FIELD_TYPES);
 export const memberRole = pgEnum('member_role', MEMBER_ROLES);
+export const signatureKind = pgEnum('signature_kind', SIGNATURE_KINDS);
+export const signatureMethod = pgEnum('signature_method', SIGNATURE_METHODS);
+export const signerSessionMethod = pgEnum('signer_session_method', SIGNER_SESSION_METHODS);

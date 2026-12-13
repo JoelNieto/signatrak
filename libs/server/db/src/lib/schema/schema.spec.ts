@@ -8,11 +8,13 @@ const tables = Object.values(schema).filter((v): v is PgTable => is(v, PgTable))
 const GLOBAL = new Set(['users', 'organizations']);
 
 describe('schema', () => {
-  it('defines every FRD-00 entity', () => {
+  it('defines every FRD-00 and FRD-04 entity', () => {
     expect(tables.map((t) => getTableConfig(t).name).sort()).toEqual([
+      'adopted_signatures',
       'api_keys',
       'audit_events',
       'completed_artifacts',
+      'consents',
       'documents',
       'envelopes',
       'fields',
@@ -20,8 +22,10 @@ describe('schema', () => {
       'memberships',
       'organizations',
       'recipients',
+      'signer_sessions',
       'templates',
       'users',
+      'verification_codes',
       'webhook_subscriptions',
     ]);
   });

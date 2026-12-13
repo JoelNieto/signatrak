@@ -53,3 +53,19 @@ export const AUTO_FILLED_FIELD_TYPES: readonly FieldType[] = ['name', 'date_sign
 
 export const MEMBER_ROLES = ['owner', 'admin', 'member'] as const;
 export type MemberRole = (typeof MEMBER_ROLES)[number];
+
+/** What a signer adopts once and reuses (FR-04-030, FR-04-031). */
+export const SIGNATURE_KINDS = ['signature', 'initials'] as const;
+export type SignatureKind = (typeof SIGNATURE_KINDS)[number];
+
+/** How an adopted signature was made (FR-04-030). */
+export const SIGNATURE_METHODS = ['draw', 'type', 'upload'] as const;
+export type SignatureMethod = (typeof SIGNATURE_METHODS)[number];
+
+/** The three handwriting fonts for a typed signature (FR-04-030). */
+export const SIGNATURE_FONTS = ['dancing-script', 'caveat', 'great-vibes'] as const;
+export type SignatureFont = (typeof SIGNATURE_FONTS)[number];
+
+/** How a signer session was started: a one-time code, or a logged-in member (FR-04-004). */
+export const SIGNER_SESSION_METHODS = ['code', 'member'] as const;
+export type SignerSessionMethod = (typeof SIGNER_SESSION_METHODS)[number];

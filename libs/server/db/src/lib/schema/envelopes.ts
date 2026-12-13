@@ -128,6 +128,10 @@ export const recipients = pgTable(
     declinedAt: ts('declined_at'),
     declineReason: text('decline_reason'),
     lastReminderAt: ts('last_reminder_at'),
+    /** BR-04-03: verification is refused until this instant after 5 wrong codes. */
+    verificationLockedUntil: ts('verification_locked_until'),
+    /** BR-04-03: wrong codes since the last success or lockout. */
+    verificationFailures: integer('verification_failures').notNull().default(0),
     ...timestamps,
   },
   (t) => [
@@ -166,6 +170,12 @@ export const fields = pgTable(
     placeholder: text('placeholder'),
     maxLength: integer('max_length'),
     value: text('value'),
+    /**
+     * Firma and Iniciales: the adopted_signatures row used (FRD-04 "Data touched").
+     * Written only by the signing service, which checks it belongs to the same
+     * recipient; no foreign key, to avoid a circular import with signing.ts.
+     */
+    adoptedSignatureId: uuid('adopted_signature_id'),
     filledAt: ts('filled_at'),
     ...timestamps,
   },
