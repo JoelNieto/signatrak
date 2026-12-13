@@ -32,6 +32,15 @@ export type EnvelopeNotification =
       to: { name: string; email: string };
     }
   | {
+      /** FR-04-010: the one-time code. Never logged in production (BR-04-04). */
+      kind: 'verification_code';
+      envelopeId: string;
+      envelopeTitle: string;
+      channel: 'email' | 'sms';
+      code: string;
+      to: { name: string; email: string; phone: string | null };
+    }
+  | {
       kind: 'expired' | 'expiring_soon';
       envelopeId: string;
       envelopeTitle: string;
@@ -45,7 +54,8 @@ export abstract class Notifier {
 
 /**
  * Stand-in until FRD-07: logs each notification. Outside production it also
- * logs signing links, so a developer can open the signer ceremony locally.
+ * logs signing links and one-time codes, so a developer can go through the
+ * signer ceremony locally. In production neither is ever logged (BR-04-04).
  */
 @Injectable()
 export class LoggingNotifier extends Notifier {
@@ -57,7 +67,9 @@ export class LoggingNotifier extends Notifier {
   async send(notifications: readonly EnvelopeNotification[]): Promise<void> {
     for (const n of notifications) {
       const link = 'signingUrl' in n && this.showLinks ? ` ${n.signingUrl}` : '';
-      this.logger.log(`${n.kind} → ${n.to.email} (${n.envelopeTitle})${link}`);
+      const code = n.kind === 'verification_code' && this.showLinks ? ` código ${n.code}` : '';
+      const to = n.kind === 'verification_code' && n.channel === 'sms' ? n.to.phone : n.to.email;
+      this.logger.log(`${n.kind} → ${to} (${n.envelopeTitle})${link}${code}`);
     }
   }
 }

@@ -14,8 +14,15 @@ import { BUSINESS_UTC_OFFSET_MINUTES, LIMITS } from './limits';
  * Why a signing link no longer works. Each maps to a `sign.link.*` message.
  * `invalid` is used for unknown tokens and anything that must not reveal more.
  */
-export type SigningLinkProblem =
-  'invalid' | 'replaced' | 'voided' | 'expired' | 'declined' | 'signed';
+export const SIGNING_LINK_PROBLEMS = [
+  'invalid',
+  'replaced',
+  'voided',
+  'expired',
+  'declined',
+  'signed',
+] as const;
+export type SigningLinkProblem = (typeof SIGNING_LINK_PROBLEMS)[number];
 
 export interface SigningLinkInput {
   envelopeStatus: EnvelopeStatus;
