@@ -1,19 +1,44 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
 import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseIntPipe,
+  Post,
+  Put,
+  Redirect,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiConflictResponse,
   ApiCreatedResponse,
+  ApiFoundResponse,
   ApiGoneResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiSecurity,
   ApiTags,
+  ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ActorGuard, CurrentActor, type Actor } from '@signatrak/server/core';
-import { SignerIdentityService } from '@signatrak/server/signing';
+import { SignerDocumentService, SignerIdentityService } from '@signatrak/server/signing';
+import { SIGNATURE_KINDS, type SignatureKind } from '@signatrak/shared/domain';
 import {
+  AdoptedSignatureDto,
+  AdoptSignatureDto,
   CodeSentDto,
+  ConsentedDto,
+  FieldChangeDto,
+  FillFieldDto,
   LinkSummaryDto,
+  SignerEnvelopeDto,
   MemberSigningStartDto,
   VerifiedDto,
   VerifyCodeDto,
@@ -35,7 +60,10 @@ const GONE = 'The link no longer works; reason is link.<problem> (FR-04-003)';
 @ApiTags('signing')
 @Controller('signing/:token')
 export class SigningController {
-  constructor(private readonly identity: SignerIdentityService) {}
+  constructor(
+    private readonly identity: SignerIdentityService,
+    private readonly documents: SignerDocumentService,
+  ) {}
 
   /** FR-04-002, FR-04-003: what the signer may see before verifying, or why the link stopped working. */
   @Get()
@@ -73,6 +101,109 @@ export class SigningController {
     const { sessionSecret } = await this.identity.verify(signerRequest(req, token), body.code);
     setSessionCookie(res, token, sessionSecret);
     return { verified: true };
+  }
+
+  /* Everything below needs the session cookie (BR-04-05): 401 sessionRequired without it. */
+
+  /** FR-04-020: consent to sign electronically, recorded once. */
+  @Post('consent')
+  @HttpCode(200)
+  @ApiOkResponse({ type: ConsentedDto })
+  @ApiUnauthorizedResponse({ description: 'sessionRequired' })
+  @ApiGoneResponse({ description: GONE })
+  consent(@Param('token') token: string, @Req() req: HttpRequestLike): Promise<ConsentedDto> {
+    return this.documents.consent(signerRequest(req, token));
+  }
+
+  /** FR-04-021..023: message, documents, the signer's own fields and progress. */
+  @Get('envelope')
+  @ApiOkResponse({ type: SignerEnvelopeDto })
+  @ApiUnauthorizedResponse({ description: 'sessionRequired' })
+  @ApiGoneResponse({ description: GONE })
+  envelope(@Param('token') token: string, @Req() req: HttpRequestLike) {
+    return this.documents.envelope(signerRequest(req, token));
+  }
+
+  /** FR-04-022: a page image; redirects to a short-lived signed URL (XR-06). */
+  @Get('documents/:documentId/pages/:n')
+  @Redirect()
+  @ApiFoundResponse({ description: 'Location: signed PNG URL' })
+  @ApiNotFoundResponse()
+  async pageImage(
+    @Param('token') token: string,
+    @Param('documentId') documentId: string,
+    @Param('n', ParseIntPipe) page: number,
+    @Req() req: HttpRequestLike,
+  ) {
+    const url = await this.documents.pageImageUrl(signerRequest(req, token), documentId, page);
+    return { url, statusCode: 302 };
+  }
+
+  /** FR-04-024: the original PDF, for reading offline. */
+  @Get('documents/:documentId/original')
+  @Redirect()
+  @ApiFoundResponse({ description: 'Location: signed PDF URL' })
+  @ApiNotFoundResponse()
+  async original(
+    @Param('token') token: string,
+    @Param('documentId') documentId: string,
+    @Req() req: HttpRequestLike,
+  ) {
+    const url = await this.documents.originalUrl(signerRequest(req, token), documentId);
+    return { url, statusCode: 302 };
+  }
+
+  /** FR-04-030, FR-04-031: adopt a signature or initials (drawn, typed or uploaded). */
+  @Put('signatures/:kind')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @ApiOkResponse({ type: AdoptedSignatureDto })
+  @ApiConflictResponse({ description: 'consentRequired' })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'signatureEmpty, signatureTooLarge, signatureInvalidType, invalidSignatureFont, invalidTypedSignature',
+  })
+  adoptSignature(
+    @Param('token') token: string,
+    @Param('kind') kind: string,
+    @Body() body: AdoptSignatureDto,
+    @Req() req: HttpRequestLike,
+  ): Promise<AdoptedSignatureDto> {
+    if (!SIGNATURE_KINDS.includes(kind as SignatureKind)) throw new BadRequestException();
+    return this.documents.adoptSignature(signerRequest(req, token), kind as SignatureKind, {
+      method: body.method,
+      image: Buffer.from(body.image, 'base64'),
+      font: body.font,
+      typedText: body.typedText,
+    });
+  }
+
+  /** FR-04-032, FR-04-034: fill or sign one of the signer's own fields. */
+  @Put('fields/:fieldId')
+  @ApiOkResponse({ type: FieldChangeDto })
+  @ApiNotFoundResponse({ description: 'Not one of this signer’s fields (AC-04-13)' })
+  @ApiConflictResponse({ description: 'consentRequired' })
+  @ApiUnprocessableEntityResponse({
+    description: 'signatureNotAdopted, textTooLong, invalidCheckboxValue, fieldNotFillable',
+  })
+  fillField(
+    @Param('token') token: string,
+    @Param('fieldId') fieldId: string,
+    @Body() body: FillFieldDto,
+    @Req() req: HttpRequestLike,
+  ) {
+    return this.documents.fillField(signerRequest(req, token), fieldId, body);
+  }
+
+  /** FR-04-036: clear a field, until the signer finishes. */
+  @Delete('fields/:fieldId')
+  @ApiOkResponse({ type: FieldChangeDto })
+  @ApiNotFoundResponse()
+  clearField(
+    @Param('token') token: string,
+    @Param('fieldId') fieldId: string,
+    @Req() req: HttpRequestLike,
+  ) {
+    return this.documents.clearField(signerRequest(req, token), fieldId);
   }
 }
 

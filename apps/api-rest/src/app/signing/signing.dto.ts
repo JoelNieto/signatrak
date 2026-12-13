@@ -1,6 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, MaxLength } from 'class-validator';
-import { SIGNING_LINK_PROBLEMS, VERIFICATION_METHODS } from '@signatrak/shared/domain';
+import { IsBase64, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  FIELD_TYPES,
+  SIGNATURE_FONTS,
+  SIGNATURE_KINDS,
+  SIGNATURE_METHODS,
+  SIGNING_LINK_PROBLEMS,
+  VERIFICATION_METHODS,
+  type SignatureMethod,
+} from '@signatrak/shared/domain';
 
 export class LinkSummaryDto {
   @ApiProperty({ enum: ['ready', 'unavailable'] }) state!: 'ready' | 'unavailable';
@@ -58,4 +66,126 @@ export class MemberSigningStartDto {
 
   @ApiProperty({ description: 'False when a code is still needed (SMS verification)' })
   verified!: boolean;
+}
+
+export class ConsentedDto {
+  @ApiProperty() consented!: true;
+}
+
+export class PageSizeViewDto {
+  @ApiProperty({ description: 'PDF points' }) width!: number;
+  @ApiProperty({ description: 'PDF points' }) height!: number;
+}
+
+export class SignerDocumentDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() order!: number;
+  @ApiProperty({ type: [PageSizeViewDto] }) pages!: PageSizeViewDto[];
+}
+
+export class SignerFieldDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() documentId!: string;
+  @ApiProperty({ enum: FIELD_TYPES }) type!: string;
+  @ApiProperty({ description: '1-based' }) page!: number;
+  @ApiProperty({ description: 'PDF points from the top-left corner' }) x!: number;
+  @ApiProperty() y!: number;
+  @ApiProperty() width!: number;
+  @ApiProperty() height!: number;
+  @ApiProperty() required!: boolean;
+  @ApiProperty({ type: String, nullable: true }) label!: string | null;
+  @ApiProperty({ type: String, nullable: true }) placeholder!: string | null;
+  @ApiProperty({ type: Number, nullable: true }) maxLength!: number | null;
+  @ApiProperty({ type: String, nullable: true }) value!: string | null;
+  @ApiProperty() filled!: boolean;
+  @ApiProperty({ type: String, nullable: true }) adoptedSignatureId!: string | null;
+}
+
+export class AdoptedSignatureDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ enum: SIGNATURE_KINDS }) kind!: string;
+  @ApiProperty({ enum: SIGNATURE_METHODS }) method!: string;
+  @ApiProperty({ type: String, nullable: true }) font!: string | null;
+  @ApiProperty({ type: String, nullable: true }) typedText!: string | null;
+  @ApiProperty({ description: 'Short-lived URL of the PNG' }) imageUrl!: string;
+}
+
+export class SignerProgressDto {
+  @ApiProperty({ type: [String], description: 'Guide order: required first (FR-04-023)' })
+  order!: string[];
+  @ApiProperty() total!: number;
+  @ApiProperty() completed!: number;
+  @ApiProperty({ type: String, nullable: true }) next!: string | null;
+  @ApiProperty({ description: '"Finalizar firma" is available (FR-04-040)' }) canFinish!: boolean;
+}
+
+export class SignerIdentityDto {
+  @ApiProperty() name!: string;
+  @ApiProperty() email!: string;
+  @ApiProperty({ description: 'FR-04-031' }) defaultInitials!: string;
+}
+
+export class AdoptedSignaturesDto {
+  @ApiProperty({ type: AdoptedSignatureDto, nullable: true })
+  signature!: AdoptedSignatureDto | null;
+  @ApiProperty({ type: AdoptedSignatureDto, nullable: true })
+  initials!: AdoptedSignatureDto | null;
+}
+
+export class AutoFillPreviewDto {
+  @ApiProperty({ description: 'Nombre' }) name!: string;
+  @ApiProperty({ description: 'Fecha de firma, dd/mm/aaaa (BR-04-12)' }) dateSigned!: string;
+}
+
+export class SignerEnvelopeDto {
+  @ApiProperty() title!: string;
+  @ApiProperty({ type: String, nullable: true }) message!: string | null;
+  @ApiProperty() senderName!: string;
+  @ApiProperty() organizationName!: string;
+  @ApiProperty({ type: SignerIdentityDto }) signer!: SignerIdentityDto;
+  @ApiProperty() consented!: boolean;
+  @ApiProperty({ type: [SignerDocumentDto] }) documents!: SignerDocumentDto[];
+  @ApiProperty({ type: [SignerFieldDto], description: 'Only this signer’s own fields' })
+  fields!: SignerFieldDto[];
+  @ApiProperty({ type: AdoptedSignaturesDto }) signatures!: AdoptedSignaturesDto;
+  @ApiProperty({ type: SignerProgressDto }) progress!: SignerProgressDto;
+  @ApiProperty({ type: AutoFillPreviewDto }) preview!: AutoFillPreviewDto;
+}
+
+export class AdoptSignatureDto {
+  @ApiProperty({ enum: SIGNATURE_METHODS })
+  @IsIn(SIGNATURE_METHODS)
+  method!: SignatureMethod;
+
+  @ApiProperty({ description: 'PNG or JPG, base64, at most 2 MB decoded (BR-04-08)' })
+  @IsBase64()
+  @MaxLength(Math.ceil((2 * 1024 * 1024 * 4) / 3) + 4)
+  image!: string;
+
+  @ApiPropertyOptional({ enum: SIGNATURE_FONTS, description: 'Typed signatures' })
+  @IsOptional()
+  @IsIn(SIGNATURE_FONTS)
+  font?: string;
+
+  @ApiPropertyOptional({ description: 'Typed signatures: the text as typed' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  typedText?: string;
+}
+
+export class FillFieldDto {
+  @ApiPropertyOptional({
+    description: 'Texto: the text. Casilla: "true" or "false". Firma/Iniciales: omit.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  value?: string;
+}
+
+export class FieldChangeDto {
+  @ApiProperty({ type: SignerFieldDto }) field!: SignerFieldDto;
+  @ApiProperty({ type: SignerProgressDto }) progress!: SignerProgressDto;
 }

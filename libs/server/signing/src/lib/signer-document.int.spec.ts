@@ -1,0 +1,317 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { and, eq } from 'drizzle-orm';
+import { createCanvas } from '@napi-rs/canvas';
+import { auditEvents, consents, fields, recipients, type Database } from '@signatrak/server/db';
+import { connectTestDatabase, createTenant, type Tenant } from '@signatrak/server/db/testing';
+import { pageImageKey, type EnvelopeNotification } from '@signatrak/server/core';
+import { AuditService } from '@signatrak/server/audit';
+import {
+  env,
+  links,
+  memoryStorage,
+  recordingNotifier,
+  sentEnvelope,
+  type SignerSpec,
+} from '../testing/fixtures';
+import { SignerAccess } from './signer-access';
+import { SignerIdentityService } from './signer-identity.service';
+import { SignerDocumentService } from './signer-document.service';
+import { SignerSessionRequired } from './signing-errors';
+
+const handle = connectTestDatabase();
+const db: Database = handle.db;
+const notifier = recordingNotifier();
+const { storage, objects } = memoryStorage();
+const audit = new AuditService(db);
+const access = new SignerAccess(db, links);
+const identity = new SignerIdentityService(db, env, access, audit, notifier, links);
+const service = new SignerDocumentService(db, access, audit, storage);
+
+let org: Tenant;
+let png: Buffer;
+beforeAll(async () => {
+  org = await createTenant(db, 'Acme');
+  const canvas = createCanvas(300, 100);
+  canvas.getContext('2d').fillRect(20, 40, 260, 4);
+  png = await canvas.encode('png');
+});
+afterAll(() => handle.pool.end());
+beforeEach(() => {
+  notifier.sent.length = 0;
+});
+
+/** A signer who has verified with a code; returns their request context. */
+async function signIn(signers: SignerSpec[], who = signers[0].name) {
+  const e = await sentEnvelope(db, org, signers);
+  const token = e.tokens[who];
+  await identity.sendCode({ token });
+  const code = (
+    notifier.sent.at(-1) as Extract<EnvelopeNotification, { kind: 'verification_code' }>
+  ).code;
+  const { sessionSecret } = await identity.verify({ token }, code);
+  const request = { token, sessionSecret, ip: '200.1.2.3', userAgent: 'Prueba/1.0' };
+  return {
+    e,
+    request,
+    mine: e.fields.filter((f) => f.recipientId === e.signers.find((s) => s.name === who)?.id),
+  };
+}
+
+const events = (envelopeId: string, type: string) =>
+  db
+    .select()
+    .from(auditEvents)
+    .where(and(eq(auditEvents.envelopeId, envelopeId), eq(auditEvents.type, type)));
+
+async function reasonOf(promise: Promise<unknown>) {
+  try {
+    await promise;
+  } catch (error) {
+    return error as { reason?: string; status?: number };
+  }
+  throw new Error('expected a rejection');
+}
+
+describe('consent (FR-04-020)', () => {
+  it('AC-04-04: signing is refused until consent; consent is recorded once with evidence', async () => {
+    const { e, request, mine } = await signIn([{ name: 'Maria' }]);
+    expect(
+      (await reasonOf(service.adoptSignature(request, 'signature', { method: 'draw', image: png })))
+        .reason,
+    ).toBe('consentRequired');
+    expect((await reasonOf(service.fillField(request, mine[0].id, {}))).reason).toBe(
+      'consentRequired',
+    );
+
+    await service.consent(request);
+    await service.consent(request);
+    const rows = await db.select().from(consents).where(eq(consents.recipientId, e.signers[0].id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ ip: '200.1.2.3', userAgent: 'Prueba/1.0' });
+    expect(await events(e.envelope.id, 'recipient.consented')).toHaveLength(1);
+
+    await service.adoptSignature(request, 'signature', { method: 'draw', image: png });
+    const { field } = await service.fillField(request, mine[0].id, {});
+    expect(field.filled).toBe(true);
+  });
+
+  it('BR-04-05: nothing works without a verified session', async () => {
+    const e = await sentEnvelope(db, org, [{ name: 'Maria' }]);
+    const request = { token: e.tokens['Maria'], sessionSecret: null };
+    expect(await reasonOf(service.consent(request))).toBeInstanceOf(SignerSessionRequired);
+    expect(await reasonOf(service.envelope(request))).toBeInstanceOf(SignerSessionRequired);
+  });
+});
+
+describe('review (FR-04-021..024, BR-04-06)', () => {
+  it('FR-04-022: returns the message, documents and only the signer’s own fields', async () => {
+    const { e, request } = await signIn([
+      { name: 'Maria', fields: [{ type: 'signature' }, { type: 'text', required: false }] },
+      { name: 'Jose', fields: [{ type: 'signature' }, { type: 'initials' }] },
+    ]);
+    const view = await service.envelope(request);
+    expect(view).toMatchObject({
+      title: 'Contrato de servicios',
+      message: 'Por favor firme el contrato.',
+      senderName: org.owner.name,
+      signer: { name: 'Maria', defaultInitials: 'M' },
+      consented: false,
+      documents: [{ id: e.document.id, name: 'contrato.pdf', pages: expect.any(Array) }],
+      signatures: { signature: null, initials: null },
+      progress: { total: 2, completed: 0, canFinish: false },
+      preview: { name: 'Maria', dateSigned: expect.stringMatching(/^\d{2}\/\d{2}\/\d{4}$/) },
+    });
+    expect(view.fields).toHaveLength(2);
+    const jose = e.signers[1];
+    expect(JSON.stringify(view)).not.toContain(jose.id);
+    expect(JSON.stringify(view)).not.toContain(jose.email);
+  });
+
+  it('FR-04-022: page images are scoped to the envelope; FR-04-024 the original is audited', async () => {
+    const { e, request } = await signIn([{ name: 'Maria' }]);
+    objects.set(pageImageKey(org.organizationId, e.document.id, 1), png);
+    expect(await service.pageImageUrl(request, e.document.id, 1)).toContain('/pages/');
+    expect((await reasonOf(service.pageImageUrl(request, e.document.id, 3))).status).toBe(404);
+
+    const other = await sentEnvelope(db, org, [{ name: 'Otro' }]);
+    expect((await reasonOf(service.pageImageUrl(request, other.document.id, 1))).status).toBe(404);
+
+    const url = await service.originalUrl(request, e.document.id);
+    expect(url).toContain('name=contrato.pdf');
+    expect(await events(e.envelope.id, 'document.downloaded')).toHaveLength(1);
+  });
+});
+
+describe('adopt and fill (FR-04-030..036, BR-04-08, BR-04-09)', () => {
+  async function ready(spec: SignerSpec[]) {
+    const ctx = await signIn(spec);
+    await service.consent(ctx.request);
+    return ctx;
+  }
+
+  it('AC-04-05: a typed signature adopted once signs three fields with one tap each', async () => {
+    const { e, request, mine } = await ready([
+      {
+        name: 'Maria',
+        fields: [{ type: 'signature' }, { type: 'signature' }, { type: 'signature' }],
+      },
+    ]);
+    expect((await reasonOf(service.fillField(request, mine[0].id, {}))).reason).toBe(
+      'signatureNotAdopted',
+    );
+    const adopted = await service.adoptSignature(request, 'signature', {
+      method: 'type',
+      image: png,
+      font: 'caveat',
+      typedText: 'Maria',
+    });
+    expect(adopted).toMatchObject({ kind: 'signature', method: 'type', font: 'caveat' });
+    expect([...objects.keys()].some((k) => k.includes(`/signatures/${e.envelope.id}/`))).toBe(true);
+
+    for (const f of mine) {
+      const { field } = await service.fillField(request, f.id, {});
+      expect(field).toMatchObject({ filled: true, adoptedSignatureId: adopted.id });
+    }
+    const signed = await events(e.envelope.id, 'field.signed');
+    expect(signed).toHaveLength(3);
+    expect(signed[0]).toMatchObject({ ip: '200.1.2.3', userAgent: 'Prueba/1.0' });
+  });
+
+  it('BR-04-08: refuses an image over 2 MB or of another type, and unknown fonts', async () => {
+    const { request } = await ready([{ name: 'Maria' }]);
+    const big = Buffer.alloc(2 * 1024 * 1024 + 1);
+    png.copy(big);
+    expect(
+      (
+        await reasonOf(
+          service.adoptSignature(request, 'signature', { method: 'upload', image: big }),
+        )
+      ).reason,
+    ).toBe('signatureTooLarge');
+    expect(
+      (
+        await reasonOf(
+          service.adoptSignature(request, 'signature', {
+            method: 'upload',
+            image: new TextEncoder().encode('GIF89a...'),
+          }),
+        )
+      ).reason,
+    ).toBe('signatureInvalidType');
+    expect(
+      (
+        await reasonOf(
+          service.adoptSignature(request, 'initials', {
+            method: 'type',
+            image: png,
+            font: 'comic-sans',
+            typedText: 'M',
+          }),
+        )
+      ).reason,
+    ).toBe('invalidSignatureFont');
+  });
+
+  it('FR-04-031: initials are adopted separately from the signature', async () => {
+    const { request, mine } = await ready([
+      { name: 'Maria', fields: [{ type: 'signature' }, { type: 'initials' }] },
+    ]);
+    await service.adoptSignature(request, 'signature', { method: 'draw', image: png });
+    const initials = mine.find((f) => f.type === 'initials');
+    expect((await reasonOf(service.fillField(request, initials?.id ?? '', {}))).reason).toBe(
+      'signatureNotAdopted',
+    );
+    await service.adoptSignature(request, 'initials', { method: 'draw', image: png });
+    await service.fillField(request, initials?.id ?? '', {});
+  });
+
+  it('BR-04-09: Texto respects its max length, Casilla takes true or false; Nombre is not fillable', async () => {
+    const { request, mine } = await ready([
+      {
+        name: 'Maria',
+        fields: [{ type: 'text', maxLength: 5 }, { type: 'checkbox' }, { type: 'name' }],
+      },
+    ]);
+    const [text, box, name] = mine;
+    expect(
+      (await reasonOf(service.fillField(request, text.id, { value: 'demasiado' }))).reason,
+    ).toBe('textTooLong');
+    const filled = await service.fillField(request, text.id, { value: 'Jefa' });
+    expect(filled.field.value).toBe('Jefa');
+    expect((await reasonOf(service.fillField(request, box.id, { value: 'si' }))).reason).toBe(
+      'invalidCheckboxValue',
+    );
+    const ticked = await service.fillField(request, box.id, { value: 'true' });
+    expect(ticked.progress).toMatchObject({ completed: 2, total: 2, canFinish: true });
+    expect((await reasonOf(service.fillField(request, name.id, { value: 'x' }))).reason).toBe(
+      'fieldNotFillable',
+    );
+  });
+
+  it('AC-04-07: progress is kept when the signer leaves and verifies again', async () => {
+    const { e, request, mine } = await ready([
+      {
+        name: 'Maria',
+        fields: [{ type: 'text' }, { type: 'text' }, { type: 'text' }, { type: 'text' }],
+      },
+    ]);
+    await service.fillField(request, mine[0].id, { value: 'uno' });
+    await service.fillField(request, mine[1].id, { value: 'dos' });
+
+    await identity.sendCode({ token: request.token }, new Date(Date.now() + 61_000));
+    const code = (
+      notifier.sent.at(-1) as Extract<EnvelopeNotification, { kind: 'verification_code' }>
+    ).code;
+    const again = await identity.verify(
+      { token: request.token },
+      code,
+      new Date(Date.now() + 62_000),
+    );
+    const view = await service.envelope({
+      token: request.token,
+      sessionSecret: again.sessionSecret,
+    });
+    expect(
+      view.fields
+        .filter((f) => f.filled)
+        .map((f) => f.value)
+        .sort(),
+    ).toEqual(['dos', 'uno']);
+    expect(view.progress).toMatchObject({ completed: 2, total: 4 });
+    expect(e.envelope.id).toBeDefined();
+  });
+
+  it('FR-04-036: a filled field can be cleared', async () => {
+    const { request, mine } = await ready([{ name: 'Maria' }]);
+    await service.adoptSignature(request, 'signature', { method: 'draw', image: png });
+    await service.fillField(request, mine[0].id, {});
+    const { field, progress } = await service.clearField(request, mine[0].id);
+    expect(field).toMatchObject({ filled: false, adoptedSignatureId: null });
+    expect(progress.canFinish).toBe(false);
+  });
+
+  it('AC-04-13: another signer’s field is not found and nothing about it changes', async () => {
+    const { e, request } = await ready([
+      { name: 'Ana', fields: [{ type: 'text' }] },
+      { name: 'Beto', fields: [{ type: 'text' }] },
+    ]);
+    const beto = e.fields.find((f) => f.recipientId === e.signers[1].id);
+    const err = await reasonOf(service.fillField(request, beto?.id ?? '', { value: 'hack' }));
+    expect(err.status).toBe(404);
+    expect(JSON.stringify(err)).not.toContain(e.signers[1].email);
+    expect((await reasonOf(service.clearField(request, beto?.id ?? ''))).status).toBe(404);
+    const [row] = await db
+      .select()
+      .from(fields)
+      .where(eq(fields.id, beto?.id ?? ''));
+    expect(row.value).toBeNull();
+  });
+
+  it('AC-04-12 / BR-04-13: after a correction the next action fails as replaced', async () => {
+    const { e, request, mine } = await ready([{ name: 'Maria', fields: [{ type: 'text' }] }]);
+    await db.update(recipients).set({ tokenVersion: 2 }).where(eq(recipients.id, e.signers[0].id));
+    expect((await reasonOf(service.fillField(request, mine[0].id, { value: 'x' }))).reason).toBe(
+      'link.replaced',
+    );
+  });
+});
