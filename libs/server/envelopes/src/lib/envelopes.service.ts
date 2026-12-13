@@ -11,8 +11,8 @@ import {
   type FieldRow,
   type RecipientRow,
 } from '@signatrak/server/db';
-import { DATABASE, type Actor } from '@signatrak/server/core';
-import { isUuid } from '@signatrak/shared/domain';
+import { DATABASE, RuleViolation, type Actor } from '@signatrak/server/core';
+import { isUuid, LIMITS } from '@signatrak/shared/domain';
 import { filterConditions, visibleTo, type EnvelopeListFilter } from './envelope-filters';
 
 export interface Page {
@@ -71,18 +71,25 @@ export class EnvelopesService {
     return row;
   }
 
-  /** FR-03-001: an empty draft; documents are added afterwards. */
+  /**
+   * FR-03-001: an empty draft; documents are added afterwards.
+   *
+   * Not audited here: drafts can be deleted (FR-03-057) but the audit trail is
+   * append-only (XR-05), and "the audit trail starts at send". `envelope.created`
+   * is written as the first event of the send, carrying the creation time.
+   */
   async createDraft(actor: Actor, input: CreateDraftInput): Promise<EnvelopeRow> {
     if (actor.kind !== 'member') {
-      throw new Error('API clients create envelopes from templates (FRD-08)');
+      throw new RuleViolation('apiCreatesFromTemplate'); // FRD-08
+    }
+    const title = input.title.trim();
+    if (!title) throw new RuleViolation('titleRequired');
+    if (title.length > LIMITS.maxTitleLength) {
+      throw new RuleViolation('titleTooLong', { max: LIMITS.maxTitleLength });
     }
     const [row] = await this.db
       .insert(envelopes)
-      .values({
-        organizationId: actor.organizationId,
-        senderId: actor.userId,
-        title: input.title.trim(),
-      })
+      .values({ organizationId: actor.organizationId, senderId: actor.userId, title })
       .returning();
     return row;
   }

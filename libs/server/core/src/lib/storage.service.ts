@@ -1,5 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { ServerEnv } from './config';
 import { SERVER_ENV } from './tokens';
@@ -51,6 +56,18 @@ export class StorageService {
       }),
       { expiresIn: this.env.PRESIGNED_URL_TTL_SECONDS },
     );
+  }
+
+  /** Deletes objects in batches of 1,000 (the S3 maximum per request). */
+  async deleteObjects(keys: readonly string[]): Promise<void> {
+    for (let i = 0; i < keys.length; i += 1000) {
+      await this.client.send(
+        new DeleteObjectsCommand({
+          Bucket: this.env.S3_BUCKET,
+          Delete: { Objects: keys.slice(i, i + 1000).map((Key) => ({ Key })), Quiet: true },
+        }),
+      );
+    }
   }
 }
 

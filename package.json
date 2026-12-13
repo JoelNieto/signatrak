@@ -8,6 +8,7 @@
     "test": "nx run-many -t test",
     "lint": "nx run-many -t lint",
     "typecheck": "nx run-many -t typecheck",
+    "test:integration": "nx run-many -t integration",
     "e2e": "nx e2e web-e2e",
     "codegen": "nx run web-data-access:codegen && nx run api-rest:openapi",
     "db:migrate": "nx run server-db:db-migrate",

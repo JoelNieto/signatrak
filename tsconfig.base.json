@@ -17,6 +17,7 @@
       "@signatrak/shared/domain": ["./libs/shared/domain/src/index.ts"],
       "@signatrak/shared/i18n": ["./libs/shared/i18n/src/index.ts"],
       "@signatrak/server/db": ["./libs/server/db/src/index.ts"],
+      "@signatrak/server/db/testing": ["./libs/server/db/src/testing.ts"],
       "@signatrak/server/core": ["./libs/server/core/src/index.ts"],
       "@signatrak/server/envelopes": ["./libs/server/envelopes/src/index.ts"],
       "@signatrak/web/ui": ["./libs/web/ui/src/index.ts"],
