@@ -20,6 +20,7 @@
       "@signatrak/server/db/testing": ["./libs/server/db/src/testing.ts"],
       "@signatrak/server/core": ["./libs/server/core/src/index.ts"],
       "@signatrak/server/envelopes": ["./libs/server/envelopes/src/index.ts"],
+      "@signatrak/server/signing": ["./libs/server/signing/src/index.ts"],
       "@signatrak/web/ui": ["./libs/web/ui/src/index.ts"],
       "@signatrak/web/data-access": ["./libs/web/data-access/src/index.ts"],
       "@signatrak/web/feature-envelopes": ["./libs/web/feature-envelopes/src/index.ts"],

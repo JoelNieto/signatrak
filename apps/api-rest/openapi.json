@@ -126,6 +126,165 @@
           "documents"
         ]
       }
+    },
+    "/v1/signing/{token}": {
+      "get": {
+        "operationId": "SigningController_summary_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "signing"
+        ]
+      }
+    },
+    "/v1/signing/{token}/code": {
+      "post": {
+        "operationId": "SigningController_sendCode_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSentDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "link.invalid"
+          },
+          "410": {
+            "description": "The link no longer works; reason is link.<problem> (FR-04-003)"
+          },
+          "422": {
+            "description": "codeTooSoon, codeHourlyLimit, locked"
+          }
+        },
+        "tags": [
+          "signing"
+        ]
+      }
+    },
+    "/v1/signing/{token}/verify": {
+      "post": {
+        "operationId": "SigningController_verify_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifiedDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "link.invalid"
+          },
+          "410": {
+            "description": "The link no longer works; reason is link.<problem> (FR-04-003)"
+          },
+          "422": {
+            "description": "codeInvalid (params.n), codeExpired, locked"
+          }
+        },
+        "tags": [
+          "signing"
+        ]
+      }
+    },
+    "/v1/envelopes/{id}/signing-session": {
+      "post": {
+        "operationId": "MemberSigningController_start_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberSigningStartDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a signer of this envelope (XR-03)"
+          },
+          "410": {
+            "description": "The link no longer works; reason is link.<problem> (FR-04-003)"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "tags": [
+          "signing"
+        ]
+      }
     }
   },
   "info": {
@@ -299,6 +458,134 @@
         "required": [
           "document",
           "warnings"
+        ]
+      },
+      "LinkSummaryDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "unavailable"
+            ]
+          },
+          "problem": {
+            "type": "string",
+            "enum": [
+              "invalid",
+              "replaced",
+              "voided",
+              "expired",
+              "declined",
+              "signed"
+            ],
+            "description": "When unavailable: which sign.link.* message to show (FR-04-003)"
+          },
+          "params": {
+            "type": "object",
+            "description": "Values for the sign.link.* message: remitente, motivo, fecha",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "senderName": {
+            "type": "string"
+          },
+          "organizationName": {
+            "type": "string"
+          },
+          "envelopeTitle": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "email",
+              "sms"
+            ]
+          },
+          "destination": {
+            "type": "string",
+            "description": "Masked email or phone the code goes to (FR-04-002)"
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "An active session cookie came with the request"
+          },
+          "lockedForSeconds": {
+            "type": "number",
+            "description": "BR-04-03: seconds until verification is allowed again"
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "CodeSentDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "email",
+              "sms"
+            ]
+          },
+          "destination": {
+            "type": "string"
+          },
+          "resendInSeconds": {
+            "type": "number",
+            "description": "BR-04-02: when a new code can be requested"
+          }
+        },
+        "required": [
+          "channel",
+          "destination",
+          "resendInSeconds"
+        ]
+      },
+      "VerifyCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "123456",
+            "description": "6 digits; spaces and dashes are ignored"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "VerifiedDto": {
+        "type": "object",
+        "properties": {
+          "verified": {
+            "type": "boolean",
+            "description": "The session is in the HttpOnly cookie, never in the body"
+          }
+        },
+        "required": [
+          "verified"
+        ]
+      },
+      "MemberSigningStartDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The member’s signing link token: open /firmar/{token}"
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "False when a code is still needed (SMS verification)"
+          }
+        },
+        "required": [
+          "token",
+          "verified"
         ]
       }
     }
