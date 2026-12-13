@@ -2,6 +2,7 @@ import { relations } from 'drizzle-orm';
 import { memberships, organizations, users } from './accounts';
 import { documents, envelopes, fields, recipients } from './envelopes';
 import { auditEvents, completedArtifacts } from './audit';
+import { adoptedSignatures, consents, signerSessions, verificationCodes } from './signing';
 
 export const usersRelations = relations(users, ({ many }) => ({
   memberships: many(memberships),
@@ -57,5 +58,27 @@ export const completedArtifactsRelations = relations(completedArtifacts, ({ one 
   envelope: one(envelopes, {
     fields: [completedArtifacts.envelopeId],
     references: [envelopes.id],
+  }),
+}));
+
+export const verificationCodesRelations = relations(verificationCodes, ({ one }) => ({
+  recipient: one(recipients, {
+    fields: [verificationCodes.recipientId],
+    references: [recipients.id],
+  }),
+}));
+
+export const signerSessionsRelations = relations(signerSessions, ({ one }) => ({
+  recipient: one(recipients, { fields: [signerSessions.recipientId], references: [recipients.id] }),
+}));
+
+export const consentsRelations = relations(consents, ({ one }) => ({
+  recipient: one(recipients, { fields: [consents.recipientId], references: [recipients.id] }),
+}));
+
+export const adoptedSignaturesRelations = relations(adoptedSignatures, ({ one }) => ({
+  recipient: one(recipients, {
+    fields: [adoptedSignatures.recipientId],
+    references: [recipients.id],
   }),
 }));

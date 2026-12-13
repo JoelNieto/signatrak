@@ -57,7 +57,8 @@ let counter = 0;
 
 /** A fresh organization with an owner and two members; unique per call so tests stay independent. */
 export async function createTenant(db: Database, label = 'Org'): Promise<Tenant> {
-  const n = `${Date.now().toString(36)}${(counter++).toString(36)}`;
+  // Random part: parallel test workers each have their own counter.
+  const n = `${Date.now().toString(36)}${(counter++).toString(36)}${randomBytes(3).toString('hex')}`;
   const [org] = await db
     .insert(organizations)
     .values({ name: `${label} ${n}` })

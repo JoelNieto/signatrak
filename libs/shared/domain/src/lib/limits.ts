@@ -36,6 +36,23 @@ export const LIMITS = {
   maxFieldLabelLength: 100,
   maxFieldsPerEnvelope: 2000,
   maxFieldsPerRequest: 500,
+  /* FRD-04: signing ceremony */
+  /** BR-04-01 */
+  verificationCodeLength: 6,
+  verificationCodeTtlMs: 10 * 60 * 1000,
+  /** BR-04-02 */
+  verificationCodeResendMs: 60 * 1000,
+  verificationCodeSendsPerHour: 5,
+  /** BR-04-03 */
+  verificationMaxFailures: 5,
+  verificationLockoutMs: 15 * 60 * 1000,
+  /** FR-04-011 */
+  signerSessionIdleMs: 30 * 60 * 1000,
+  /** BR-04-08 */
+  maxSignatureImageBytes: 2 * 1024 * 1024,
+  /** BR-04-10 */
+  declineReasonMinLength: 5,
+  declineReasonMaxLength: 500,
 } as const;
 
 /** Display and business time zone (XR-02). Panama has no DST: always UTC-05:00. */

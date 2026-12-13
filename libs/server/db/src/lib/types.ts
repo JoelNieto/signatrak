@@ -13,3 +13,7 @@ export type NewRecipientRow = InferInsertModel<typeof s.recipients>;
 export type FieldRow = InferSelectModel<typeof s.fields>;
 export type NewFieldRow = InferInsertModel<typeof s.fields>;
 export type AuditEventRow = InferSelectModel<typeof s.auditEvents>;
+export type VerificationCodeRow = InferSelectModel<typeof s.verificationCodes>;
+export type SignerSessionRow = InferSelectModel<typeof s.signerSessions>;
+export type ConsentRow = InferSelectModel<typeof s.consents>;
+export type AdoptedSignatureRow = InferSelectModel<typeof s.adoptedSignatures>;
