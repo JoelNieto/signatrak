@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { RoutingTurns } from '@signatrak/server/core';
 import { AuditModule } from '@signatrak/server/audit';
 import { DraftEditorService } from './draft-editor.service';
 import { EnvelopesService } from './envelopes.service';
@@ -14,8 +15,11 @@ import { EnvelopeJobsService } from './envelope-jobs.service';
     EnvelopeLifecycleService,
     DocumentsService,
     EnvelopeJobsService,
+    // The signing flow moves routing forward after each signature (FR-04-042).
+    { provide: RoutingTurns, useExisting: EnvelopeLifecycleService },
   ],
   exports: [
+    RoutingTurns,
     EnvelopesService,
     DraftEditorService,
     EnvelopeLifecycleService,

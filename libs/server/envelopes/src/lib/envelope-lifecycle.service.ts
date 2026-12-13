@@ -18,6 +18,7 @@ import {
   DATABASE,
   documentKey,
   Notifier,
+  RoutingTurns,
   RuleViolation,
   SigningLinks,
   StateConflict,
@@ -65,7 +66,7 @@ type Outbox = EnvelopeNotification[];
  * commit, so a rolled-back action never emails anyone.
  */
 @Injectable()
-export class EnvelopeLifecycleService {
+export class EnvelopeLifecycleService implements RoutingTurns {
   private readonly logger = new Logger(EnvelopeLifecycleService.name);
 
   constructor(

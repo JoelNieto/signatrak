@@ -41,6 +41,24 @@ export type EnvelopeNotification =
       to: { name: string; email: string; phone: string | null };
     }
   | {
+      /** FRD-04 "Audit events": notice to the sender that a signer finished. */
+      kind: 'recipient_signed';
+      envelopeId: string;
+      envelopeTitle: string;
+      signerName: string;
+      to: { name: string; email: string };
+    }
+  | {
+      /** FR-04-043: the envelope was declined, with the signer's reason (BR-04-10). */
+      kind: 'recipient_declined';
+      envelopeId: string;
+      envelopeTitle: string;
+      signerName: string;
+      reason: string;
+      to: { name: string; email: string };
+      audience: 'sender' | 'recipient';
+    }
+  | {
       kind: 'expired' | 'expiring_soon';
       envelopeId: string;
       envelopeTitle: string;

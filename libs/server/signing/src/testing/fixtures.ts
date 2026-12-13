@@ -9,15 +9,18 @@ import {
   type EnvelopeRow,
   type FieldRow,
   type RecipientRow,
+  type Transaction,
 } from '@signatrak/server/db';
 import type { Tenant } from '@signatrak/server/db/testing';
 import {
   SigningLinks,
   type EnvelopeNotification,
   type Notifier,
+  type RoutingTurns,
+  type SealingQueue,
   type StorageService,
 } from '@signatrak/server/core';
-import type { FieldType, VerificationMethod } from '@signatrak/shared/domain';
+import { signersToNotify, type FieldType, type VerificationMethod } from '@signatrak/shared/domain';
 
 /** Test-only helpers for the signing integration specs. */
 
@@ -167,4 +170,36 @@ export function memoryStorage() {
         `https://s3.test/${key}${name ? `?name=${encodeURIComponent(name)}` : ''}`,
     } as unknown as StorageService,
   };
+}
+
+/**
+ * Stand-in for the envelopes lib's RoutingTurns: moves the signers due now to
+ * Enviado and records who was notified (FR-03-013), like the real one.
+ */
+export function recordingRouting(db: Database) {
+  const notified: string[] = [];
+  const routing = {
+    async startTurn(tx: Transaction, envelope: EnvelopeRow, people: readonly RecipientRow[]) {
+      const due = signersToNotify(people, envelope.routingEnabled);
+      for (const r of due) {
+        const link = links.linkFor(r.id, r.tokenVersion);
+        await tx
+          .update(recipients)
+          .set({ status: 'sent', sentAt: new Date(), accessTokenHash: link.tokenHash })
+          .where(eq(recipients.id, r.id));
+        notified.push(r.name);
+      }
+      return due.length;
+    },
+  } as RoutingTurns;
+  void db;
+  return { routing, notified };
+}
+
+export function recordingSealing() {
+  const queued: string[] = [];
+  const sealing: SealingQueue = {
+    enqueue: async ({ envelopeId }) => void queued.push(envelopeId),
+  };
+  return { sealing, queued };
 }

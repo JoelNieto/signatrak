@@ -543,6 +543,120 @@
         ]
       }
     },
+    "/v1/signing/{token}/finish": {
+      "post": {
+        "operationId": "SigningController_finish_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinishResultDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "consentRequired, documentChanged (BR-04-07)"
+          },
+          "410": {
+            "description": "The link no longer works; reason is link.<problem> (FR-04-003)"
+          },
+          "422": {
+            "description": "fieldsIncomplete (params.next)"
+          }
+        },
+        "tags": [
+          "signing"
+        ]
+      }
+    },
+    "/v1/signing/{token}/decline": {
+      "post": {
+        "operationId": "SigningController_decline_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclineDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeclinedDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The link no longer works; reason is link.<problem> (FR-04-003)"
+          },
+          "422": {
+            "description": "invalidDeclineReason (5 to 500 characters)"
+          }
+        },
+        "tags": [
+          "signing"
+        ]
+      }
+    },
+    "/v1/signing/{token}/download": {
+      "get": {
+        "operationId": "SigningController_download_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Location: signed URL of the sealed PDF"
+          },
+          "409": {
+            "description": "notSealed"
+          },
+          "410": {
+            "description": "The link no longer works; reason is link.<problem> (FR-04-003)"
+          }
+        },
+        "tags": [
+          "signing"
+        ]
+      }
+    },
     "/v1/envelopes/{id}/signing-session": {
       "post": {
         "operationId": "MemberSigningController_start_v1",
@@ -1260,6 +1374,48 @@
         "required": [
           "field",
           "progress"
+        ]
+      },
+      "FinishResultDto": {
+        "type": "object",
+        "properties": {
+          "envelopeCompleted": {
+            "type": "boolean",
+            "description": "Every signer has signed: the envelope is Firmado (FR-04-042)"
+          },
+          "sealed": {
+            "type": "boolean",
+            "description": "The sealed copy can be downloaded now (FR-04-044)"
+          }
+        },
+        "required": [
+          "envelopeCompleted",
+          "sealed"
+        ]
+      },
+      "DeclineDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500,
+            "example": "El monto es incorrecto"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "DeclinedDto": {
+        "type": "object",
+        "properties": {
+          "declined": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "declined"
         ]
       },
       "MemberSigningStartDto": {

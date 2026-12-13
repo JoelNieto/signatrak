@@ -28,15 +28,22 @@ import {
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ActorGuard, CurrentActor, type Actor } from '@signatrak/server/core';
-import { SignerDocumentService, SignerIdentityService } from '@signatrak/server/signing';
+import {
+  SignerCompletionService,
+  SignerDocumentService,
+  SignerIdentityService,
+} from '@signatrak/server/signing';
 import { SIGNATURE_KINDS, type SignatureKind } from '@signatrak/shared/domain';
 import {
   AdoptedSignatureDto,
   AdoptSignatureDto,
   CodeSentDto,
   ConsentedDto,
+  DeclinedDto,
+  DeclineDto,
   FieldChangeDto,
   FillFieldDto,
+  FinishResultDto,
   LinkSummaryDto,
   SignerEnvelopeDto,
   MemberSigningStartDto,
@@ -63,6 +70,7 @@ export class SigningController {
   constructor(
     private readonly identity: SignerIdentityService,
     private readonly documents: SignerDocumentService,
+    private readonly completion: SignerCompletionService,
   ) {}
 
   /** FR-04-002, FR-04-003: what the signer may see before verifying, or why the link stopped working. */
@@ -204,6 +212,45 @@ export class SigningController {
     @Req() req: HttpRequestLike,
   ) {
     return this.documents.clearField(signerRequest(req, token), fieldId);
+  }
+
+  /**
+   * FR-04-040, FR-04-041: "Finalizar firma". Idempotent by state: a repeated
+   * request from the same session returns the first outcome, so an
+   * Idempotency-Key header is accepted but not needed.
+   */
+  @Post('finish')
+  @HttpCode(200)
+  @ApiOkResponse({ type: FinishResultDto })
+  @ApiConflictResponse({ description: 'consentRequired, documentChanged (BR-04-07)' })
+  @ApiUnprocessableEntityResponse({ description: 'fieldsIncomplete (params.next)' })
+  @ApiGoneResponse({ description: GONE })
+  finish(@Param('token') token: string, @Req() req: HttpRequestLike): Promise<FinishResultDto> {
+    return this.completion.finish(signerRequest(req, token));
+  }
+
+  /** FR-04-043: decline the envelope with a reason. */
+  @Post('decline')
+  @HttpCode(200)
+  @ApiOkResponse({ type: DeclinedDto })
+  @ApiUnprocessableEntityResponse({ description: 'invalidDeclineReason (5 to 500 characters)' })
+  @ApiGoneResponse({ description: GONE })
+  decline(
+    @Param('token') token: string,
+    @Body() body: DeclineDto,
+    @Req() req: HttpRequestLike,
+  ): Promise<DeclinedDto> {
+    return this.completion.decline(signerRequest(req, token), body.reason);
+  }
+
+  /** FR-04-044: the sealed PDF once complete (FRD-06); redirects to a short-lived URL. */
+  @Get('download')
+  @Redirect()
+  @ApiFoundResponse({ description: 'Location: signed URL of the sealed PDF' })
+  @ApiConflictResponse({ description: 'notSealed' })
+  @ApiGoneResponse({ description: GONE })
+  async download(@Param('token') token: string, @Req() req: HttpRequestLike) {
+    return { url: await this.completion.downloadUrl(signerRequest(req, token)), statusCode: 302 };
   }
 }
 

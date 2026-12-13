@@ -2,12 +2,14 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, isNull } from 'drizzle-orm';
 import {
+  completedArtifacts,
   envelopes,
   organizations,
   recipients,
   signerSessions,
   users,
   type Database,
+  type CompletedArtifactRow,
   type DatabaseExecutor,
   type EnvelopeRow,
   type RecipientRow,
@@ -108,19 +110,40 @@ export class SignerAccess {
     );
   }
 
-  /** FR-04-001, BR-04-05: the link, or the matching unavailable error (FR-04-003). */
+  /**
+   * FR-04-001, BR-04-05: the link, or the matching unavailable error (FR-04-003).
+   * With `allowSealedCopy`, a signer who already signed may still verify and
+   * download once the envelope is sealed (FR-04-044, decision on download).
+   */
   async usable(
     tx: Transaction,
     token: string,
     now: Date = new Date(),
-    lock = true,
+    opts: { allowSealedCopy?: boolean } = {},
   ): Promise<SignerLink> {
-    const link = await this.find(tx, token, lock);
+    const link = await this.find(tx, token, true);
     if (!link) throw new SigningLinkUnavailable('invalid');
     const problem = this.problemOf(link, now);
-    if (problem)
-      throw new SigningLinkUnavailable(problem, await this.problemParams(tx, link, problem));
-    return link;
+    if (!problem) return link;
+    if (problem === 'signed' && opts.allowSealedCopy && (await this.sealedCopy(tx, link))) {
+      return link;
+    }
+    throw new SigningLinkUnavailable(problem, await this.problemParams(tx, link, problem));
+  }
+
+  /** The sealed output of the link's envelope, once FRD-06 has produced it. */
+  async sealedCopy(exec: DatabaseExecutor, link: SignerLink): Promise<CompletedArtifactRow | null> {
+    if (link.envelope.status !== 'completed') return null;
+    const [row] = await exec
+      .select()
+      .from(completedArtifacts)
+      .where(
+        and(
+          eq(completedArtifacts.organizationId, link.envelope.organizationId),
+          eq(completedArtifacts.envelopeId, link.envelope.id),
+        ),
+      );
+    return row ?? null;
   }
 
   /**
@@ -131,8 +154,9 @@ export class SignerAccess {
     tx: Transaction,
     request: SignerRequest,
     now: Date = new Date(),
+    opts: { allowSealedCopy?: boolean } = {},
   ): Promise<VerifiedSigner> {
-    const link = await this.usable(tx, request.token, now);
+    const link = await this.usable(tx, request.token, now, opts);
     const session = await this.activeSession(tx, link, request.sessionSecret, now);
     if (!session) throw new SignerSessionRequired();
     const [touched] = await tx
@@ -186,6 +210,10 @@ export class SignerAccess {
     link: SignerLink,
     problem: SigningLinkProblem,
   ): Promise<Record<string, unknown>> {
+    if (problem === 'signed') {
+      // FR-04-003: "Descargar" appears once the envelope is sealed.
+      return { sealed: (await this.sealedCopy(exec, link)) !== null };
+    }
     if (problem === 'voided' || problem === 'expired') {
       const { senderName } = await this.senderAndOrganization(exec, link.envelope);
       return problem === 'voided'
