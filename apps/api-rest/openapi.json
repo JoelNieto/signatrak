@@ -1,0 +1,112 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/v1/uploads": {
+      "post": {
+        "operationId": "UploadsController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUploadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadTicketDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "tags": [
+          "uploads"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "SignaTrak API",
+    "description": "Public REST API: envelopes, files, signer ceremony and webhooks (FRD-08).",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization"
+      }
+    },
+    "schemas": {
+      "CreateUploadDto": {
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "example": "Contrato de arrendamiento.pdf"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "application/pdf"
+            ]
+          },
+          "sizeBytes": {
+            "type": "number",
+            "description": "File size in bytes",
+            "maximum": 26214400
+          }
+        },
+        "required": [
+          "fileName",
+          "contentType",
+          "sizeBytes"
+        ]
+      },
+      "UploadTicketDto": {
+        "type": "object",
+        "properties": {
+          "uploadId": {
+            "type": "string",
+            "description": "Pass to POST /v1/envelopes/{id}/documents once the PUT succeeds"
+          },
+          "url": {
+            "type": "string",
+            "description": "Presigned URL: PUT the file bytes here with the same Content-Type"
+          },
+          "method": {
+            "type": "string",
+            "example": "PUT"
+          },
+          "expiresIn": {
+            "type": "number",
+            "description": "Seconds until the URL expires"
+          }
+        },
+        "required": [
+          "uploadId",
+          "url",
+          "method",
+          "expiresIn"
+        ]
+      }
+    }
+  }
+}

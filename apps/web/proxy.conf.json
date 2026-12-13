@@ -1,0 +1,11 @@
+{
+  "/graphql": {
+    "target": "http://localhost:3000",
+    "ws": true,
+    "secure": false
+  },
+  "/v1": {
+    "target": "http://localhost:3001",
+    "secure": false
+  }
+}

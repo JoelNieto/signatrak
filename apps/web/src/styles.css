@@ -1,0 +1,5 @@
+@import 'tailwindcss';
+@import '../../../libs/web/ui/src/styles/tokens.css';
+
+/* Tailwind scans the app; the shared Angular libs are added explicitly. */
+@source '../../../libs/web';

@@ -1,0 +1,55 @@
+/**
+ * Core enumerations shared by the API and the web app.
+ * Code uses English values; users see the Spanish labels from @signatrak/shared/i18n.
+ * See FRD-00 (domain model) and FRD-03 (data touched).
+ */
+
+export const ENVELOPE_STATUSES = [
+  'draft', // Borrador
+  'sent', // Enviado
+  'viewed', // Visto
+  'completed', // Firmado
+  'declined', // Rechazado
+  'expired', // Vencido
+  'voided', // Anulado
+] as const;
+export type EnvelopeStatus = (typeof ENVELOPE_STATUSES)[number];
+
+/** States in which an envelope can no longer change. */
+export const TERMINAL_ENVELOPE_STATUSES: readonly EnvelopeStatus[] = [
+  'completed',
+  'declined',
+  'expired',
+  'voided',
+];
+
+export const RECIPIENT_TYPES = ['signer', 'cc'] as const;
+export type RecipientType = (typeof RECIPIENT_TYPES)[number];
+
+export const RECIPIENT_STATUSES = [
+  'pending', // Pendiente: routing turn not started yet
+  'sent', // Enviado
+  'viewed', // Visto
+  'signed', // Firmado
+  'declined', // Rechazado
+] as const;
+export type RecipientStatus = (typeof RECIPIENT_STATUSES)[number];
+
+export const VERIFICATION_METHODS = ['email', 'sms'] as const;
+export type VerificationMethod = (typeof VERIFICATION_METHODS)[number];
+
+export const FIELD_TYPES = [
+  'signature', // Firma
+  'initials', // Iniciales
+  'name', // Nombre
+  'date_signed', // Fecha de firma
+  'text', // Texto
+  'checkbox', // Casilla
+] as const;
+export type FieldType = (typeof FIELD_TYPES)[number];
+
+/** Field types filled by the system when the signer signs (FR-03-024). */
+export const AUTO_FILLED_FIELD_TYPES: readonly FieldType[] = ['name', 'date_signed'];
+
+export const MEMBER_ROLES = ['owner', 'admin', 'member'] as const;
+export type MemberRole = (typeof MEMBER_ROLES)[number];

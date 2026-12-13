@@ -1,0 +1,174 @@
+import {
+  boolean,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { LIMITS } from '@signatrak/shared/domain';
+import { id, timestamps, ts } from './columns';
+import {
+  envelopeStatus,
+  fieldType,
+  recipientStatus,
+  recipientType,
+  verificationMethod,
+} from './enums';
+import { organizations, users } from './accounts';
+
+/**
+ * FRD-03. Every table below carries organization_id so tenant scoping (XR-03)
+ * is a single predicate on every query, without joins back to envelopes.
+ */
+export const envelopes = pgTable(
+  'envelopes',
+  {
+    id: id(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id),
+    senderId: uuid('sender_id')
+      .notNull()
+      .references(() => users.id),
+    title: text('title').notNull(),
+    subject: text('subject'),
+    message: text('message'),
+    status: envelopeStatus('status').notNull().default('draft'),
+    routingEnabled: boolean('routing_enabled').notNull().default(false),
+    expiryDays: integer('expiry_days').notNull().default(LIMITS.defaultExpiryDays),
+    expiresAt: ts('expires_at'),
+    reminderEnabled: boolean('reminder_enabled').notNull().default(true),
+    reminderIntervalDays: integer('reminder_interval_days')
+      .notNull()
+      .default(LIMITS.defaultReminderIntervalDays),
+    /** Idempotency key of the send request (FR-03-042). */
+    sendIdempotencyKey: text('send_idempotency_key'),
+    sentAt: ts('sent_at'),
+    completedAt: ts('completed_at'),
+    voidedAt: ts('voided_at'),
+    voidReason: text('void_reason'),
+    sourceTemplateId: uuid('source_template_id'),
+    lastActivityAt: ts('last_activity_at').notNull().defaultNow(),
+    ...timestamps,
+  },
+  (t) => [
+    index('envelopes_org_activity_idx').on(t.organizationId, t.lastActivityAt),
+    index('envelopes_org_sender_idx').on(t.organizationId, t.senderId),
+    index('envelopes_org_status_idx').on(t.organizationId, t.status),
+    uniqueIndex('envelopes_send_key_uq').on(t.organizationId, t.sendIdempotencyKey),
+  ],
+);
+
+export interface PageSize {
+  /** PDF points */
+  width: number;
+  height: number;
+}
+
+export const documents = pgTable(
+  'documents',
+  {
+    id: id(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id),
+    envelopeId: uuid('envelope_id')
+      .notNull()
+      .references(() => envelopes.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    order: integer('order').notNull(),
+    storageKey: text('storage_key').notNull(),
+    sizeBytes: integer('size_bytes'),
+    pageCount: integer('page_count'),
+    pages: jsonb('pages').$type<PageSize[]>(),
+    /** SHA-256 hex of the uploaded original (FR-03-003). */
+    originalHash: text('original_hash'),
+    /** SHA-256 hex at send (FR-03-041). */
+    hashAtSend: text('hash_at_send'),
+    hasExistingSignatures: boolean('has_existing_signatures').notNull().default(false),
+    processedAt: ts('processed_at'),
+    ...timestamps,
+  },
+  (t) => [index('documents_envelope_idx').on(t.envelopeId, t.order)],
+);
+
+export const recipients = pgTable(
+  'recipients',
+  {
+    id: id(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id),
+    envelopeId: uuid('envelope_id')
+      .notNull()
+      .references(() => envelopes.id, { onDelete: 'cascade' }),
+    type: recipientType('type').notNull(),
+    name: text('name').notNull(),
+    /** Normalized to lower case (BR-03-06). */
+    email: text('email').notNull(),
+    /** E.164 (BR-03-06). */
+    phone: text('phone'),
+    routingOrder: integer('routing_order').notNull().default(1),
+    verificationMethod: verificationMethod('verification_method').notNull().default('email'),
+    status: recipientStatus('status').notNull().default('pending'),
+    /** SHA-256 of the signer's access token; the token itself is never stored. */
+    accessTokenHash: text('access_token_hash'),
+    /** Incremented on correction so old links fail (FR-03-053). */
+    tokenVersion: integer('token_version').notNull().default(1),
+    colour: text('colour'),
+    sentAt: ts('sent_at'),
+    viewedAt: ts('viewed_at'),
+    signedAt: ts('signed_at'),
+    declinedAt: ts('declined_at'),
+    declineReason: text('decline_reason'),
+    lastReminderAt: ts('last_reminder_at'),
+    ...timestamps,
+  },
+  (t) => [
+    index('recipients_envelope_idx').on(t.envelopeId, t.routingOrder),
+    index('recipients_org_email_idx').on(t.organizationId, t.email),
+    uniqueIndex('recipients_token_uq').on(t.accessTokenHash),
+  ],
+);
+
+export const fields = pgTable(
+  'fields',
+  {
+    id: id(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id),
+    envelopeId: uuid('envelope_id')
+      .notNull()
+      .references(() => envelopes.id, { onDelete: 'cascade' }),
+    documentId: uuid('document_id')
+      .notNull()
+      .references(() => documents.id, { onDelete: 'cascade' }),
+    recipientId: uuid('recipient_id')
+      .notNull()
+      .references(() => recipients.id, { onDelete: 'cascade' }),
+    type: fieldType('type').notNull(),
+    /** 1-based page number. */
+    page: integer('page').notNull(),
+    /** Position and size in PDF points relative to the page (FR-03-025). */
+    x: doublePrecision('x').notNull(),
+    y: doublePrecision('y').notNull(),
+    width: doublePrecision('width').notNull(),
+    height: doublePrecision('height').notNull(),
+    required: boolean('required').notNull().default(true),
+    label: text('label'),
+    placeholder: text('placeholder'),
+    maxLength: integer('max_length'),
+    value: text('value'),
+    filledAt: ts('filled_at'),
+    ...timestamps,
+  },
+  (t) => [
+    index('fields_envelope_idx').on(t.envelopeId),
+    index('fields_document_idx').on(t.documentId, t.page),
+  ],
+);

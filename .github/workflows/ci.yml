@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  main:
+    runs-on: ubuntu-latest
+    env:
+      NX_NO_CLOUD: true
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - uses: nrwl/nx-set-shas@v4
+
+      - run: pnpm nx format:check
+      - run: pnpm nx affected -t lint typecheck test build
+
+      # Generated contracts must be committed and current.
+      - run: pnpm codegen
+      - run: pnpm nx run server-db:db-check
+      - name: Generated files are up to date
+        run: git diff --exit-code -- apps/api-graphql/schema.gql apps/api-rest/openapi.json libs/web/data-access/src/lib/gql
+
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm nx affected -t e2e -- --trace off
+
+  migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: signatrak
+          POSTGRES_PASSWORD: signatrak
+          POSTGRES_DB: signatrak
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U signatrak" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://signatrak:signatrak@localhost:5432/signatrak
+      NX_NO_CLOUD: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:migrate
+      - run: pnpm db:seed

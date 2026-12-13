@@ -1,0 +1,44 @@
+import { Logger } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app/app.module';
+
+async function bootstrap() {
+  try {
+    process.loadEnvFile();
+  } catch {
+    // No .env file: rely on the real environment.
+  }
+
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  app.enableShutdownHooks();
+
+  // `node main.js --emit-schema` writes schema.gql (for codegen) and exits.
+  if (process.argv.includes('--emit-schema')) {
+    await app.init();
+    await app.close();
+    Logger.log('GraphQL schema written to apps/api-graphql/schema.gql');
+    return;
+  }
+
+  app.enableCors({
+    origin: process.env['WEB_ORIGIN'] ?? 'http://localhost:4200',
+    credentials: true,
+  });
+  const port = Number(process.env['GRAPHQL_PORT'] ?? 3000);
+  await app.listen(port);
+
+  // Set when Nx waits for this server to be ready
+  if (process.env['NX_READY_SIGNAL_SOCKET']) {
+    try {
+      const load = new Function('s', 'return import(s)') as (
+        s: string,
+      ) => Promise<{ emitReadySignal(server: unknown): boolean }>;
+      (await load('@nx/js/ready-signal')).emitReadySignal(app.getHttpServer());
+    } catch {
+      // @nx/js isn't installed
+    }
+  }
+  Logger.log(`GraphQL API on http://localhost:${port}/graphql`);
+}
+
+void bootstrap();

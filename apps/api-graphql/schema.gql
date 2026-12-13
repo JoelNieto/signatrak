@@ -1,0 +1,161 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+input CreateEnvelopeInput {
+  title: String!
+}
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+type Document {
+  hasExistingSignatures: Boolean!
+  id: ID!
+  name: String!
+  order: Int!
+  originalHash: String
+  pageCount: Int
+  pages: [PageSize!]
+}
+
+type Envelope {
+  completedAt: DateTime
+  createdAt: DateTime!
+  documents: [Document!]!
+  expiresAt: DateTime
+  expiryDays: Int!
+  fields: [Field!]!
+  id: ID!
+  lastActivityAt: DateTime!
+  message: String
+  recipients: [Recipient!]!
+  reminderEnabled: Boolean!
+  reminderIntervalDays: Int!
+  routingEnabled: Boolean!
+  senderId: ID!
+  sentAt: DateTime
+  status: EnvelopeStatus!
+  subject: String
+  title: String!
+  updatedAt: DateTime!
+  voidReason: String
+  voidedAt: DateTime
+}
+
+input EnvelopeFilterInput {
+  from: DateTime
+  quick: EnvelopeQuickFilter
+  search: String
+
+  """Admins only (FR-03-062)"""
+  senderId: ID
+  statuses: [EnvelopeStatus!]
+  to: DateTime
+}
+
+type EnvelopePage {
+  items: [Envelope!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+}
+
+enum EnvelopeQuickFilter {
+  completed
+  drafts
+  expiredOrDeclined
+  needsMySignature
+  waitingForOthers
+}
+
+enum EnvelopeStatus {
+  completed
+  declined
+  draft
+  expired
+  sent
+  viewed
+  voided
+}
+
+type Field {
+  documentId: ID!
+  height: Float!
+  id: ID!
+  label: String
+  maxLength: Int
+  page: Int!
+  placeholder: String
+  recipientId: ID!
+  required: Boolean!
+  type: FieldType!
+  width: Float!
+
+  """PDF points from the page origin"""
+  x: Float!
+  y: Float!
+}
+
+enum FieldType {
+  checkbox
+  date_signed
+  initials
+  name
+  signature
+  text
+}
+
+type Mutation {
+  createEnvelope(input: CreateEnvelopeInput!): Envelope!
+}
+
+type PageSize {
+  height: Float!
+  width: Float!
+}
+
+type Query {
+  envelope(id: ID!): Envelope!
+  envelopes(filter: EnvelopeFilterInput, page: Int! = 1, pageSize: Int! = 25): EnvelopePage!
+}
+
+type Recipient {
+  colour: String
+  declinedAt: DateTime
+  email: String!
+  id: ID!
+  name: String!
+  phone: String
+  routingOrder: Int!
+  sentAt: DateTime
+  signedAt: DateTime
+  status: RecipientStatus!
+  type: RecipientType!
+  verificationMethod: VerificationMethod!
+  viewedAt: DateTime
+}
+
+enum RecipientStatus {
+  declined
+  pending
+  sent
+  signed
+  viewed
+}
+
+enum RecipientType {
+  cc
+  signer
+}
+
+type Subscription {
+  envelopeUpdated(id: ID!): Envelope!
+}
+
+enum VerificationMethod {
+  email
+  sms
+}

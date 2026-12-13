@@ -1,0 +1,187 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { injectQuery } from '@tanstack/angular-query';
+import {
+  EnvelopeQueries,
+  ENVELOPE_LIST_PAGE_SIZE,
+  type EnvelopeQuickFilter,
+} from '@signatrak/web/data-access';
+import { ButtonDirective, StatusBadge, TranslatePipe } from '@signatrak/web/ui';
+import { formatDateTime, type MessageKey } from '@signatrak/shared/i18n';
+
+const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
+  { value: 'needsMySignature', label: 'envelopes.filter.needsMySignature' },
+  { value: 'waitingForOthers', label: 'envelopes.filter.waitingForOthers' },
+  { value: 'completed', label: 'envelopes.filter.completed' },
+  { value: 'drafts', label: 'envelopes.filter.drafts' },
+  { value: 'expiredOrDeclined', label: 'envelopes.filter.expiredOrDeclined' },
+];
+
+/** Inicio / Sobres (FR-03-060..062). */
+@Component({
+  selector: 'st-envelope-list-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ButtonDirective, StatusBadge, TranslatePipe],
+  template: `
+    <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6">
+      <header class="flex flex-wrap items-center justify-between gap-4">
+        <h1 class="text-heading-lg">{{ 'envelopes.title' | t }}</h1>
+        <button stButton variant="primary" type="button">{{ 'envelopes.new' | t }}</button>
+      </header>
+
+      <div class="flex flex-col gap-4">
+        <label class="flex flex-col gap-1 sm:max-w-sm">
+          <span class="text-label">{{ 'envelopes.search' | t }}</span>
+          <input
+            type="search"
+            class="h-11 rounded-sm border border-line-control bg-surface px-3 text-body focus-ring"
+            [value]="search()"
+            (input)="onSearch($event)"
+          />
+        </label>
+
+        <div class="flex flex-wrap gap-2" role="group" [attr.aria-label]="'envelopes.title' | t">
+          @for (f of quickFilters; track f.value) {
+            <button
+              type="button"
+              class="h-9 rounded-pill border px-3 text-label focus-ring"
+              [class]="
+                quick() === f.value
+                  ? 'border-brand bg-brand-subtle text-brand'
+                  : 'border-line bg-surface text-ink-muted hover:bg-surface-raised'
+              "
+              [attr.aria-pressed]="quick() === f.value"
+              (click)="toggleQuick(f.value)"
+            >
+              {{ f.label | t }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="overflow-x-auto rounded-lg border border-line">
+        <table class="w-full text-left text-body-sm">
+          <thead class="bg-surface-sunken text-label text-ink-muted">
+            <tr>
+              <th class="px-4 py-3">{{ 'envelopes.column.title' | t }}</th>
+              <th class="px-4 py-3">{{ 'envelopes.column.recipients' | t }}</th>
+              <th class="px-4 py-3">{{ 'envelopes.column.status' | t }}</th>
+              <th class="px-4 py-3">{{ 'envelopes.column.lastActivity' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (envelopes.isPending()) {
+              @for (row of skeletonRows; track row) {
+                <tr class="border-t border-line">
+                  <td class="px-4 py-3" colspan="4">
+                    <div class="h-5 w-full animate-pulse rounded-sm bg-surface-sunken"></div>
+                  </td>
+                </tr>
+              }
+            } @else if (envelopes.isError()) {
+              <tr class="border-t border-line">
+                <td class="px-4 py-12 text-center" colspan="4" role="alert">
+                  <p class="text-danger">{{ 'envelopes.loadError' | t }}</p>
+                  <button
+                    stButton
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    class="mt-3"
+                    (click)="envelopes.refetch()"
+                  >
+                    {{ 'action.retry' | t }}
+                  </button>
+                </td>
+              </tr>
+            } @else {
+              @for (envelope of items(); track envelope.id) {
+                <tr class="border-t border-line hover:bg-surface-raised">
+                  <td class="px-4 py-3 font-medium">{{ envelope.title }}</td>
+                  <td class="px-4 py-3 text-ink-muted">
+                    {{ recipientNames(envelope.recipients) }}
+                  </td>
+                  <td class="px-4 py-3"><st-status-badge [status]="envelope.status" /></td>
+                  <td class="px-4 py-3 text-ink-muted">{{ format(envelope.lastActivityAt) }}</td>
+                </tr>
+              } @empty {
+                <tr class="border-t border-line">
+                  <td class="px-4 py-12 text-center text-ink-muted" colspan="4">
+                    {{ 'envelopes.empty' | t }}
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (pageCount() > 1) {
+        <nav class="flex items-center justify-end gap-2 text-body-sm">
+          <button
+            stButton
+            variant="secondary"
+            size="sm"
+            type="button"
+            [disabled]="page() === 1"
+            (click)="page.set(page() - 1)"
+          >
+            ‹
+          </button>
+          <span class="text-ink-muted">{{ page() }} / {{ pageCount() }}</span>
+          <button
+            stButton
+            variant="secondary"
+            size="sm"
+            type="button"
+            [disabled]="page() >= pageCount()"
+            (click)="page.set(page() + 1)"
+          >
+            ›
+          </button>
+        </nav>
+      }
+    </div>
+  `,
+})
+export class EnvelopeListPage {
+  protected readonly quickFilters = QUICK_FILTERS;
+  protected readonly skeletonRows = [1, 2, 3];
+  protected readonly quick = signal<EnvelopeQuickFilter | null>(null);
+  protected readonly search = signal('');
+  protected readonly page = signal(1);
+
+  private readonly filter = computed(() => ({
+    quick: this.quick() ?? undefined,
+    search: this.search().trim() || undefined,
+  }));
+
+  private readonly queries = inject(EnvelopeQueries);
+
+  protected readonly envelopes = injectQuery(() => ({
+    ...this.queries.list(this.filter(), this.page()),
+    placeholderData: (previous) => previous,
+  }));
+
+  protected readonly items = computed(() => this.envelopes.data()?.envelopes.items ?? []);
+  protected readonly pageCount = computed(() =>
+    Math.ceil((this.envelopes.data()?.envelopes.total ?? 0) / ENVELOPE_LIST_PAGE_SIZE),
+  );
+
+  protected toggleQuick(value: EnvelopeQuickFilter): void {
+    this.quick.set(this.quick() === value ? null : value);
+    this.page.set(1);
+  }
+
+  protected onSearch(event: Event): void {
+    this.search.set((event.target as HTMLInputElement).value);
+    this.page.set(1);
+  }
+
+  protected recipientNames(recipients: readonly { name: string }[]): string {
+    return recipients.map((r) => r.name).join(', ');
+  }
+
+  protected format(value: string): string {
+    return formatDateTime(value);
+  }
+}

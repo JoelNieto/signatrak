@@ -1,0 +1,46 @@
+{
+  "name": "server-db",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/server/db/src",
+  "projectType": "library",
+  "tags": ["scope:api", "type:data"],
+  "// targets": "to see all targets run: nx show project server-db --web",
+  "targets": {
+    "db-generate": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "drizzle-kit generate --config=libs/server/db/drizzle.config.ts",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "db-migrate": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --env-file-if-exists=.env node_modules/drizzle-kit/bin.cjs migrate --config=libs/server/db/drizzle.config.ts",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "db-studio": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --env-file-if-exists=.env node_modules/drizzle-kit/bin.cjs studio --config=libs/server/db/drizzle.config.ts",
+        "cwd": "{workspaceRoot}"
+      },
+      "continuous": true
+    },
+    "db-check": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "drizzle-kit check --config=libs/server/db/drizzle.config.ts",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "db-seed": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsx --env-file-if-exists=.env libs/server/db/src/seed.ts",
+        "cwd": "{workspaceRoot}"
+      }
+    }
+  }
+}

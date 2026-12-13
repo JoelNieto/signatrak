@@ -1,0 +1,85 @@
+import type { FieldType, RecipientType } from './enums';
+import { LIMITS } from './limits';
+import { normalizeEmail } from './contact';
+
+export interface DraftForSend {
+  documents: readonly { id: string }[];
+  recipients: readonly {
+    id: string;
+    name: string;
+    email: string;
+    type: RecipientType;
+  }[];
+  fields: readonly { recipientId: string; type: FieldType }[];
+  expiryDays: number;
+  message?: string | null;
+}
+
+/** Issue codes map to i18n keys under `send.*`. */
+export type SendIssue =
+  | { code: 'noDocuments' }
+  | { code: 'tooManyDocuments'; max: number }
+  | { code: 'noSigners' }
+  | { code: 'tooManyRecipients'; max: number }
+  | { code: 'invalidEmail'; recipientId: string; nombre: string }
+  | { code: 'duplicateSigner'; recipientId: string; email: string }
+  | { code: 'missingSignature'; recipientId: string; nombre: string }
+  | { code: 'invalidExpiry'; min: number; max: number }
+  | { code: 'messageTooLong'; max: number };
+
+/**
+ * Lists everything that blocks sending a draft (FR-03-040, BR-03-01/03/04/05).
+ * An empty list means the envelope can be sent.
+ */
+export function validateForSend(draft: DraftForSend): SendIssue[] {
+  const issues: SendIssue[] = [];
+
+  if (draft.documents.length === 0) issues.push({ code: 'noDocuments' });
+  if (draft.documents.length > LIMITS.maxDocumentsPerEnvelope) {
+    issues.push({ code: 'tooManyDocuments', max: LIMITS.maxDocumentsPerEnvelope });
+  }
+  if (draft.recipients.length > LIMITS.maxRecipientsPerEnvelope) {
+    issues.push({ code: 'tooManyRecipients', max: LIMITS.maxRecipientsPerEnvelope });
+  }
+
+  const signers = draft.recipients.filter((r) => r.type === 'signer');
+  if (signers.length === 0) issues.push({ code: 'noSigners' });
+
+  const seen = new Set<string>();
+  for (const r of draft.recipients) {
+    const email = normalizeEmail(r.email);
+    if (!email) {
+      issues.push({ code: 'invalidEmail', recipientId: r.id, nombre: r.name });
+      continue;
+    }
+    if (r.type !== 'signer') continue;
+    if (seen.has(email)) {
+      issues.push({ code: 'duplicateSigner', recipientId: r.id, email });
+    }
+    seen.add(email);
+  }
+
+  for (const s of signers) {
+    const hasSignature = draft.fields.some((f) => f.recipientId === s.id && f.type === 'signature');
+    if (!hasSignature) {
+      issues.push({ code: 'missingSignature', recipientId: s.id, nombre: s.name });
+    }
+  }
+
+  if (
+    !Number.isInteger(draft.expiryDays) ||
+    draft.expiryDays < LIMITS.minExpiryDays ||
+    draft.expiryDays > LIMITS.maxExpiryDays
+  ) {
+    issues.push({
+      code: 'invalidExpiry',
+      min: LIMITS.minExpiryDays,
+      max: LIMITS.maxExpiryDays,
+    });
+  }
+  if ((draft.message?.length ?? 0) > LIMITS.maxMessageLength) {
+    issues.push({ code: 'messageTooLong', max: LIMITS.maxMessageLength });
+  }
+
+  return issues;
+}

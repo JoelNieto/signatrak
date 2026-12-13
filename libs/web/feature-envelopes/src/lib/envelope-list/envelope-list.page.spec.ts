@@ -1,0 +1,93 @@
+import { TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { provideDataAccess, GraphqlClient } from '@signatrak/web/data-access';
+import { EnvelopeListPage } from './envelope-list.page';
+
+const page = {
+  envelopes: {
+    total: 1,
+    page: 1,
+    pageSize: 25,
+    items: [
+      {
+        id: 'e1',
+        title: 'Contrato de préstamo personal',
+        status: 'sent',
+        senderId: 'u1',
+        lastActivityAt: '2026-12-13T02:05:00Z',
+        recipients: [
+          {
+            id: 'r1',
+            name: 'Juan Rodríguez',
+            email: 'juan@cliente.com',
+            type: 'signer',
+            status: 'sent',
+          },
+        ],
+      },
+    ],
+  },
+};
+
+describe('EnvelopeListPage', () => {
+  const request = vi.fn();
+
+  beforeEach(() => {
+    request.mockReset().mockResolvedValue(page);
+    TestBed.configureTestingModule({
+      providers: [
+        provideDataAccess({ graphqlUrl: '/graphql', graphqlWsUrl: 'ws://test/graphql' }),
+        { provide: GraphqlClient, useValue: { request } },
+      ],
+    });
+  });
+
+  it('lists envelopes with their status in Spanish (FR-03-060)', async () => {
+    const fixture = TestBed.createComponent(EnvelopeListPage);
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'Contrato de préstamo personal',
+      );
+    });
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Enviado');
+    expect(text).toContain('Juan Rodríguez');
+    expect(text).toContain('12/12/2026 21:05');
+  });
+
+  it('sends the quick filter when one is chosen (FR-03-061)', async () => {
+    const fixture = TestBed.createComponent(EnvelopeListPage);
+    fixture.detectChanges();
+    const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      (b) => b.textContent?.includes('Borradores'),
+    );
+    button?.click();
+    fixture.detectChanges();
+    await vi.waitFor(() =>
+      expect(request).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ filter: { quick: 'drafts' } }),
+      ),
+    );
+  });
+
+  it('shows an error with a retry instead of the empty state when loading fails', async () => {
+    request.mockReset().mockRejectedValue(new Error('network'));
+    const fixture = TestBed.createComponent(EnvelopeListPage);
+    fixture.detectChanges();
+    await vi.waitFor(
+      () => {
+        fixture.detectChanges();
+        expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+          'No pudimos cargar tus sobres',
+        );
+      },
+      { timeout: 5000 },
+    );
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'Todavía no tienes sobres',
+    );
+  });
+});
