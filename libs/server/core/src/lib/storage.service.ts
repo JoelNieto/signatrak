@@ -27,6 +27,10 @@ export class StorageService {
       region: env.S3_REGION,
       endpoint: env.S3_ENDPOINT,
       forcePathStyle: env.S3_FORCE_PATH_STYLE,
+      // Presigned uploads are signed before the browser has the file. The SDK's
+      // default checksum would sign the CRC32 of an empty body, and S3 then
+      // refuses the real upload with BadDigest.
+      requestChecksumCalculation: 'WHEN_REQUIRED',
       credentials:
         env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY
           ? { accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY }

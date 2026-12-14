@@ -17,28 +17,33 @@ services:
       interval: 5s
       retries: 10
 
-  # S3-compatible object storage for documents (FR-03-002).
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
+  # S3-compatible object storage for documents (FR-03-002). SeaweedFS replaced MinIO,
+  # whose project was archived and whose images are no longer published.
+  # Credentials: tools/seaweedfs/s3.json. SSE-S3 (AES256) needs a key; this one is dev only.
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    command: >
+      server -dir=/data -ip=seaweedfs -ip.bind=0.0.0.0
+      -s3 -s3.port=9000 -s3.config=/etc/seaweedfs/s3.json
     environment:
-      MINIO_ROOT_USER: signatrak
-      MINIO_ROOT_PASSWORD: signatrak-dev-secret
+      WEED_S3_SSE_KEY: 5f1c0d2a9e8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d
     ports:
       - '9000:9000'
-      - '9001:9001'
+      - '8888:8888'
     volumes:
-      - minio-data:/data
+      - seaweedfs-data:/data
+      - ./tools/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
 
-  minio-setup:
-    image: minio/mc:latest
+  seaweedfs-setup:
+    image: chrislusf/seaweedfs:latest
     depends_on:
-      - minio
+      - seaweedfs
+    restart: on-failure
     entrypoint: >
       /bin/sh -c "
-      until mc alias set local http://minio:9000 signatrak signatrak-dev-secret; do sleep 1; done;
-      mc mb --ignore-existing local/signatrak-documents;
-      mc encrypt set sse-s3 local/signatrak-documents || true;
+      until echo 's3.bucket.list' | weed shell -master=seaweedfs:9333 >/dev/null 2>&1; do sleep 1; done;
+      echo 's3.bucket.list' | weed shell -master=seaweedfs:9333 | grep -q signatrak-documents ||
+      echo 's3.bucket.create -name signatrak-documents' | weed shell -master=seaweedfs:9333
       "
 
   # Catches outgoing email (FRD-07) at http://localhost:8025
@@ -50,4 +55,4 @@ services:
 
 volumes:
   postgres-data:
-  minio-data:
+  seaweedfs-data:

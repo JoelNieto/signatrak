@@ -12,7 +12,7 @@ export const serverEnvSchema = z
     S3_BUCKET: z.string().default('signatrak-documents'),
     S3_ACCESS_KEY_ID: z.string().optional(),
     S3_SECRET_ACCESS_KEY: z.string().optional(),
-    /** MinIO and most local S3 emulators need path-style URLs. */
+    /** SeaweedFS and most local S3 emulators need path-style URLs. */
     S3_FORCE_PATH_STYLE: z
       .enum(['true', 'false'])
       .default('false')
