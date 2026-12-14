@@ -14,6 +14,8 @@ export default defineConfig(() => ({
     include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     // Integration specs need PostgreSQL; they run in the `integration` target.
     exclude: ['**/*.int.spec.ts', '**/node_modules/**'],
+    // Everything here needs PostgreSQL; the pure rules are tested in shared/domain.
+    passWithNoTests: true,
     reporters: ['default'],
     coverage: {
       reportsDirectory: '../../../coverage/libs/server/sealing',
