@@ -300,7 +300,7 @@ export class SealingService {
     await this.storage.putObject(certKey, certificate.bytes, 'application/pdf');
 
     const outbox: EnvelopeNotification[] = [];
-    const committed = await this.db.transaction(async (tx) => {
+    await this.db.transaction(async (tx) => {
       const [artifact] = await tx
         .insert(completedArtifacts)
         .values({
@@ -358,15 +358,16 @@ export class SealingService {
         audience: 'sender',
       });
       const people = await tx
-        .select({ name: recipients.name, email: recipients.email })
+        .select({ name: recipients.name, email: recipients.email, recipientId: recipients.id })
         .from(recipients)
         .where(
           and(eq(recipients.organizationId, organizationId), eq(recipients.envelopeId, envelopeId)),
         );
       for (const p of people) outbox.push({ ...base, to: p, audience: 'recipient' });
+      // FR-07-001: queued with the seal, so the completed copy is never lost.
+      await this.notifier.enqueue(tx, outbox);
       return true;
     });
-    if (committed) await this.notifier.send(outbox);
   }
 
   private async finishJob(jobId: string, now: Date): Promise<void> {

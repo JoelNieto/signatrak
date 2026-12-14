@@ -5,4 +5,5 @@ export * from './audit';
 export * from './signing';
 export * from './templates';
 export * from './integrations';
+export * from './notifications';
 export * from './relations';

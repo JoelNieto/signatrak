@@ -20,7 +20,6 @@ import {
   SigningLinks,
   StorageService,
   type Actor,
-  type EnvelopeNotification,
   type ServerEnv,
 } from '@signatrak/server/core';
 import { AuditService } from '@signatrak/server/audit';
@@ -144,7 +143,6 @@ export class SignerIdentityService {
 
   /** FR-04-010, BR-04-01, BR-04-02: a new 6-digit code; earlier ones stop working. */
   async sendCode(request: SignerRequest, now: Date = new Date()): Promise<CodeSent> {
-    let notification: EnvelopeNotification | null = null;
     const result = await this.db.transaction(async (tx) => {
       const link = await this.access.usable(tx, request.token, now, {
         allowSealedCopy: true,
@@ -207,21 +205,22 @@ export class SignerIdentityService {
         userAgent: request.userAgent,
         payload: { recipientId: recipient.id, channel: recipient.verificationMethod, destination },
       });
-      notification = {
-        kind: 'verification_code',
-        envelopeId: envelope.id,
-        envelopeTitle: envelope.title,
-        channel: recipient.verificationMethod,
-        code,
-        to: { name: recipient.name, email: recipient.email, phone: recipient.phone },
-      };
+      await this.notifier.enqueue(tx, [
+        {
+          kind: 'verification_code',
+          envelopeId: envelope.id,
+          envelopeTitle: envelope.title,
+          channel: recipient.verificationMethod,
+          code,
+          to: { name: recipient.name, email: recipient.email, phone: recipient.phone },
+        },
+      ]);
       return {
         channel: recipient.verificationMethod,
         destination,
         resendInSeconds: seconds(LIMITS.verificationCodeResendMs),
       };
     });
-    if (notification) await this.dispatch([notification]);
     return result;
   }
 
@@ -440,15 +439,6 @@ export class SignerIdentityService {
     const given = Buffer.from(this.hashCode(codeId, code), 'hex');
     const expected = Buffer.from(stored, 'hex');
     return given.length === expected.length && timingSafeEqual(given, expected);
-  }
-
-  /** Delivery failures never undo a committed action (FRD-07 retries). */
-  private async dispatch(notifications: EnvelopeNotification[]): Promise<void> {
-    try {
-      await this.notifier.send(notifications);
-    } catch (error) {
-      this.logger.error(`Failed to send ${notifications.length} notification(s): ${String(error)}`);
-    }
   }
 }
 

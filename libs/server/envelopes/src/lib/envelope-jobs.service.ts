@@ -14,6 +14,7 @@ import {
 import {
   DATABASE,
   Notifier,
+  queueingNotifications,
   SigningLinks,
   StorageService,
   type EnvelopeNotification,
@@ -79,7 +80,7 @@ export class EnvelopeJobsService {
     let count = 0;
     for (const { id } of due) {
       const outbox: EnvelopeNotification[] = [];
-      const done = await this.db.transaction(async (tx) => {
+      const done = await this.inTransaction(outbox, async (tx) => {
         const envelope = await this.lockPending(tx, id, lt(envelopes.expiresAt, now));
         if (!envelope) return false;
         await tx
@@ -97,7 +98,6 @@ export class EnvelopeJobsService {
         return true;
       });
       if (done) count++;
-      await this.dispatch(outbox);
     }
     return count;
   }
@@ -119,7 +119,7 @@ export class EnvelopeJobsService {
     let count = 0;
     for (const { id } of due) {
       const outbox: EnvelopeNotification[] = [];
-      const done = await this.db.transaction(async (tx) => {
+      const done = await this.inTransaction(outbox, async (tx) => {
         const envelope = await this.lockPending(tx, id, and(window, notExists(alreadyWarned)));
         if (!envelope) return false;
         await this.audit.record(tx, {
@@ -133,7 +133,6 @@ export class EnvelopeJobsService {
         return true;
       });
       if (done) count++;
-      await this.dispatch(outbox);
     }
     return count;
   }
@@ -165,7 +164,7 @@ export class EnvelopeJobsService {
     let count = 0;
     for (const { recipientId, envelopeId } of due) {
       const outbox: EnvelopeNotification[] = [];
-      const done = await this.db.transaction(async (tx) => {
+      const done = await this.inTransaction(outbox, async (tx) => {
         const envelope = await this.lockPending(tx, envelopeId, gt(envelopes.expiresAt, now));
         if (!envelope?.reminderEnabled) return false;
         const [r] = await tx.select().from(recipients).where(eq(recipients.id, recipientId));
@@ -194,7 +193,6 @@ export class EnvelopeJobsService {
         return true;
       });
       if (done) count++;
-      await this.dispatch(outbox);
     }
     return count;
   }
@@ -279,13 +277,18 @@ export class EnvelopeJobsService {
           inArray(recipients.status, PENDING),
         ),
       );
-    const base = { kind, envelopeId: envelope.id, envelopeTitle: envelope.title } as const;
+    const base = {
+      kind,
+      envelopeId: envelope.id,
+      envelopeTitle: envelope.title,
+      expiresAt: envelope.expiresAt,
+    } as const;
     return [
       ...(sender ? [{ ...base, audience: 'sender' as const, to: sender }] : []),
       ...people.map((r) => ({
         ...base,
         audience: 'signer' as const,
-        to: { name: r.name, email: r.email },
+        to: { name: r.name, email: r.email, recipientId: r.id },
       })),
     ];
   }
@@ -298,12 +301,11 @@ export class EnvelopeJobsService {
     return sender?.name ?? '';
   }
 
-  private async dispatch(outbox: EnvelopeNotification[]): Promise<void> {
-    if (outbox.length === 0) return;
-    try {
-      await this.notifier.send(outbox);
-    } catch (error) {
-      this.logger.error(`Failed to dispatch ${outbox.length} notification(s): ${String(error)}`);
-    }
+  /** Runs `work` in a transaction that also queues the notifications it collected (FR-07-001). */
+  private inTransaction<T>(
+    outbox: EnvelopeNotification[],
+    work: (tx: Transaction) => Promise<T>,
+  ): Promise<T> {
+    return this.db.transaction(queueingNotifications(this.notifier, outbox, work));
   }
 }

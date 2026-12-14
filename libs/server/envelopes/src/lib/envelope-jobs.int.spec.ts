@@ -20,7 +20,7 @@ const handle = connectTestDatabase();
 const db: Database = handle.db;
 const sent: EnvelopeNotification[] = [];
 const notifier = {
-  send: async (n: readonly EnvelopeNotification[]) => void sent.push(...n),
+  enqueue: async (_tx: unknown, n: readonly EnvelopeNotification[]) => void sent.push(...n),
 } as Notifier;
 const deleted: string[] = [];
 const storage = {

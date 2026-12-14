@@ -73,3 +73,20 @@ export type SignerSessionMethod = (typeof SIGNER_SESSION_METHODS)[number];
 /** FRD-06 sealing job lifecycle (FR-06-040, FR-06-041). */
 export const SEALING_JOB_STATUSES = ['pending', 'running', 'done', 'failed'] as const;
 export type SealingJobStatus = (typeof SEALING_JOB_STATUSES)[number];
+
+/** FRD-07: where a notification is in its delivery (FR-07-001, FR-07-020). */
+export const NOTIFICATION_STATUSES = [
+  'queued',
+  'sent',
+  'delivered',
+  'delayed',
+  'bounced',
+  'complained',
+  'failed',
+  'dropped',
+] as const;
+export type NotificationStatus = (typeof NOTIFICATION_STATUSES)[number];
+
+/** FRD-07: how a notification travels (FR-07-040). */
+export const NOTIFICATION_CHANNELS = ['email', 'sms'] as const;
+export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];

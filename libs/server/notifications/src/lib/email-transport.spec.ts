@@ -5,7 +5,7 @@ import {
   LogTransport,
   MailpitTransport,
   ResendTransport,
-} from './account-emails';
+} from './email-transport';
 
 const env = (over: Partial<ServerEnv>) =>
   ({
@@ -14,7 +14,7 @@ const env = (over: Partial<ServerEnv>) =>
     ...over,
   }) as ServerEnv;
 
-describe('emailTransportFor (FRD-01 Decisions)', () => {
+describe('emailTransportFor (FR-07-006)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('uses Resend when a key is set, Mailpit in development, else the log', () => {

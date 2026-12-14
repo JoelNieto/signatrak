@@ -32,7 +32,8 @@
       "@signatrak/server/audit": ["./libs/server/audit/src/index.ts"],
       "@signatrak/server/sealing": ["./libs/server/sealing/src/index.ts"],
       "@signatrak/server/auth": ["./libs/server/auth/src/index.ts"],
-      "@signatrak/server/pdf": ["./libs/server/pdf/src/index.ts"]
+      "@signatrak/server/pdf": ["./libs/server/pdf/src/index.ts"],
+      "@signatrak/server/notifications": ["./libs/server/notifications/src/index.ts"]
     },
     "resolveJsonModule": true
   },

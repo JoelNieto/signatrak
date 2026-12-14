@@ -33,7 +33,10 @@ export const env = { SIGNING_TOKEN_SECRET: 's'.repeat(32) };
 
 export function recordingNotifier(): Notifier & { sent: EnvelopeNotification[] } {
   const sent: EnvelopeNotification[] = [];
-  return { sent, send: async (n: readonly EnvelopeNotification[]) => void sent.push(...n) };
+  return {
+    sent,
+    enqueue: async (_tx: unknown, n: readonly EnvelopeNotification[]) => void sent.push(...n),
+  };
 }
 
 export interface SignerSpec {

@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 const DEV_SIGNING_SECRET = 'development-only-signing-secret-do-not-use';
 const DEV_AUTH_SECRET = 'development-only-better-auth-secret-do-not-use';
+/** 32 bytes, base64: encrypts queued notifications outside production only. */
+const DEV_NOTIFICATIONS_KEY = Buffer.from('development-only-notifications-k').toString('base64');
 
 /** Environment shared by both API apps. Validated once at boot; invalid config fails fast. */
 export const serverEnvSchema = z
@@ -43,7 +45,17 @@ export const serverEnvSchema = z
     /** FRD-01 Decisions: account emails go through Resend. Without a key they are logged (development only). */
     RESEND_API_KEY: z.string().optional(),
     EMAIL_FROM: z.string().default('SignaTrak <no-reply@signatrak.app>'),
-    /** Development only: Mailpit's web address; account emails land there (docker-compose). */
+    /** FR-07-017: the address envelope emails come from, shown as "{Remitente} vía SignaTrak". */
+    EMAIL_FROM_NOTIFICATIONS: z.string().email().default('notificaciones@signatrak.app'),
+    /**
+     * BR-07-01: AES-256 key, base64, for queued notifications (signing links and
+     * codes). Rotating it makes queued, unsent notifications unreadable. Required in production.
+     */
+    NOTIFICATIONS_KEY: z
+      .string()
+      .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64')
+      .default(DEV_NOTIFICATIONS_KEY),
+    /** Development only: Mailpit's web address; emails land there (docker-compose). */
     MAILPIT_URL: z.string().url().optional(),
     /** BR-01-01: check new passwords against Have I Been Pwned. Off only in tests without network. */
     PASSWORD_BREACH_CHECK: z
@@ -62,6 +74,13 @@ export const serverEnvSchema = z
     path: ['BETTER_AUTH_SECRET'],
     message: 'must be set in production',
   })
+  .refine(
+    (env) => env.NODE_ENV !== 'production' || env.NOTIFICATIONS_KEY !== DEV_NOTIFICATIONS_KEY,
+    {
+      path: ['NOTIFICATIONS_KEY'],
+      message: 'must be set in production',
+    },
+  )
   .refine((env) => env.NODE_ENV !== 'production' || !!env.RESEND_API_KEY, {
     path: ['RESEND_API_KEY'],
     message: 'must be set in production',

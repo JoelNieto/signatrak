@@ -64,6 +64,13 @@ export const LIMITS = {
   maxOrganizationReminderIntervalDays: 14,
   maxOrganizationNameLength: 120,
   maxMemberSearchLength: 100,
+  /* FRD-07: notifications */
+  /** FR-07-030: larger sealed PDFs go as a link instead of an attachment. */
+  completedCopyAttachmentMaxBytes: 10 * 1024 * 1024,
+  /** FR-07-003: retries after the first try, with backoff from 1 minute up to 2 hours. */
+  notificationRetries: 6,
+  notificationRetryDelaySeconds: 60,
+  notificationRetryDelayMaxSeconds: 2 * 60 * 60,
 } as const;
 
 /** Display and business time zone (XR-02). Panama has no DST: always UTC-05:00. */

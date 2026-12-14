@@ -14,7 +14,8 @@ import {
 } from '@signatrak/server/db';
 import { connectTestDatabase, createTenant } from '@signatrak/server/db/testing';
 import { NoOrganization, type ServerEnv } from '@signatrak/server/core';
-import { AccountEmails, LogTransport } from './account-emails';
+import { LogTransport } from '@signatrak/server/notifications';
+import { AccountEmails } from './account-emails';
 import { createAuth, type Auth } from './auth';
 import { BetterAuthSessions } from './sessions';
 import { AccountService } from './account.service';

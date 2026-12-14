@@ -27,3 +27,27 @@ describe('loadServerEnv', () => {
     ).toThrow(/BETTER_AUTH_SECRET[\s\S]*RESEND_API_KEY/);
   });
 });
+
+describe('FRD-07 configuration', () => {
+  const production = {
+    NODE_ENV: 'production',
+    DATABASE_URL: 'postgres://u:p@localhost:5432/db',
+    SIGNING_TOKEN_SECRET: 'x'.repeat(40),
+    BETTER_AUTH_SECRET: 'y'.repeat(40),
+    RESEND_API_KEY: 're_test',
+    SEAL_CERTIFICATE_PEM: 'pem',
+    SEAL_PRIVATE_KEY_PEM: 'pem',
+  };
+
+  it('BR-07-01: production needs its own notifications key', () => {
+    expect(() => loadServerEnv(production)).toThrow(/NOTIFICATIONS_KEY/);
+    const key = Buffer.alloc(32, 7).toString('base64');
+    expect(loadServerEnv({ ...production, NOTIFICATIONS_KEY: key }).NOTIFICATIONS_KEY).toBe(key);
+  });
+
+  it('BR-07-01: the key must be 32 bytes', () => {
+    expect(() =>
+      loadServerEnv({ ...production, NOTIFICATIONS_KEY: Buffer.alloc(16).toString('base64') }),
+    ).toThrow(/32 bytes/);
+  });
+});

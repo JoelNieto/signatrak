@@ -95,7 +95,7 @@ FRD-07 turns the ten kinds of envelope notification that today only reach the se
 
 | ID | Rule |
 | --- | --- |
-| BR-07-01 | A signing link and a one-time code are secrets. The outbox stores a notification's payload encrypted (AES-256-GCM, key `NOTIFICATIONS_KEY`) and wipes the payload once it is delivered, bounced or failed; only kind, recipient, status and times remain. |
+| BR-07-01 | A signing link and a one-time code are secrets. The outbox stores a notification's payload encrypted (AES-256-GCM, key `NOTIFICATIONS_KEY`) and wipes the payload once the provider accepts it, or it fails or is dropped; only kind, recipient, status and times remain. |
 | BR-07-02 | Signers cannot opt out of emails about an envelope they were asked to sign: those are transactional. The footer still says how to report an email they didn't expect. |
 | BR-07-03 | Emails go only to addresses on the envelope or to members of the organization. Nothing is sent to an address after a void or a correction removed it, except the one notice that it was removed (FR-03-053, FR-03-055). |
 | BR-07-04 | A notification queued for a recipient whose link was revoked before it was sent (a correction or void in between) is dropped, not sent. |
