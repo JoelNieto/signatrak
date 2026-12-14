@@ -19,6 +19,7 @@ import {
   verificationMethod,
 } from './enums';
 import { organizations, users } from './accounts';
+import { templates } from './templates';
 
 /**
  * FRD-03. Every table below carries organization_id so tenant scoping (XR-03)
@@ -51,7 +52,12 @@ export const envelopes = pgTable(
     completedAt: ts('completed_at'),
     voidedAt: ts('voided_at'),
     voidReason: text('void_reason'),
-    sourceTemplateId: uuid('source_template_id'),
+    /** FR-05-031; cleared when the template is deleted (FR-05-043). */
+    sourceTemplateId: uuid('source_template_id').references(() => templates.id, {
+      onDelete: 'set null',
+    }),
+    /** FR-05-043: still shown once the template is gone. */
+    sourceTemplateName: text('source_template_name'),
     lastActivityAt: ts('last_activity_at').notNull().defaultNow(),
     ...timestamps,
   },
