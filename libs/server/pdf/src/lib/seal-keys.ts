@@ -35,9 +35,11 @@ export async function createSelfIssuedSeal(
 
   const certificate = new pkijs.Certificate();
   certificate.version = 2;
-  // Positive 16-byte serial (RFC 5280 §4.1.2.2).
+  // Positive 16-byte serial (RFC 5280 §4.1.2.2). The first byte is kept in
+  // 0x40..0x7f: a leading 0x00 would be non-minimal DER, which OpenSSL rejects
+  // with "illegal padding" when the certificate is loaded.
   const serial = randomBytes(16);
-  serial[0] &= 0x7f;
+  serial[0] = (serial[0] & 0x3f) | 0x40;
   certificate.serialNumber = new asn1js.Integer({ valueHex: toArrayBuffer(serial) });
   for (const name of [certificate.subject, certificate.issuer]) {
     name.typesAndValues.push(
