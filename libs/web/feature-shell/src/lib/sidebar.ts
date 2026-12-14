@@ -6,6 +6,7 @@ import { NavList } from './nav-list';
 import { NewEnvelopeMenu } from './new-envelope-menu';
 import { NotificationBell } from './notification-bell';
 import { OrgMenu } from './org-menu';
+import { PaletteButton } from './palette-button';
 import { ShellLayout } from './shell-layout';
 
 /**
@@ -22,6 +23,7 @@ import { ShellLayout } from './shell-layout';
     NewEnvelopeMenu,
     NotificationBell,
     OrgMenu,
+    PaletteButton,
     RouterLink,
     TranslatePipe,
   ],
@@ -60,6 +62,7 @@ import { ShellLayout } from './shell-layout';
     <div class="flex shrink-0 flex-col gap-3 pb-3" [class]="compact() ? 'items-center px-0' : 'px-3'">
       <st-org-menu [variant]="compact() ? 'compact' : 'full'" />
       <st-new-envelope-menu [compact]="compact()" />
+      <st-palette-button [compact]="compact()" />
       @if (compact()) {
         <st-notification-bell placement="side" />
       }

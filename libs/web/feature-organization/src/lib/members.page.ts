@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   inject,
+  input,
   OnInit,
   signal,
 } from '@angular/core';
@@ -399,7 +400,11 @@ export class MembersPage implements OnInit {
     return this.members().filter((m) => m.userId !== leaving);
   });
 
+  /** `?invitar=1` (the command palette's "Invitar miembros") opens the invite dialog. */
+  readonly invitar = input<string | undefined>();
+
   async ngOnInit(): Promise<void> {
+    if (this.invitar() && this.manager()) this.open({ kind: 'invite' });
     await this.load();
   }
 

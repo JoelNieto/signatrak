@@ -916,5 +916,19 @@
   "org.members.actions": "Acciones para {nombre}",
   "profile.index": "En esta página",
   "action.clearSearch": "Borrar búsqueda",
-  "envelopes.moreActions": "Más acciones"
+  "envelopes.moreActions": "Más acciones",
+  "palette.open": "Buscar",
+  "palette.label": "Buscar o ir a",
+  "palette.placeholder": "Busca sobres, plantillas, miembros o páginas",
+  "palette.group.recent": "Recientes",
+  "palette.group.goTo": "Ir a",
+  "palette.group.actions": "Acciones",
+  "palette.group.envelopes": "Sobres",
+  "palette.group.templates": "Plantillas",
+  "palette.group.members": "Miembros",
+  "palette.switchTo": "Cambiar a {nombre}",
+  "palette.empty": "No encontramos nada para «{q}».",
+  "palette.results": "{n} resultados",
+  "palette.searching": "Buscando…",
+  "palette.hint": "Flechas para moverte, Intro para abrir, Esc para cerrar"
 }

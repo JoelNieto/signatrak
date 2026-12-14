@@ -16,12 +16,13 @@ import { AccountMenu } from './account-menu';
 import { NavList } from './nav-list';
 import { NotificationBell } from './notification-bell';
 import { OrgMenu } from './org-menu';
+import { PaletteButton } from './palette-button';
 
 /** Below 768 px: a top bar with the organization, the bell and the account. */
 @Component({
   selector: 'st-phone-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AccountMenu, NotificationBell, OrgMenu, RouterLink],
+  imports: [AccountMenu, NotificationBell, OrgMenu, PaletteButton, RouterLink],
   host: {
     class:
       'sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line bg-surface-raised px-2',
@@ -32,6 +33,7 @@ import { OrgMenu } from './org-menu';
       <img src="/logos/signatrak-mark-color.svg" alt="SignaTrak" height="28" class="h-7 w-auto" />
     </a>
     <st-org-menu variant="bar" class="min-w-0 flex-1" />
+    <st-palette-button [compact]="true" />
     <st-notification-bell />
     <st-account-menu variant="bar" />
   `,

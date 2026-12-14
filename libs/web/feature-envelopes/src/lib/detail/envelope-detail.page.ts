@@ -19,6 +19,7 @@ import {
   MemberSigning,
   EnvelopeWorkspaceQueries,
   TemplateCommands,
+  trackRecentEnvelope,
 } from '@signatrak/web/data-access';
 import {
   ButtonDirective,
@@ -564,6 +565,8 @@ export class EnvelopeDetailPage {
   );
 
   constructor() {
+    // The command palette offers the last envelopes opened.
+    trackRecentEnvelope(this.envelope);
     // FR-03-051: live status while the page is open.
     effect(() => {
       const id = this.id();

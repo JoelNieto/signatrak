@@ -16,3 +16,4 @@ export * from './lib/operations/organization';
 export * from './lib/operations/notifications';
 export * from './lib/operations/templates';
 export * from './lib/envelope-views';
+export * from './lib/recent-envelopes';

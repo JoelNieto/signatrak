@@ -14,6 +14,7 @@ import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EnvelopeLiveUpdates } from '@signatrak/web/data-access';
 import { IconComponent, TranslatePipe } from '@signatrak/web/ui';
+import { CommandPalette, CommandPaletteState } from './command-palette';
 import { BottomTabs, PhoneBar } from './phone-nav';
 import { ShellLayout } from './shell-layout';
 import { Sidebar } from './sidebar';
@@ -40,7 +41,7 @@ function deepest(snapshot: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
 @Component({
   selector: 'st-sender-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomTabs, IconComponent, PhoneBar, RouterLink, RouterOutlet, Sidebar, TranslatePipe],
+  imports: [BottomTabs, CommandPalette, IconComponent, PhoneBar, RouterLink, RouterOutlet, Sidebar, TranslatePipe],
   template: `
     <a
       href="#st-main"
@@ -89,10 +90,13 @@ function deepest(snapshot: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
     @if (!focus() && layout.mode() === 'phone') {
       <st-bottom-tabs />
     }
+    <st-command-palette />
   `,
+  host: { '(document:keydown)': 'onKeydown($event)' },
 })
 export class SenderShell {
   protected readonly layout = inject(ShellLayout);
+  private readonly palette = inject(CommandPaletteState);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -142,6 +146,14 @@ export class SenderShell {
       },
       { injector: this.injector },
     );
+  }
+
+  /** Ctrl K / ⌘K opens the command palette from anywhere in the member app. */
+  protected onKeydown(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      this.palette.toggle();
+    }
   }
 
   protected skipToMain(event: Event): void {

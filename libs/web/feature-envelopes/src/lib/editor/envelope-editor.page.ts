@@ -5,6 +5,7 @@ import {
   describeError,
   EnvelopeCommands,
   EnvelopeWorkspaceQueries,
+  trackRecentEnvelope,
 } from '@signatrak/web/data-access';
 import {
   ButtonDirective,
@@ -201,6 +202,11 @@ export class EnvelopeEditorPage {
 
   protected readonly workspace = injectQuery(() => this.queries.workspace(this.id()));
   protected readonly envelope = computed(() => this.workspace.data()?.envelope);
+  constructor() {
+    // The command palette offers the last envelopes opened.
+    trackRecentEnvelope(this.envelope);
+  }
+
   protected readonly loadError = computed(() => {
     const m = describeError(this.workspace.error());
     return translate(m.key, m.params);
