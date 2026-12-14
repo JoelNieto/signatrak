@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 const DEV_SIGNING_SECRET = 'development-only-signing-secret-do-not-use';
+const DEV_AUTH_SECRET = 'development-only-better-auth-secret-do-not-use';
 
 /** Environment shared by both API apps. Validated once at boot; invalid config fails fast. */
 export const serverEnvSchema = z
@@ -34,6 +35,21 @@ export const serverEnvSchema = z
     SEAL_PRIVATE_KEY_PEM: z.string().optional(),
     /** Where the certificate's QR code and link point (FR-06-033); defaults to WEB_ORIGIN/verificar. */
     VERIFY_URL: z.string().url().optional(),
+    /**
+     * FRD-01: signs the session cookie and encrypts TOTP secrets and backup
+     * codes (BR-01-09). Rotating it signs every member out. Required in production.
+     */
+    BETTER_AUTH_SECRET: z.string().min(32).default(DEV_AUTH_SECRET),
+    /** FRD-01 Decisions: account emails go through Resend. Without a key they are logged (development only). */
+    RESEND_API_KEY: z.string().optional(),
+    EMAIL_FROM: z.string().default('SignaTrak <no-reply@signatrak.app>'),
+    /** Development only: Mailpit's web address; account emails land there (docker-compose). */
+    MAILPIT_URL: z.string().url().optional(),
+    /** BR-01-01: check new passwords against Have I Been Pwned. Off only in tests without network. */
+    PASSWORD_BREACH_CHECK: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
   })
   .refine(
     (env) => env.NODE_ENV !== 'production' || env.SIGNING_TOKEN_SECRET !== DEV_SIGNING_SECRET,
@@ -42,6 +58,14 @@ export const serverEnvSchema = z
       message: 'must be set in production',
     },
   )
+  .refine((env) => env.NODE_ENV !== 'production' || env.BETTER_AUTH_SECRET !== DEV_AUTH_SECRET, {
+    path: ['BETTER_AUTH_SECRET'],
+    message: 'must be set in production',
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || !!env.RESEND_API_KEY, {
+    path: ['RESEND_API_KEY'],
+    message: 'must be set in production',
+  })
   .refine(
     (env) =>
       env.NODE_ENV !== 'production' || (!!env.SEAL_CERTIFICATE_PEM && !!env.SEAL_PRIVATE_KEY_PEM),

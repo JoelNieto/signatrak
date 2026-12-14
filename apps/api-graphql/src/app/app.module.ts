@@ -5,7 +5,14 @@ import { GraphQLModule } from '@nestjs/graphql';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo';
 import depthLimit from 'graphql-depth-limit';
-import { CoreModule } from '@signatrak/server/core';
+import { AuthModule } from '@signatrak/server/auth';
+import {
+  CoreModule,
+  isCrossSiteWrite,
+  SERVER_ENV,
+  type RequestHeaders,
+  type ServerEnv,
+} from '@signatrak/server/core';
 import { EnvelopesModule } from '@signatrak/server/envelopes';
 import { HealthController } from './common/health.controller';
 import { ComplexityPlugin } from './common/complexity.plugin';
@@ -18,6 +25,7 @@ import { EnvelopeEvents } from './envelopes/envelope-events';
 import { EnvelopeScheduler } from './jobs/envelope-scheduler';
 import { SealingModule } from '@signatrak/server/sealing';
 import { SealingScheduler } from './jobs/sealing-scheduler';
+import { AccountResolver } from './account/account.resolver';
 
 const isProduction = process.env['NODE_ENV'] === 'production';
 
@@ -27,6 +35,7 @@ const MAX_QUERY_DEPTH = 8;
 @Module({
   imports: [
     CoreModule,
+    AuthModule,
     EnvelopesModule,
     AuditModule,
     // The logo file, copied next to the bundle by webpack (never retyped).
@@ -35,26 +44,35 @@ const MAX_QUERY_DEPTH = 8;
         readFileSync(join(__dirname, 'assets/logos/signatrak-horizontal-color.svg'), 'utf8'),
     }),
     ScheduleModule.forRoot(),
-    GraphQLModule.forRoot<ApolloDriverConfig>({
+    GraphQLModule.forRootAsync<ApolloDriverConfig>({
       driver: ApolloDriver,
-      autoSchemaFile: join(process.cwd(), 'apps/api-graphql/schema.gql'),
-      sortSchema: true,
-      // Internal API: no introspection or sandbox in production (tech-stack guardrail).
-      introspection: !isProduction,
-      graphiql: !isProduction,
-      validationRules: [depthLimit(MAX_QUERY_DEPTH)],
-      subscriptions: {
-        'graphql-ws': {
-          path: '/graphql',
+      inject: [SERVER_ENV],
+      useFactory: (env: ServerEnv) => ({
+        autoSchemaFile: join(process.cwd(), 'apps/api-graphql/schema.gql'),
+        sortSchema: true,
+        // Internal API: no introspection or sandbox in production (tech-stack guardrail).
+        introspection: !isProduction,
+        graphiql: !isProduction,
+        validationRules: [depthLimit(MAX_QUERY_DEPTH)],
+        subscriptions: {
+          'graphql-ws': {
+            path: '/graphql',
+            // FR-01-016: a socket that brings the session cookie must come from the web app.
+            onConnect: ({ extra }: { extra: unknown }) => {
+              const request = (extra as { request?: { headers: RequestHeaders } }).request;
+              return !isCrossSiteWrite('POST', request?.headers ?? {}, env.WEB_ORIGIN);
+            },
+          },
         },
-      },
-      context: createGqlContext,
-      formatError: (formatted) => formatGraphqlError(formatted, isProduction),
+        context: createGqlContext,
+        formatError: (formatted) => formatGraphqlError(formatted, isProduction),
+      }),
     }),
   ],
   controllers: [HealthController],
   providers: [
     ComplexityPlugin,
+    AccountResolver,
     EnvelopesResolver,
     EnvelopeMutationsResolver,
     EnvelopeEvents,

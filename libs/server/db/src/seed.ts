@@ -26,12 +26,12 @@ async function main() {
   await db
     .insert(users)
     .values([
-      { id: OWNER, email: 'duena@ejemplo.com', name: 'Ana Duarte', emailVerifiedAt: new Date() },
+      { id: OWNER, email: 'duena@ejemplo.com', name: 'Ana Duarte', emailVerified: true },
       {
         id: MEMBER,
         email: 'miembro@ejemplo.com',
         name: 'Luis Castillo',
-        emailVerifiedAt: new Date(),
+        emailVerified: true,
       },
     ])
     .onConflictDoNothing();

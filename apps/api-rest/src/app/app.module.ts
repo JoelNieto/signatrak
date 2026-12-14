@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AuthModule } from '@signatrak/server/auth';
 import { CoreModule } from '@signatrak/server/core';
 import { EnvelopesModule } from '@signatrak/server/envelopes';
 import { SigningModule } from '@signatrak/server/signing';
@@ -11,10 +12,12 @@ import { DocumentsController } from './documents/documents.controller';
 import { MemberSigningController, SigningController } from './signing/signing.controller';
 import { SealedFilesController } from './sealed/sealed-files.controller';
 import { VerifyController } from './verify/verify.controller';
+import { SessionController } from './session/session.controller';
 
 @Module({
   imports: [
     CoreModule,
+    AuthModule,
     EnvelopesModule,
     // The signing flow hands routing to the envelopes lib (FR-04-042).
     SigningModule.register({ routing: [EnvelopesModule] }),
@@ -30,6 +33,7 @@ import { VerifyController } from './verify/verify.controller';
     MemberSigningController,
     SealedFilesController,
     VerifyController,
+    SessionController,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

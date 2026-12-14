@@ -1,23 +1,144 @@
-import { boolean, index, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { id, timestamps, ts } from './columns';
 import { memberRole } from './enums';
 
-/** FRD-01. Users are global; access to data is always through a membership. */
+/**
+ * FRD-01. Users are global; access to data is always through a membership.
+ * Better Auth's user model (FRD-01 Decisions): the password lives in `accounts`,
+ * the TOTP secret in `two_factors`.
+ */
 export const users = pgTable(
   'users',
   {
     id: id(),
     email: text('email').notNull(),
     name: text('name').notNull(),
-    passwordHash: text('password_hash'),
-    emailVerifiedAt: ts('email_verified_at'),
-    mfaEnabled: boolean('mfa_enabled').notNull().default(false),
-    mfaSecretEncrypted: text('mfa_secret_encrypted'),
+    emailVerified: boolean('email_verified').notNull().default(false),
+    image: text('image'),
+    /** `two-factor` plugin (FR-01-020). */
+    twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
+    /** BR-01-05: wrong passwords in the current 15-minute window, and the lock they caused. */
+    failedSignIns: integer('failed_sign_ins').notNull().default(0),
+    failedSignInsSince: ts('failed_sign_ins_since'),
+    lockedUntil: ts('locked_until'),
+    /** FR-01-040: the organization a new session opens in. */
+    lastOrganizationId: uuid('last_organization_id'),
     /** Saved signature: { method, image | text + font } as adopted in the SigningPad. */
     savedSignature: jsonb('saved_signature'),
     ...timestamps,
   },
   (t) => [uniqueIndex('users_email_uq').on(t.email)],
+);
+
+/** FRD-01 (Better Auth): how a user signs in. `credential` holds the scrypt hash (BR-01-02). */
+export const accounts = pgTable(
+  'accounts',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    accountId: text('account_id').notNull(),
+    providerId: text('provider_id').notNull(),
+    password: text('password'),
+    accessToken: text('access_token'),
+    refreshToken: text('refresh_token'),
+    idToken: text('id_token'),
+    accessTokenExpiresAt: ts('access_token_expires_at'),
+    refreshTokenExpiresAt: ts('refresh_token_expires_at'),
+    scope: text('scope'),
+    ...timestamps,
+  },
+  (t) => [
+    index('accounts_user_idx').on(t.userId),
+    uniqueIndex('accounts_provider_uq').on(t.providerId, t.accountId),
+  ],
+);
+
+/** FR-01-011 (Better Auth session model), plus the active organization (FR-01-040). */
+export const memberSessions = pgTable(
+  'member_sessions',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    token: text('token').notNull(),
+    expiresAt: ts('expires_at').notNull(),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    activeOrganizationId: uuid('active_organization_id'),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('member_sessions_token_uq').on(t.token),
+    index('member_sessions_user_idx').on(t.userId),
+  ],
+);
+
+/** Better Auth: email codes and reset tokens (BR-01-08). */
+export const verifications = pgTable(
+  'verifications',
+  {
+    id: id(),
+    identifier: text('identifier').notNull(),
+    value: text('value').notNull(),
+    expiresAt: ts('expires_at').notNull(),
+    ...timestamps,
+  },
+  (t) => [index('verifications_identifier_idx').on(t.identifier)],
+);
+
+/** `two-factor` plugin (FR-01-020): secret and backup codes, both encrypted (BR-01-09). */
+export const twoFactors = pgTable(
+  'two_factors',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    secret: text('secret').notNull(),
+    backupCodes: text('backup_codes').notNull(),
+    verified: boolean('verified').notNull().default(true),
+    failedVerificationCount: integer('failed_verification_count').notNull().default(0),
+    lockedUntil: ts('locked_until'),
+  },
+  (t) => [index('two_factors_user_idx').on(t.userId)],
+);
+
+/** BR-01-05: Better Auth's rate limiter, shared by every API instance. */
+export const authRateLimits = pgTable('auth_rate_limits', {
+  id: id(),
+  key: text('key').notNull().unique(),
+  count: integer('count').notNull(),
+  lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
+});
+
+/** FRD-01 "Events and audit": account security events, append-only, kept 1 year. */
+export const securityEvents = pgTable(
+  'security_events',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    ip: text('ip'),
+    userAgent: text('user_agent'),
+    payload: jsonb('payload').notNull().default({}),
+    occurredAt: ts('occurred_at').notNull().defaultNow(),
+  },
+  (t) => [index('security_events_user_idx').on(t.userId, t.occurredAt)],
 );
 
 /** FRD-02. The tenant (XR-03). */

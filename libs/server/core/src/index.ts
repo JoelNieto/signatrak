@@ -8,3 +8,5 @@ export * from './lib/notifier';
 export * from './lib/errors';
 export * from './lib/signing-links';
 export * from './lib/ports';
+export * from './lib/session-authenticator';
+export * from './lib/origin-check';
