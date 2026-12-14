@@ -744,6 +744,79 @@
           "envelopes"
         ]
       }
+    },
+    "/v1/verify/{code}": {
+      "get": {
+        "operationId": "VerifyController_byCode_v1",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationResultDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No match. A wrong code and a missing envelope look the same (BR-06-05)"
+          },
+          "429": {
+            "description": "BR-06-05"
+          }
+        },
+        "tags": [
+          "verify"
+        ]
+      }
+    },
+    "/v1/verify/hash": {
+      "post": {
+        "operationId": "VerifyController_byHash_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyHashDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationResultDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No match. A wrong code and a missing envelope look the same (BR-06-05)"
+          },
+          "429": {
+            "description": "BR-06-05"
+          }
+        },
+        "tags": [
+          "verify"
+        ]
+      }
     }
   },
   "info": {
@@ -1480,6 +1553,89 @@
         "required": [
           "token",
           "verified"
+        ]
+      },
+      "VerifiedSignerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "description": "Masked, e.g. an•••@correo.com (BR-06-06)"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ]
+      },
+      "VerificationResultDto": {
+        "type": "object",
+        "properties": {
+          "verificationCode": {
+            "type": "string",
+            "example": "7K2M-9QXD-4TPA"
+          },
+          "envelopeTitle": {
+            "type": "string"
+          },
+          "organizationName": {
+            "type": "string"
+          },
+          "completedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sealedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "finalHash": {
+            "type": "string",
+            "description": "The sealed PDF's SHA-256 (FR-06-013)"
+          },
+          "documentNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "signers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VerifiedSignerDto"
+            }
+          },
+          "chainIntact": {
+            "type": "boolean",
+            "description": "The audit chain verifies (FR-06-005)"
+          }
+        },
+        "required": [
+          "verificationCode",
+          "envelopeTitle",
+          "organizationName",
+          "completedAt",
+          "sealedAt",
+          "finalHash",
+          "documentNames",
+          "signers",
+          "chainIntact"
+        ]
+      },
+      "VerifyHashDto": {
+        "type": "object",
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "description": "SHA-256 of the picked PDF, hex; computed in the browser (FR-06-052)",
+            "example": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+          }
+        },
+        "required": [
+          "sha256"
         ]
       }
     }
