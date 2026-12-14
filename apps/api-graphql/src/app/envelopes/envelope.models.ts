@@ -125,6 +125,10 @@ export class EnvelopeModel {
   @Field(() => Date, { nullable: true }) voidedAt!: Date | null;
   @Field(() => String, { nullable: true }) voidReason!: string | null;
   @Field(() => Date) lastActivityAt!: Date;
+  @Field(() => ID, { nullable: true, description: 'FR-05-031; null once the template is deleted' })
+  sourceTemplateId!: string | null;
+  @Field(() => String, { nullable: true, description: 'FR-05-043: kept after deletion' })
+  sourceTemplateName!: string | null;
   @Field(() => Date) createdAt!: Date;
   @Field(() => Date) updatedAt!: Date;
   // documents, recipients and fields are resolved by EnvelopesResolver via DataLoader.

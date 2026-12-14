@@ -27,6 +27,8 @@ const envelope = {
   voidedAt: null,
   voidReason: null,
   lastActivityAt: '2026-12-13T02:05:00Z',
+  sourceTemplateId: null as string | null,
+  sourceTemplateName: 'Contrato de arriendo' as string | null,
   draftDeletesAt: null,
   canSign: false,
   allowedActions: ['remind', 'correctRecipient', 'extendExpiry', 'void', 'duplicate'],
@@ -152,6 +154,17 @@ describe('EnvelopeDetailPage', () => {
     expect(text).toContain('Luis Gómez');
     expect(text).toContain('Firmado');
     expect(TestBed.inject(EnvelopeLiveUpdates).watch).toHaveBeenCalledWith('e1', expect.anything());
+  });
+
+  it('AC-05-03: names a deleted template as plain text, and offers Guardar como plantilla', async () => {
+    const fixture = await render();
+    const host = fixture.nativeElement as HTMLElement;
+    const source = host.querySelector('[data-source-template]');
+    expect(source?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Creado desde la plantilla Contrato de arriendo',
+    );
+    expect(source?.querySelector('a')).toBeNull();
+    expect(host.querySelector('[data-save-template]')).not.toBeNull();
   });
 
   it('FR-06-004: lists the audit trail newest first with actor, UTC time, IP and device', async () => {

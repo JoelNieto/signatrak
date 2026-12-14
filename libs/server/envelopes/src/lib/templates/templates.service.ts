@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, count, desc, eq, ilike, inArray, max, ne, sql } from 'drizzle-orm';
 import {
+  documents,
+  fields,
+  recipients,
   templateDocuments,
   templateFields,
   templateRoles,
@@ -34,6 +37,7 @@ import {
   normalizeEmail,
   normalizePhone,
   roleKeyFor,
+  roleNamesForRecipients,
   templateGaps,
   validateFieldPlacement,
   type FieldType,
@@ -41,6 +45,7 @@ import {
   type VerificationMethod,
 } from '@signatrak/shared/domain';
 import { DocumentsService } from '../documents.service';
+import { lockEnvelopeFor } from '../envelope-access';
 import {
   canEditTemplate,
   loadTemplate,
@@ -707,6 +712,141 @@ export class TemplatesService {
   }
 
   /** FR-05-043: envelopes made from it keep their copies; `sourceTemplateId` is cleared. */
+  /**
+   * FR-05-002, AC-05-10: a private template from an envelope the member can
+   * manage, in any status. Recipients become roles "Firmante 1", "Copia 1"
+   * with no person attached; documents are copied in storage (BR-05-04).
+   */
+  async saveFromEnvelope(
+    actor: Actor,
+    envelopeId: string,
+    input: { name: string; description?: string | null },
+  ): Promise<TemplateRow> {
+    if (actor.kind !== 'member') throw new NotFoundException();
+    const name = cleanName(input.name);
+    const description = cleanDescription(input.description);
+    const source = await this.db.transaction(async (tx) => {
+      const envelope = await lockEnvelopeFor(tx, actor, envelopeId, null);
+      const [docs, people, placed] = await Promise.all([
+        tx
+          .select()
+          .from(documents)
+          .where(eq(documents.envelopeId, envelopeId))
+          .orderBy(asc(documents.order)),
+        tx
+          .select()
+          .from(recipients)
+          .where(eq(recipients.envelopeId, envelopeId))
+          .orderBy(asc(recipients.routingOrder), asc(recipients.createdAt), asc(recipients.id)),
+        tx.select().from(fields).where(eq(fields.envelopeId, envelopeId)),
+      ]);
+      return { envelope, docs, people, placed };
+    });
+
+    const copies = source.docs.map((d) => {
+      const id = randomUUID();
+      return { from: d, id, key: documentKey(actor.organizationId, id) };
+    });
+    const made: string[] = [];
+    try {
+      for (const c of copies) {
+        await this.storage.copyObject(c.from.storageKey, c.key);
+        made.push(c.key);
+      }
+      return await this.db.transaction(async (tx) => {
+        await this.assertRoomForTemplate(tx, actor.organizationId);
+        await this.assertNameFree(tx, actor, name, null);
+        const e = source.envelope;
+        const [row] = await tx
+          .insert(templates)
+          .values({
+            organizationId: actor.organizationId,
+            ownerId: actor.userId,
+            name,
+            description,
+            defaultSubject: e.subject,
+            defaultMessage: e.message,
+            expiryDays: e.expiryDays,
+            reminderEnabled: e.reminderEnabled,
+            reminderIntervalDays: e.reminderIntervalDays,
+            routingEnabled: e.routingEnabled,
+          })
+          .returning();
+        if (copies.length > 0) {
+          await tx.insert(templateDocuments).values(
+            copies.map(({ from, id, key }) => ({
+              id,
+              organizationId: actor.organizationId,
+              templateId: row.id,
+              name: from.name,
+              order: from.order,
+              storageKey: key,
+              sizeBytes: from.sizeBytes,
+              pageCount: from.pageCount,
+              pages: from.pages,
+              originalHash: from.originalHash,
+              contentHash: from.contentHash,
+              hasExistingSignatures: from.hasExistingSignatures,
+            })),
+          );
+        }
+        const names = roleNamesForRecipients(source.people);
+        const keys: string[] = [];
+        const roleIds = new Map<string, string>();
+        if (source.people.length > 0) {
+          await tx.insert(templateRoles).values(
+            source.people.map((r, i) => {
+              const id = randomUUID();
+              roleIds.set(r.id, id);
+              const key = roleKeyFor(names[i], keys);
+              keys.push(key);
+              return {
+                id,
+                organizationId: actor.organizationId,
+                templateId: row.id,
+                key,
+                name: names[i],
+                type: r.type,
+                routingOrder: r.routingOrder,
+                verificationMethod: r.verificationMethod,
+                colour: r.colour,
+              };
+            }),
+          );
+        }
+        const docIds = new Map(copies.map((c) => [c.from.id, c.id]));
+        if (source.placed.length > 0) {
+          await tx.insert(templateFields).values(
+            source.placed.map((f) => ({
+              organizationId: actor.organizationId,
+              templateId: row.id,
+              documentId: docIds.get(f.documentId) as string,
+              roleId: roleIds.get(f.recipientId) as string,
+              type: f.type,
+              page: f.page,
+              x: f.x,
+              y: f.y,
+              width: f.width,
+              height: f.height,
+              required: f.required,
+              label: f.label,
+              placeholder: f.placeholder,
+              maxLength: f.maxLength,
+            })),
+          );
+        }
+        await recordTemplateEvent(tx, actor, row, 'template.created', {
+          source: 'envelope',
+          envelopeId,
+        });
+        return row;
+      });
+    } catch (error) {
+      await this.documents.deleteQuietly(made);
+      throw error;
+    }
+  }
+
   async delete(actor: Actor, templateId: string): Promise<void> {
     const keys = await this.db.transaction(async (tx) => {
       const template = await loadTemplate(tx, actor, templateId, true);

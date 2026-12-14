@@ -31,6 +31,8 @@ import {
   memberships,
   organizations,
   securityEvents,
+  templateEvents,
+  templates,
   users,
   type Database,
   type Transaction,
@@ -410,11 +412,13 @@ export class OrganizationService {
       if (!target) throw new NotFoundException();
       if (!canRemoveMember(self, target)) throw new RuleViolation('removeNotAllowed');
       const moved = await this.handOver(tx, member, userId, handOverTo, request);
+      const templatesMoved = await this.handOverTemplates(tx, member, userId, handOverTo);
       await tx.delete(memberships).where(eq(memberships.id, target.id));
       await this.event(tx, member, 'org.member_removed', request, {
         userId,
         handOverTo,
         envelopes: moved,
+        templates: templatesMoved,
       });
       return { org, moved };
     });
@@ -453,8 +457,17 @@ export class OrganizationService {
         open.length > 0
           ? await this.handOver(tx, member, member.userId, handOverTo as string, request)
           : 0;
+      // FR-05-044: private templates follow the drafts, or go to the Owner when nobody takes those.
+      const templateReceiver = handOverTo ?? (await this.ownerId(tx, member.organizationId));
+      const templatesMoved = templateReceiver
+        ? await this.handOverTemplates(tx, member, member.userId, templateReceiver)
+        : 0;
       await tx.delete(memberships).where(eq(memberships.id, self.id));
-      await this.event(tx, member, 'org.member_left', request, { handOverTo, envelopes: moved });
+      await this.event(tx, member, 'org.member_left', request, {
+        handOverTo,
+        envelopes: moved,
+        templates: templatesMoved,
+      });
       return { org, moved };
     });
     if (outcome.moved > 0 && handOverTo) {
@@ -674,6 +687,51 @@ export class OrganizationService {
       });
     }
     return ids.length;
+  }
+
+  /**
+   * FR-05-044: the member's private templates move to `toUserId`; shared ones
+   * stay as they are and keep working. One template event each.
+   */
+  private async handOverTemplates(
+    tx: Transaction,
+    actor: MemberActor,
+    fromUserId: string,
+    toUserId: string,
+  ): Promise<number> {
+    if (toUserId === fromUserId) return 0;
+    const moved = await tx
+      .update(templates)
+      .set({ ownerId: toUserId, updatedAt: sql`now()` })
+      .where(
+        and(
+          eq(templates.organizationId, actor.organizationId),
+          eq(templates.ownerId, fromUserId),
+          eq(templates.shared, false),
+        ),
+      )
+      .returning({ id: templates.id });
+    if (moved.length > 0) {
+      await tx.insert(templateEvents).values(
+        moved.map((t) => ({
+          organizationId: actor.organizationId,
+          templateId: t.id,
+          type: 'template.updated',
+          actor: { kind: 'member', userId: actor.userId },
+          payload: { changed: ['ownerId'], from: fromUserId, to: toUserId },
+        })),
+      );
+    }
+    return moved.length;
+  }
+
+  private async ownerId(tx: Transaction, organizationId: string): Promise<string | null> {
+    const [row] = await tx
+      .select({ userId: memberships.userId })
+      .from(memberships)
+      .where(and(eq(memberships.organizationId, organizationId), eq(memberships.role, 'owner')))
+      .limit(1);
+    return row?.userId ?? null;
   }
 
   private async openEnvelopeIds(

@@ -183,6 +183,15 @@ export class TemplatesResolver {
     return (await this.service.setShared(actor, id, shared)).id;
   }
 
+  @Mutation(() => ID, { description: 'FR-05-002; returns the new template' })
+  async saveEnvelopeAsTemplate(
+    @CurrentActor() actor: Actor,
+    @Args('envelopeId', { type: () => ID }) envelopeId: string,
+    @Args('input', { type: () => CreateTemplateInput }) input: CreateTemplateInput,
+  ) {
+    return (await this.service.saveFromEnvelope(actor, envelopeId, input)).id;
+  }
+
   @Mutation(() => ID, { description: 'FR-05-042; returns the copy' })
   async duplicateTemplate(
     @CurrentActor() actor: Actor,

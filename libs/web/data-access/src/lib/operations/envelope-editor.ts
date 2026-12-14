@@ -33,6 +33,8 @@ const EnvelopeWorkspaceQuery = graphql(`
       voidedAt
       voidReason
       lastActivityAt
+      sourceTemplateId
+      sourceTemplateName
       draftDeletesAt
       allowedActions
       canSign
