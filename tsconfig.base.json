@@ -26,6 +26,7 @@
       "@signatrak/web/feature-envelopes": ["./libs/web/feature-envelopes/src/index.ts"],
       "@signatrak/web/feature-signing": ["./libs/web/feature-signing/src/index.ts"],
       "@signatrak/web/feature-account": ["./libs/web/feature-account/src/index.ts"],
+      "@signatrak/web/feature-organization": ["./libs/web/feature-organization/src/index.ts"],
       "@signatrak/web/feature-auth": ["./libs/web/feature-auth/src/index.ts"],
       "@signatrak/web/feature-verify": ["./libs/web/feature-verify/src/index.ts"],
       "@signatrak/server/audit": ["./libs/server/audit/src/index.ts"],

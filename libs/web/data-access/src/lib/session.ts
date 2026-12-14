@@ -51,6 +51,16 @@ export class MemberSession {
     }
   }
 
+  /** FR-02-021: the header and switcher show the new name without a reload. */
+  renameOrganization(id: string, name: string): void {
+    const m = this.state.member();
+    if (!m) return;
+    this.state.member.set({
+      ...m,
+      organizations: m.organizations.map((o) => (o.id === id ? { ...o, name } : o)),
+    });
+  }
+
   /** FR-01-015: ends the session on the server. */
   async signOut(): Promise<void> {
     await fetch(`${this.config.restUrl}/auth/sign-out`, {

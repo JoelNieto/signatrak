@@ -12,3 +12,4 @@ export * from './lib/session-state';
 export * from './lib/session';
 export * from './lib/account-security';
 export * from './lib/operations/account';
+export * from './lib/operations/organization';

@@ -9,6 +9,8 @@ export const AUTH_PATHS = [
   'iniciar-sesion',
   'restablecer',
   'sin-organizacion',
+  // FRD-02: the invitation link opens without the sender shell.
+  'invitacion',
 ];
 
 function authMatcher(segments: UrlSegment[]) {
@@ -39,6 +41,11 @@ export const appRoutes: Route[] = [
       {
         path: 'perfil',
         loadChildren: () => import('@signatrak/web/feature-account').then((m) => m.accountRoutes),
+      },
+      {
+        path: 'organizacion',
+        loadChildren: () =>
+          import('@signatrak/web/feature-organization').then((m) => m.organizationRoutes),
       },
       {
         path: '',

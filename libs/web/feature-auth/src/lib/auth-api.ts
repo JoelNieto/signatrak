@@ -51,6 +51,22 @@ export function problemFrom(error: unknown): AuthProblem {
   return { key: 'auth.error', params: {} };
 }
 
+/** FR-02-002: what the invitation page shows before accepting. */
+export interface InvitationPreview {
+  organizationName: string;
+  email: string;
+  accountExists: boolean;
+}
+
+/** FR-02-002, FR-02-006: how accepting an invitation can end. */
+export type AcceptOutcome =
+  | { kind: 'joined' }
+  | { kind: 'signIn' }
+  | { kind: 'expired' }
+  | { kind: 'wrongAccount'; email: string }
+  | { kind: 'accountExists' }
+  | { kind: 'problem'; problem: AuthProblem };
+
 @Injectable({ providedIn: 'root' })
 export class AuthApi {
   private readonly http = inject(HttpClient);
@@ -122,6 +138,47 @@ export class AuthApi {
   /** FR-01-015: ends the session on the server, not only the cookie. */
   signOut() {
     return this.call<void>('/sign-out', {});
+  }
+
+  /** FR-02-002: null when the link expired, was used, revoked or replaced. */
+  async invitation(token: string): Promise<InvitationPreview | null | 'error'> {
+    try {
+      return await firstValueFrom(
+        this.http.get<InvitationPreview>(`/v1/invitations/${encodeURIComponent(token)}`),
+      );
+    } catch (error) {
+      return error instanceof HttpErrorResponse && error.status === 404 ? null : 'error';
+    }
+  }
+
+  /**
+   * FR-02-002, FR-02-003: signed in (no body), or a new account with name and
+   * password. Either way the organization is active afterwards.
+   */
+  async acceptInvitation(
+    token: string,
+    account?: { name: string; password: string },
+  ): Promise<AcceptOutcome> {
+    try {
+      await firstValueFrom(
+        this.http.post(`/v1/invitations/${encodeURIComponent(token)}/accept`, account ?? {}),
+      );
+      return { kind: 'joined' };
+    } catch (error) {
+      if (!(error instanceof HttpErrorResponse)) {
+        return { kind: 'problem', problem: { key: 'auth.error', params: {} } };
+      }
+      const body = (error.error ?? {}) as { reason?: string; params?: { email?: string } };
+      if (error.status === 401) return { kind: 'signIn' };
+      if (error.status === 404) return { kind: 'expired' };
+      if (body.reason === 'wrongAccount') {
+        return { kind: 'wrongAccount', email: body.params?.email ?? '' };
+      }
+      if (body.reason === 'accountExists') return { kind: 'accountExists' };
+      const key = body.reason ? CODE_KEYS[body.reason] : undefined;
+      if (key) return { kind: 'problem', problem: { key, params: {} } };
+      return { kind: 'problem', problem: problemFrom(error) };
+    }
   }
 
   private async call<T>(path: string, body: unknown): Promise<AuthResult<T>> {
