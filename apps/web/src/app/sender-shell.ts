@@ -68,7 +68,7 @@ import { NotificationBell } from './notification-bell';
               variant="quiet"
               size="sm"
               type="button"
-              class="hidden sm:inline-flex"
+              class="max-sm:hidden"
               (click)="creating.set(true)"
               data-new-organization
             >
