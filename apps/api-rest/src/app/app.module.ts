@@ -13,6 +13,7 @@ import { MemberSigningController, SigningController } from './signing/signing.co
 import { SealedFilesController } from './sealed/sealed-files.controller';
 import { VerifyController } from './verify/verify.controller';
 import { SessionController } from './session/session.controller';
+import { InvitationsController } from './invitations/invitations.controller';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { SessionController } from './session/session.controller';
     SealedFilesController,
     VerifyController,
     SessionController,
+    InvitationsController,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

@@ -5,3 +5,6 @@ export * from './lib/security-events';
 export * from './lib/sessions';
 export * from './lib/tokens';
 export * from './lib/account.service';
+export * from './lib/organizations/organization.service';
+export * from './lib/organizations/invitation-acceptance';
+export * from './lib/organizations/invitation-tokens';

@@ -174,6 +174,27 @@ enum FieldType {
   text
 }
 
+type Invitation {
+  email: String!
+  expired: Boolean!
+  expiresAt: DateTime!
+  id: ID!
+  invitedByName: String
+  resendCount: Int!
+  role: MemberRole!
+}
+
+input InviteMembersInput {
+  emails: [String!]!
+  role: MemberRole!
+}
+
+type InviteResult {
+  alreadyInvited: [String!]!
+  alreadyMember: [String!]!
+  invited: [String!]!
+}
+
 type Me {
   activeOrganizationId: ID!
   email: String!
@@ -182,6 +203,16 @@ type Me {
   name: String!
   organizations: [MyOrganization!]!
   twoFactorEnabled: Boolean!
+}
+
+type Member {
+  email: String!
+  joinedAt: DateTime!
+  lastSignInAt: DateTime
+  name: String!
+  role: MemberRole!
+  twoFactorEnabled: Boolean!
+  userId: ID!
 }
 
 enum MemberRole {
@@ -197,12 +228,14 @@ type Mutation {
   FR-03-011 "Firmo yo también"
   """
   addSelfAsSigner(envelopeId: ID!): Recipient!
+  changeMemberRole(role: MemberRole!, userId: ID!): Member!
 
   """FR-03-053"""
   correctRecipient(id: ID!, input: CorrectRecipientInput!): Recipient!
 
   """FR-03-001"""
   createEnvelope(input: CreateEnvelopeInput): Envelope!
+  createOrganization(name: String!): MyOrganization!
 
   """FR-03-057"""
   deleteDraft(id: ID!): Boolean!
@@ -215,13 +248,18 @@ type Mutation {
 
   """FR-03-054; date is YYYY-MM-DD in America/Panama"""
   extendExpiry(date: String!, id: ID!): Envelope!
+  inviteMembers(input: InviteMembersInput!): InviteResult!
+  leaveOrganization(handOverTo: ID): Boolean!
 
   """FR-03-052"""
   remindRecipient(id: ID!): Recipient!
   removeDocument(id: ID!): Envelope!
+  removeMember(handOverTo: ID!, userId: ID!): Boolean!
   removeRecipient(id: ID!): Envelope!
   renameDocument(id: ID!, name: String!): Document!
   reorderDocuments(documentIds: [ID!]!, envelopeId: ID!): [Document!]!
+  resendInvitation(id: ID!): Boolean!
+  revokeInvitation(id: ID!): Boolean!
 
   """FR-03-058, FR-06-050"""
   sealedDownloadUrl(envelopeId: ID!, part: SealedPart!): String!
@@ -231,9 +269,11 @@ type Mutation {
 
   """FR-03-013"""
   setRoutingEnabled(enabled: Boolean!, envelopeId: ID!): Envelope!
+  transferOwnership(userId: ID!): Boolean!
 
   """FR-03-007, FR-03-030..032"""
   updateEnvelope(id: ID!, input: UpdateEnvelopeInput!): Envelope!
+  updateOrganizationSettings(input: UpdateOrganizationSettingsInput!): Organization!
   updateProfile(input: UpdateProfileInput!): Me!
   updateRecipient(id: ID!, input: RecipientPatchInput!): Recipient!
 
@@ -250,6 +290,20 @@ type MyOrganization {
   role: MemberRole!
 }
 
+type Organization {
+  brandColour: String
+  id: ID!
+  name: String!
+  settings: OrganizationSettings!
+}
+
+type OrganizationSettings {
+  defaultExpiryDays: Int!
+  reminderIntervalDays: Int!
+  remindersEnabled: Boolean!
+  requireTwoFactor: Boolean!
+}
+
 type PageSize {
   height: Float!
   width: Float!
@@ -258,7 +312,10 @@ type PageSize {
 type Query {
   envelope(id: ID!): Envelope!
   envelopes(filter: EnvelopeFilterInput, page: Int! = 1, pageSize: Int! = 25): EnvelopePage!
+  invitations: [Invitation!]!
   me: Me!
+  members(search: String): [Member!]!
+  organization: Organization!
   pageImageUrl(documentId: ID!, page: Int!): String!
   recipientSuggestions(query: String!): [RecipientSuggestion!]!
   securityEvents: [SecurityEvent!]!
@@ -392,6 +449,14 @@ input UpdateEnvelopeInput {
   reminderIntervalDays: Int
   subject: String
   title: String
+}
+
+input UpdateOrganizationSettingsInput {
+  defaultExpiryDays: Int
+  name: String
+  reminderIntervalDays: Int
+  remindersEnabled: Boolean
+  requireTwoFactor: Boolean
 }
 
 input UpdateProfileInput {

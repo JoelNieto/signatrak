@@ -9,6 +9,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { id, timestamps, ts } from './columns';
 import { memberRole } from './enums';
 
@@ -164,10 +165,48 @@ export const memberships = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     role: memberRole('role').notNull().default('member'),
+    /** FRD-02 "Data model": who invited them; null for the founding Owner. */
+    invitedBy: uuid('invited_by').references(() => users.id, { onDelete: 'set null' }),
     ...timestamps,
   },
   (t) => [
     uniqueIndex('memberships_org_user_uq').on(t.organizationId, t.userId),
     index('memberships_user_idx').on(t.userId),
+    // BR-02-01: exactly one Owner per organization.
+    uniqueIndex('memberships_one_owner_uq')
+      .on(t.organizationId)
+      .where(sql`${t.role} = 'owner'`),
+  ],
+);
+
+/**
+ * FRD-02: an invitation to join an organization (FR-02-001..006). Only the
+ * hash of the link's token is stored (BR-02-04).
+ */
+export const invitations = pgTable(
+  'invitations',
+  {
+    id: id(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    role: memberRole('role').notNull(),
+    tokenHash: text('token_hash').notNull(),
+    invitedBy: uuid('invited_by').references(() => users.id, { onDelete: 'set null' }),
+    expiresAt: ts('expires_at').notNull(),
+    acceptedAt: ts('accepted_at'),
+    revokedAt: ts('revoked_at'),
+    /** BR-02-05 */
+    resendCount: integer('resend_count').notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('invitations_token_hash_uq').on(t.tokenHash),
+    index('invitations_org_idx').on(t.organizationId, t.createdAt),
+    // FR-02-005: one pending invitation per organization and address.
+    uniqueIndex('invitations_pending_uq')
+      .on(t.organizationId, t.email)
+      .where(sql`${t.acceptedAt} is null and ${t.revokedAt} is null`),
   ],
 );

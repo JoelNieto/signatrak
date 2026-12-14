@@ -19,6 +19,7 @@ import type { ServerEnv } from '@signatrak/server/core';
 import { formatDateTime, translate } from '@signatrak/shared/i18n';
 import type { AccountEmails } from './account-emails';
 import { recordSecurityEvent, type SecurityEventType } from './security-events';
+import { acceptInvitation, findPendingInvitation } from './organizations/invitation-tokens';
 import { totpMatches } from './totp';
 
 /** Mounted by api-rest (FRD-01 "API surface"). */
@@ -215,6 +216,8 @@ export function createAuth({ db, env, emails }: AuthDeps) {
         sendVerificationOTP: async ({ email, otp, type }) => {
           if (type !== 'email-verification') return;
           const user = await userByEmail(normalizeEmail(email));
+          // FR-02-002: an invited address is verified by the invitation link itself.
+          if (user?.emailVerified) return;
           await emails.send({
             kind: 'verify',
             to: { name: user?.name ?? '', email },
@@ -238,6 +241,20 @@ export function createAuth({ db, env, emails }: AuthDeps) {
         create: {
           // FR-01-001: the first organization, with the new user as its Owner.
           after: async (user, ctx) => {
+            const invitationToken = bodyOf(ctx)['invitationToken'];
+            if (typeof invitationToken === 'string' && invitationToken) {
+              // FR-02-002: joining by invitation; the email counts as verified.
+              const organizationId = await db.transaction(async (tx) => {
+                const invitation = await findPendingInvitation(tx, invitationToken);
+                if (!invitation || invitation.email !== normalizeEmail(user.email)) return null;
+                await tx.update(users).set({ emailVerified: true }).where(eq(users.id, user.id));
+                return (await acceptInvitation(tx, invitation, user.id))
+                  ? invitation.organizationId
+                  : null;
+              });
+              await event(user.id, 'account.created', ctx, { organizationId, via: 'invitation' });
+              return;
+            }
             const name = String(bodyOf(ctx)['organizationName'] ?? '').trim();
             const [org] = await db.insert(organizations).values({ name }).returning();
             await db
@@ -286,8 +303,20 @@ export function createAuth({ db, env, emails }: AuthDeps) {
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path === '/sign-up/email') {
-          const name = String(bodyOf(ctx)['organizationName'] ?? '').trim();
-          if (!name || name.length > ORGANIZATION_NAME_MAX) {
+          const invitationToken = bodyOf(ctx)['invitationToken'];
+          const invited = invitationToken !== undefined && invitationToken !== null;
+          if (invited) {
+            // FR-02-002, FR-02-006: only the invited address can join this way.
+            const invitation = await findPendingInvitation(db, String(invitationToken));
+            if (!invitation || invitation.email !== normalizeEmail(bodyOf(ctx)['email'])) {
+              throw new APIError('BAD_REQUEST', {
+                code: 'INVITATION_INVALID',
+                message: 'invitationExpired',
+              });
+            }
+          }
+          const name = invited ? '' : String(bodyOf(ctx)['organizationName'] ?? '').trim();
+          if (!invited && (!name || name.length > ORGANIZATION_NAME_MAX)) {
             throw new APIError('BAD_REQUEST', {
               code: 'ORGANIZATION_NAME_REQUIRED',
               message: 'organizationNameRequired',
@@ -298,7 +327,7 @@ export function createAuth({ db, env, emails }: AuthDeps) {
             .trim()
             .toLowerCase();
           const email = normalizeEmail(bodyOf(ctx)['email']);
-          if (password && (password === email || password === name.toLowerCase())) {
+          if (password && (password === email || (name && password === name.toLowerCase()))) {
             throw new APIError('BAD_REQUEST', {
               code: 'PASSWORD_TOO_OBVIOUS',
               message: 'passwordTooObvious',

@@ -17,7 +17,7 @@ const USER_SCOPED = new Set([
 ]);
 
 describe('schema', () => {
-  it('defines every FRD-00, FRD-01, FRD-04 and FRD-06 entity', () => {
+  it('defines every FRD-00, FRD-01, FRD-02, FRD-04 and FRD-06 entity', () => {
     expect(tables.map((t) => getTableConfig(t).name).sort()).toEqual([
       'accounts',
       'adopted_signatures',
@@ -30,6 +30,7 @@ describe('schema', () => {
       'envelopes',
       'fields',
       'idempotency_keys',
+      'invitations',
       'member_sessions',
       'memberships',
       'organizations',

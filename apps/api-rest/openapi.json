@@ -854,6 +854,88 @@
           "session"
         ]
       }
+    },
+    "/v1/invitations/{token}": {
+      "get": {
+        "operationId": "InvitationsController_preview_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationPreviewDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Expired, used, revoked or replaced (org.invite.expired)"
+          }
+        },
+        "tags": [
+          "invitations"
+        ]
+      }
+    },
+    "/v1/invitations/{token}/accept": {
+      "post": {
+        "operationId": "InvitationsController_accept_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptInvitationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedInvitationDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session and no name and password given"
+          },
+          "404": {
+            "description": "Expired, used, revoked or replaced (org.invite.expired)"
+          },
+          "409": {
+            "description": "reason wrongAccount (signed in as another address) or accountExists"
+          }
+        },
+        "tags": [
+          "invitations"
+        ]
+      }
     }
   },
   "info": {
@@ -1711,6 +1793,51 @@
         "required": [
           "organizationId",
           "role"
+        ]
+      },
+      "InvitationPreviewDto": {
+        "type": "object",
+        "properties": {
+          "organizationName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "accountExists": {
+            "type": "boolean",
+            "description": "Whether to ask for sign-in or for a new account"
+          }
+        },
+        "required": [
+          "organizationName",
+          "email",
+          "accountExists"
+        ]
+      },
+      "AcceptInvitationDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128
+          }
+        }
+      },
+      "AcceptedInvitationDto": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "organizationId"
         ]
       }
     }
