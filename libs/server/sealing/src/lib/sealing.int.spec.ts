@@ -320,7 +320,7 @@ describe('sealing job (FRD-06)', () => {
     );
     failPuts = true;
     try {
-      let now = new Date();
+      let now = new Date(Date.now() + 1000); // see runFor
       let job = await runFor(envelope.id, now);
       expect(job).toMatchObject({ status: 'pending', attempts: 1 });
       expect(job.nextAttemptAt.getTime() - now.getTime()).toBe(60_000);
