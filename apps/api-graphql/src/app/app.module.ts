@@ -45,9 +45,8 @@ const MAX_QUERY_DEPTH = 8;
       logoSvg: () =>
         readFileSync(join(__dirname, 'assets/logos/signatrak-horizontal-color.svg'), 'utf8'),
     }),
-    // FRD-07: this app runs the worker that sends queued notifications.
+    // FRD-07: this app runs the worker that sends queued notifications (main.ts).
     NotificationsModule.register({
-      worker: true,
       logoSvg: () =>
         readFileSync(join(__dirname, 'assets/logos/signatrak-horizontal-color.svg'), 'utf8'),
     }),

@@ -21,7 +21,7 @@ import { OrganizationController } from './organization/organization.controller';
   imports: [
     CoreModule,
     // FRD-07: signer actions queue notifications here; the GraphQL app sends them.
-    NotificationsModule.register({ worker: false }),
+    NotificationsModule.register(),
     AuthModule,
     EnvelopesModule,
     // The signing flow hands routing to the envelopes lib (FR-04-042).

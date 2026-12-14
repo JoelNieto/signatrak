@@ -1,12 +1,4 @@
-import {
-  Global,
-  Inject,
-  Injectable,
-  Logger,
-  Module,
-  type DynamicModule,
-  type OnApplicationBootstrap,
-} from '@nestjs/common';
+import { Global, Injectable, Logger, Module, type DynamicModule } from '@nestjs/common';
 import { Notifier, SERVER_ENV, type ServerEnv } from '@signatrak/server/core';
 import { rasterizeSvg } from '@signatrak/server/pdf';
 import { emailTransportFor } from './email-transport';
@@ -21,25 +13,21 @@ import { NotificationQueue } from './notification-queue';
 import { QueuedNotifier } from './queued-notifier';
 import { LogSmsTransport } from './sms-transport';
 
-const WORKER_OPTIONS = Symbol('NOTIFICATIONS_WORKER_OPTIONS');
-
-interface WorkerOptions {
-  worker: boolean;
-}
-
-/** FR-07-002: starts the queue at boot and, where enabled, the worker that sends. */
+/**
+ * FR-07-002: the worker that sends what is queued. The app that runs it calls
+ * `start()` once it is serving (not when it only emits its schema).
+ */
 @Injectable()
-class NotificationWorker implements OnApplicationBootstrap {
+export class NotificationWorker {
   private readonly logger = new Logger('NotificationWorker');
   constructor(
     private readonly queue: NotificationQueue,
     private readonly dispatcher: NotificationDispatcher,
-    @Inject(WORKER_OPTIONS) private readonly options: WorkerOptions,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  async start(): Promise<void> {
     await this.queue.start();
-    if (!this.options.worker || process.env['JOBS_ENABLED'] === 'false') return;
+    if (process.env['JOBS_ENABLED'] === 'false') return;
     await this.queue.work(
       async ({ notificationId }) => {
         await this.dispatcher.deliver(notificationId);
@@ -51,20 +39,18 @@ class NotificationWorker implements OnApplicationBootstrap {
 }
 
 export interface NotificationsModuleOptions {
-  /** Run the worker in this app (only one API app needs to). */
-  worker: boolean;
   /** The SignaTrak logo file (SVG) for email headers; omit to leave the logo out. */
   logoSvg?: () => string;
 }
 
 /**
  * FRD-07: provides the `Notifier` the envelope services use (queues in their
- * transaction) and, with `worker: true`, sends what is queued.
+ * transaction) and the `NotificationWorker` that sends what is queued.
  */
 @Global()
 @Module({})
 export class NotificationsModule {
-  static register(options: NotificationsModuleOptions): DynamicModule {
+  static register(options: NotificationsModuleOptions = {}): DynamicModule {
     let logo: Promise<EmailLogo | null> | null = null;
     return {
       module: NotificationsModule,
@@ -84,11 +70,16 @@ export class NotificationsModule {
               ? rasterizeSvg(options.logoSvg(), 320).catch(() => null)
               : Promise.resolve(null)),
         },
-        { provide: WORKER_OPTIONS, useValue: { worker: options.worker } },
         NotificationDispatcher,
         NotificationWorker,
       ],
-      exports: [Notifier, NotificationQueue, NotificationDispatcher, EMAIL_TRANSPORT],
+      exports: [
+        Notifier,
+        NotificationQueue,
+        NotificationDispatcher,
+        NotificationWorker,
+        EMAIL_TRANSPORT,
+      ],
     };
   }
 }
