@@ -5,10 +5,17 @@ import {
   EnvelopeCommands,
   PDF_MIME,
 } from '@signatrak/web/data-access';
-import { ButtonDirective, DialogComponent, InputDirective, TranslatePipe } from '@signatrak/web/ui';
+import {
+  ButtonDirective,
+  DialogComponent,
+  IconComponent,
+  InputDirective,
+  TranslatePipe,
+} from '@signatrak/web/ui';
 import { LIMITS } from '@signatrak/shared/domain';
 import { translate, type MessageKey } from '@signatrak/shared/i18n';
 import { Confirmation } from './confirm';
+import { PageImage } from './page-image';
 import type { Workspace, WorkspaceDocument } from './workspace';
 
 interface UploadState {
@@ -22,18 +29,34 @@ interface UploadState {
 @Component({
   selector: 'st-documents-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonDirective, DialogComponent, InputDirective, TranslatePipe],
+  imports: [
+    ButtonDirective,
+    DialogComponent,
+    IconComponent,
+    InputDirective,
+    TranslatePipe,
+    PageImage,
+  ],
   template: `
     <section class="flex flex-col gap-6">
       <div
         class="flex flex-col items-center gap-3 rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors"
-        [class]="dragging() ? 'border-brand bg-brand-subtle' : 'border-line-control'"
+        [class]="
+          dragging() ? 'border-brand bg-brand-subtle' : 'border-line-control bg-surface-raised'
+        "
         (dragover)="onDragOver($event)"
         (dragleave)="dragging.set(false)"
         (drop)="onDrop($event)"
       >
+        <st-icon name="upload" [size]="32" class="text-brand" />
         <p class="text-body">{{ 'documents.dropHint' | t }}</p>
-        <label stButton class="cursor-pointer focus-ring-within" [class.opacity-50]="full()">
+        <label
+          stButton
+          variant="secondary"
+          class="cursor-pointer focus-ring-within"
+          [class.opacity-50]="full()"
+        >
+          <st-icon name="upload" />
           {{ 'action.uploadPdf' | t }}
           <input
             type="file"
@@ -44,7 +67,7 @@ interface UploadState {
             (change)="onPick($event)"
           />
         </label>
-        <p class="text-caption text-ink-muted">{{ 'documents.limits' | t }}</p>
+        <p class="text-body-sm text-ink-muted">{{ 'documents.limits' | t }}</p>
       </div>
 
       @if (uploads().length > 0) {
@@ -81,10 +104,20 @@ interface UploadState {
       @if (envelope().documents.length === 0) {
         <p class="text-ink-muted">{{ 'documents.empty' | t }}</p>
       } @else {
-        <ol class="flex flex-col divide-y divide-line rounded-lg border border-line">
+        <ol class="flex flex-col gap-2">
           @for (doc of envelope().documents; track doc.id; let first = $first; let last = $last) {
-            <li class="flex flex-wrap items-center gap-3 px-4 py-3">
+            <li class="flex flex-wrap items-center gap-4 rounded-md border border-line px-4 py-3">
               <span class="text-caption text-ink-muted" aria-hidden="true">{{ doc.order }}</span>
+              <!-- First-page thumbnail, as in the design. -->
+              <span
+                class="relative block w-11 shrink-0 overflow-hidden rounded-sm border border-line bg-surface"
+                [style.aspect-ratio]="thumbRatio(doc)"
+                aria-hidden="true"
+              >
+                @if (doc.pageCount) {
+                  <st-page-image [documentId]="doc.id" [page]="1" />
+                }
+              </span>
               @if (renaming() === doc.id) {
                 <form class="flex flex-1 gap-2" (submit)="rename($event, doc)">
                   <input
@@ -107,8 +140,8 @@ interface UploadState {
                 </form>
               } @else {
                 <div class="flex min-w-0 flex-1 flex-col">
-                  <span class="truncate font-medium">{{ doc.name }}</span>
-                  <span class="text-caption text-ink-muted">
+                  <span class="truncate text-label">{{ doc.name }}</span>
+                  <span class="text-body-sm text-ink-muted">
                     {{ 'documents.pages' | t: { n: doc.pageCount ?? 0 } }}
                     @if (doc.hasExistingSignatures) {
                       · <span class="text-warning">{{ 'upload.hasSignatures' | t }}</span>
@@ -195,6 +228,11 @@ export class DocumentsStep {
   );
 
   private readonly files = inject(DocumentUploads);
+
+  protected thumbRatio(doc: WorkspaceDocument): string {
+    const first = doc.pages?.[0];
+    return first ? `${first.width} / ${first.height}` : '612 / 792';
+  }
   private readonly commands = inject(EnvelopeCommands);
 
   protected onDragOver(event: DragEvent): void {

@@ -13,7 +13,13 @@ import {
   EnvelopeCommands,
   type UpdateEnvelopeInput,
 } from '@signatrak/web/data-access';
-import { ButtonDirective, InputDirective, signerTone, TranslatePipe } from '@signatrak/web/ui';
+import {
+  ButtonDirective,
+  IconComponent,
+  InputDirective,
+  signerTone,
+  TranslatePipe,
+} from '@signatrak/web/ui';
 import { LIMITS } from '@signatrak/shared/domain';
 import { translate, type MessageKey, type MessageParams } from '@signatrak/shared/i18n';
 import type { Step, Workspace } from './workspace';
@@ -36,56 +42,12 @@ const ISSUE_STEP: Record<string, Step> = {
 @Component({
   selector: 'st-review-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonDirective, InputDirective, TranslatePipe],
+  imports: [ButtonDirective, IconComponent, InputDirective, TranslatePipe],
   template: `
+    <!-- FR-03-033: message and settings on the left, the summary and send on the right. -->
     <div class="grid gap-8 lg:grid-cols-3">
-      <div class="flex flex-col gap-8 lg:col-span-2">
-        <section class="flex flex-col gap-3">
-          <h2 class="text-heading-md">{{ 'review.documents' | t }}</h2>
-          <ol class="flex flex-col gap-1 text-body-sm">
-            @for (d of envelope().documents; track d.id) {
-              <li>
-                {{ d.order }}. {{ d.name }} ·
-                <span class="text-ink-muted">{{
-                  'documents.pages' | t: { n: d.pageCount ?? 0 }
-                }}</span>
-              </li>
-            }
-          </ol>
-        </section>
-
-        <section class="flex flex-col gap-3">
-          <h2 class="text-heading-md">{{ 'review.recipients' | t }}</h2>
-          <ol class="flex flex-col gap-2 text-body-sm">
-            @for (r of recipients(); track r.id) {
-              <li class="flex flex-wrap items-center gap-2">
-                @if (envelope().routingEnabled) {
-                  <span class="text-caption text-ink-muted">{{
-                    'detail.order' | t: { n: r.routingOrder }
-                  }}</span>
-                }
-                @if (r.type === 'signer') {
-                  <span
-                    class="size-3 rounded-pill"
-                    [class]="tone(r.colour).badge"
-                    aria-hidden="true"
-                  ></span>
-                }
-                <span class="font-medium">{{ r.name }}</span>
-                <span class="text-ink-muted">{{ r.email }}</span>
-                <span class="text-ink-muted"
-                  >·
-                  {{ typeLabel(r.type) }}
-                  @if (r.type === 'signer') {
-                    · {{ 'review.fieldsPerSigner' | t: { n: fieldCount(r.id) } }}
-                  }
-                </span>
-              </li>
-            }
-          </ol>
-        </section>
-
-        <section class="flex flex-col gap-4">
+      <div class="flex flex-col gap-6 lg:col-span-2">
+        <section class="flex flex-col gap-4 rounded-lg border border-line p-6">
           <h2 class="text-heading-md">{{ 'review.message' | t }}</h2>
           <label class="flex flex-col gap-1">
             <span class="text-label">{{ 'review.subject' | t }}</span>
@@ -116,7 +78,7 @@ const ISSUE_STEP: Record<string, Step> = {
           </label>
         </section>
 
-        <section class="flex flex-col gap-4">
+        <section class="flex flex-col gap-4 rounded-lg border border-line p-6">
           <h2 class="text-heading-md">{{ 'review.settings' | t }}</h2>
           <label class="flex max-w-xs flex-col gap-1">
             <span class="text-label">{{ 'review.expiryDays' | t }}</span>
@@ -154,40 +116,103 @@ const ISSUE_STEP: Record<string, Step> = {
         </section>
       </div>
 
-      <aside
-        class="flex flex-col gap-4 self-start rounded-lg border border-line p-6 lg:sticky lg:top-4"
-      >
-        <h2 class="text-heading-md">{{ 'review.issues' | t }}</h2>
+      <aside class="flex flex-col gap-4 self-start lg:sticky lg:top-4">
         @if (envelope().sendIssues.length === 0) {
-          <p class="text-success">{{ 'review.ready' | t }}</p>
+          <p
+            class="flex items-center gap-2 rounded-lg bg-success-subtle p-5 text-label text-success"
+          >
+            <st-icon name="check" />
+            {{ 'review.ready' | t }}
+          </p>
         } @else {
-          <ul class="flex flex-col gap-2 text-body-sm" role="list">
-            @for (issue of envelope().sendIssues; track $index) {
-              <li class="flex items-start justify-between gap-2">
-                <span class="text-danger">{{ issueText(issue) }}</span>
-                @if (issueStep(issue.code); as step) {
-                  <button
-                    stButton
-                    variant="quiet"
-                    size="sm"
-                    type="button"
-                    (click)="goTo.emit(step)"
-                  >
-                    {{ 'review.fix' | t }}
-                  </button>
-                }
-              </li>
-            }
-          </ul>
+          <section class="flex flex-col gap-3 rounded-lg bg-danger-subtle p-5" role="alert">
+            <h2 class="flex items-center gap-2 text-label text-danger">
+              <st-icon name="alert" />
+              {{ 'review.issues' | t }}
+            </h2>
+            <ul class="flex flex-col gap-2 text-body-sm" role="list">
+              @for (issue of envelope().sendIssues; track $index) {
+                <li class="flex items-start justify-between gap-2">
+                  <span class="text-ink">{{ issueText(issue) }}</span>
+                  @if (issueStep(issue.code); as step) {
+                    <button
+                      stButton
+                      variant="quiet"
+                      size="sm"
+                      type="button"
+                      (click)="goTo.emit(step)"
+                    >
+                      {{ 'review.fix' | t }}
+                    </button>
+                  }
+                </li>
+              }
+            </ul>
+          </section>
         }
+
+        <section class="flex flex-col gap-4 rounded-lg border border-line p-5">
+          <div class="flex flex-col gap-2">
+            <h2 class="text-label text-ink-muted">{{ 'review.documents' | t }}</h2>
+            <ol class="flex flex-col gap-1 text-body-sm">
+              @for (d of envelope().documents; track d.id) {
+                <li>
+                  {{ d.name }} ·
+                  <span class="text-ink-muted">{{
+                    'documents.pages' | t: { n: d.pageCount ?? 0 }
+                  }}</span>
+                </li>
+              }
+            </ol>
+          </div>
+          <div class="flex flex-col gap-2 border-t border-line pt-4">
+            <h2 class="text-label text-ink-muted">{{ 'review.recipients' | t }}</h2>
+            <ol class="flex flex-col gap-2 text-body-sm">
+              @for (r of recipients(); track r.id) {
+                <li class="flex items-center justify-between gap-2">
+                  <span class="flex min-w-0 items-center gap-2">
+                    @if (envelope().routingEnabled) {
+                      <span class="text-caption text-ink-muted">{{ r.routingOrder }}</span>
+                    }
+                    @if (r.type === 'signer') {
+                      <span
+                        class="size-3 shrink-0 rounded-pill"
+                        [class]="tone(r.colour).badge"
+                        aria-hidden="true"
+                      ></span>
+                    }
+                    <span class="truncate font-medium">{{ r.name }}</span>
+                  </span>
+                  <span
+                    class="shrink-0"
+                    [class]="
+                      r.type === 'signer' && fieldCount(r.id) === 0
+                        ? 'text-danger'
+                        : 'text-ink-muted'
+                    "
+                  >
+                    @if (r.type === 'signer') {
+                      {{ 'review.fieldsPerSigner' | t: { n: fieldCount(r.id) } }}
+                    } @else {
+                      {{ typeLabel(r.type) }}
+                    }
+                  </span>
+                </li>
+              }
+            </ol>
+          </div>
+        </section>
+
         <button
           stButton
           size="lg"
           type="button"
+          class="w-full"
           [disabled]="envelope().sendIssues.length > 0"
           [loading]="sending()"
           (click)="send()"
         >
+          <st-icon name="send" />
           {{ 'action.sendEnvelope' | t }}
         </button>
         @if (error()) {

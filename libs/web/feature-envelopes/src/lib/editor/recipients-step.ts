@@ -54,7 +54,7 @@ import type { Workspace, WorkspaceRecipient } from './workspace';
           <li class="grid gap-3 rounded-lg border border-line p-4 md:grid-cols-12 md:items-end">
             @if (envelope().routingEnabled) {
               <label class="flex flex-col gap-1 md:col-span-1">
-                <span class="text-caption text-ink-muted">{{ 'recipients.order' | t }}</span>
+                <span class="text-label">{{ 'recipients.order' | t }}</span>
                 <input
                   stInput
                   type="number"
@@ -66,7 +66,7 @@ import type { Workspace, WorkspaceRecipient } from './workspace';
               </label>
             }
             <label class="flex flex-col gap-1 md:col-span-2">
-              <span class="text-caption text-ink-muted">{{ 'recipients.type' | t }}</span>
+              <span class="text-label">{{ 'recipients.type' | t }}</span>
               <select
                 stInput
                 [value]="r.type"
@@ -77,7 +77,7 @@ import type { Workspace, WorkspaceRecipient } from './workspace';
               </select>
             </label>
             <label class="flex flex-col gap-1 md:col-span-3">
-              <span class="flex items-center gap-2 text-caption text-ink-muted">
+              <span class="flex items-center gap-2 text-label">
                 @if (r.type === 'signer') {
                   <span
                     class="inline-flex size-5 items-center justify-center rounded-pill text-caption"
@@ -95,7 +95,7 @@ import type { Workspace, WorkspaceRecipient } from './workspace';
               />
             </label>
             <label class="flex flex-col gap-1 md:col-span-3">
-              <span class="text-caption text-ink-muted">{{ 'recipients.email' | t }}</span>
+              <span class="text-label">{{ 'recipients.email' | t }}</span>
               <input
                 stInput
                 type="email"
@@ -105,7 +105,7 @@ import type { Workspace, WorkspaceRecipient } from './workspace';
             </label>
             @if (r.type === 'signer') {
               <label class="flex flex-col gap-1 md:col-span-2">
-                <span class="text-caption text-ink-muted">{{ 'recipients.verification' | t }}</span>
+                <span class="text-label">{{ 'recipients.verification' | t }}</span>
                 <select
                   stInput
                   [value]="r.verificationMethod"
@@ -123,7 +123,7 @@ import type { Workspace, WorkspaceRecipient } from './workspace';
             </div>
             @if (r.type === 'signer' && r.verificationMethod === 'sms') {
               <label class="flex flex-col gap-1 md:col-span-4">
-                <span class="text-caption text-ink-muted">{{ 'recipients.phone' | t }}</span>
+                <span class="text-label">{{ 'recipients.phone' | t }}</span>
                 <input
                   stInput
                   type="tel"
@@ -142,7 +142,7 @@ import type { Workspace, WorkspaceRecipient } from './workspace';
         (submit)="add($event)"
       >
         <label class="flex flex-col gap-1 md:col-span-2">
-          <span class="text-caption text-ink-muted">{{ 'recipients.type' | t }}</span>
+          <span class="text-label">{{ 'recipients.type' | t }}</span>
           <select
             stInput
             name="type"
@@ -154,7 +154,7 @@ import type { Workspace, WorkspaceRecipient } from './workspace';
           </select>
         </label>
         <label class="flex flex-col gap-1 md:col-span-3">
-          <span class="text-caption text-ink-muted">{{ 'recipients.name' | t }}</span>
+          <span class="text-label">{{ 'recipients.name' | t }}</span>
           <input
             stInput
             name="name"
@@ -166,7 +166,7 @@ import type { Workspace, WorkspaceRecipient } from './workspace';
           />
         </label>
         <label class="flex flex-col gap-1 md:col-span-3">
-          <span class="text-caption text-ink-muted">{{ 'recipients.email' | t }}</span>
+          <span class="text-label">{{ 'recipients.email' | t }}</span>
           <input
             stInput
             name="email"
@@ -179,11 +179,18 @@ import type { Workspace, WorkspaceRecipient } from './workspace';
           />
         </label>
         <label class="flex flex-col gap-1 md:col-span-2">
-          <span class="text-caption text-ink-muted">{{ 'recipients.phone' | t }}</span>
+          <span class="text-label">{{ 'recipients.phone' | t }}</span>
           <input stInput name="phone" type="tel" />
         </label>
         <div class="md:col-span-2">
-          <button stButton type="submit" class="w-full" [disabled]="full()" [loading]="adding()">
+          <button
+            stButton
+            variant="secondary"
+            type="submit"
+            class="w-full"
+            [disabled]="full()"
+            [loading]="adding()"
+          >
             {{ 'action.addRecipient' | t }}
           </button>
         </div>
