@@ -8,7 +8,7 @@ const tables = Object.values(schema).filter((v): v is PgTable => is(v, PgTable))
 const GLOBAL = new Set(['users', 'organizations']);
 
 describe('schema', () => {
-  it('defines every FRD-00 and FRD-04 entity', () => {
+  it('defines every FRD-00, FRD-04 and FRD-06 entity', () => {
     expect(tables.map((t) => getTableConfig(t).name).sort()).toEqual([
       'adopted_signatures',
       'api_keys',
@@ -22,6 +22,7 @@ describe('schema', () => {
       'memberships',
       'organizations',
       'recipients',
+      'sealing_jobs',
       'signer_sessions',
       'templates',
       'users',

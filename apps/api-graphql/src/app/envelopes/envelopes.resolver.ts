@@ -136,22 +136,37 @@ export class EnvelopesResolver {
     return this.lifecycle.sendIssues(actor, envelope.id);
   }
 
-  /** FR-03-050: the audit trail summary on the detail page. */
+  /**
+   * FR-03-050, FR-06-004: the full audit trail, oldest first, for those who
+   * manage the envelope (XR-04); other members who can see it get none.
+   */
   @ResolveField(() => [AuditEventModel], { complexity: 20 })
-  async auditTrail(@Parent() envelope: EnvelopeRow) {
+  async auditTrail(@Parent() envelope: EnvelopeRow, @CurrentActor() actor: Actor) {
+    if (!canManage(actor, envelope)) return [];
     const events = await this.audit.list(envelope.organizationId, envelope.id);
     return events.map((e) => {
       const payload = (e.payload ?? {}) as Record<string, unknown>;
+      const who = e.actor as { kind?: string; name?: string };
       return {
         id: e.id,
         type: e.type,
         occurredAt: e.occurredAt,
-        actorKind: (e.actor as { kind?: string }).kind ?? 'system',
+        actorKind: who.kind ?? 'system',
+        actorName: typeof who.name === 'string' ? who.name : null,
+        ip: e.ip,
+        userAgent: e.userAgent,
         recipientId: typeof payload['recipientId'] === 'string' ? payload['recipientId'] : null,
         payloadJson: JSON.stringify(payload),
         hash: e.hash,
       };
     });
+  }
+
+  /** FR-06-005: whether the stored events still chain; null for those who cannot see the trail. */
+  @ResolveField(() => Boolean, { nullable: true, complexity: 20 })
+  async auditChainValid(@Parent() envelope: EnvelopeRow, @CurrentActor() actor: Actor) {
+    if (!canManage(actor, envelope)) return null;
+    return (await this.audit.verify(envelope.organizationId, envelope.id)).valid;
   }
 
   @ResolveField(() => [DocumentModel], { complexity: 10 })

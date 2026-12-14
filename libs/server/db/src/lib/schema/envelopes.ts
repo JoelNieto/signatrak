@@ -91,6 +91,8 @@ export const documents = pgTable(
     contentHash: text('content_hash'),
     /** SHA-256 hex at send (FR-03-041). */
     hashAtSend: text('hash_at_send'),
+    /** FRD-06 (FR-06-011): SHA-256 hex of the document with its fields flattened, before joining. */
+    completedSha256: text('completed_sha256'),
     hasExistingSignatures: boolean('has_existing_signatures').notNull().default(false),
     processedAt: ts('processed_at'),
     ...timestamps,

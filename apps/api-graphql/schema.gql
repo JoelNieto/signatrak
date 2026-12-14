@@ -6,8 +6,12 @@
 type AuditEvent {
   """member, signer, api or system"""
   actorKind: String!
+
+  """Who acted, when a person did (FR-06-004)"""
+  actorName: String
   hash: String!
   id: ID!
+  ip: String
   occurredAt: DateTime!
 
   """Event details as JSON"""
@@ -16,6 +20,9 @@ type AuditEvent {
   """The recipient the event is about, if any"""
   recipientId: ID
   type: String!
+
+  """Browser or device of the actor"""
+  userAgent: String
 }
 
 input CorrectRecipientInput {
@@ -53,6 +60,7 @@ type Document {
 
 type Envelope {
   allowedActions: [SenderAction!]!
+  auditChainValid: Boolean
   auditTrail: [AuditEvent!]!
   canSign: Boolean!
   completedAt: DateTime

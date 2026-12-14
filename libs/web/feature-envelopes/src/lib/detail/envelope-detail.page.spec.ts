@@ -74,17 +74,24 @@ const envelope = {
       id: 'a1',
       type: 'envelope.sent',
       occurredAt: '2026-12-13T02:05:00Z',
-      actorKind: 'user',
+      actorKind: 'member',
+      actorName: 'Marta Ríos',
+      ip: '190.0.0.10',
+      userAgent: 'Mozilla/5.0 (Macintosh)',
       recipientId: null,
     },
     {
       id: 'a2',
       type: 'recipient.signed',
       occurredAt: '2026-12-13T02:12:00Z',
-      actorKind: 'recipient',
+      actorKind: 'signer',
+      actorName: null,
+      ip: '200.1.2.3',
+      userAgent: 'Mozilla/5.0 (Android)',
       recipientId: 'r1',
     },
   ],
+  auditChainValid: true,
 };
 
 describe('EnvelopeDetailPage', () => {
@@ -142,6 +149,22 @@ describe('EnvelopeDetailPage', () => {
     expect(text).toContain('Luis Gómez');
     expect(text).toContain('Firmado');
     expect(TestBed.inject(EnvelopeLiveUpdates).watch).toHaveBeenCalledWith('e1', expect.anything());
+  });
+
+  it('FR-06-004: lists the audit trail newest first with actor, UTC time, IP and device', async () => {
+    const fixture = await render();
+    const host = fixture.nativeElement as HTMLElement;
+    const events = [...host.querySelectorAll('[data-audit-event]')].map(
+      (li) => li.textContent ?? '',
+    );
+    expect(events).toHaveLength(2);
+    expect(events[0]).toContain('Documento firmado');
+    expect(events[0]).toContain('Ana Pérez');
+    expect(events[0]).toContain('13/12/2026 02:12 UTC');
+    expect(events[0]).toContain('IP 200.1.2.3');
+    expect(events[1]).toContain('Marta Ríos');
+    expect(events[1]).toContain('12/12/2026 21:05');
+    expect(host.textContent).toContain('Registro íntegro');
   });
 
   it('BR-03-09: offers Recordar only to signers who have not finished', async () => {

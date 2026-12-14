@@ -5,6 +5,7 @@ import {
   MEMBER_ROLES,
   RECIPIENT_STATUSES,
   RECIPIENT_TYPES,
+  SEALING_JOB_STATUSES,
   SIGNATURE_KINDS,
   SIGNATURE_METHODS,
   SIGNER_SESSION_METHODS,
@@ -20,3 +21,4 @@ export const memberRole = pgEnum('member_role', MEMBER_ROLES);
 export const signatureKind = pgEnum('signature_kind', SIGNATURE_KINDS);
 export const signatureMethod = pgEnum('signature_method', SIGNATURE_METHODS);
 export const signerSessionMethod = pgEnum('signer_session_method', SIGNER_SESSION_METHODS);
+export const sealingJobStatus = pgEnum('sealing_job_status', SEALING_JOB_STATUSES);

@@ -1,5 +1,5 @@
 /**
- * Audit event types emitted by FRD-03 and FRD-04 ("Audit events and notifications").
+ * Audit event types emitted by FRD-03, FRD-04 and FRD-06 ("Audit events and notifications").
  */
 export const ENVELOPE_AUDIT_EVENTS = [
   'envelope.created',
@@ -22,5 +22,8 @@ export const ENVELOPE_AUDIT_EVENTS = [
   'recipient.signed',
   'recipient.declined',
   'envelope.completed',
+  // FRD-06 sealing
+  'envelope.sealed',
+  'envelope.seal_failed',
 ] as const;
 export type EnvelopeAuditEvent = (typeof ENVELOPE_AUDIT_EVENTS)[number];
