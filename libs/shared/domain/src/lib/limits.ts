@@ -53,6 +53,17 @@ export const LIMITS = {
   /** BR-04-10 */
   declineReasonMinLength: 5,
   declineReasonMaxLength: 500,
+  /* FRD-02: organizations */
+  /** FR-02-001 */
+  maxInvitesPerRequest: 20,
+  invitationValidityDays: 7,
+  /** BR-02-05 */
+  invitationEmailsPerOrganizationPerDay: 50,
+  maxInvitationResends: 3,
+  /** FR-02-021: the organization default is narrower than what a sender may pick. */
+  maxOrganizationReminderIntervalDays: 14,
+  maxOrganizationNameLength: 120,
+  maxMemberSearchLength: 100,
 } as const;
 
 /** Display and business time zone (XR-02). Panama has no DST: always UTC-05:00. */

@@ -18,6 +18,8 @@ export interface SignedInUser {
   userId: string;
   sessionId: string;
   activeOrganizationId: string | null;
+  /** When the session was created, for fresh-session checks (BR-01-07). */
+  signedInAt: Date;
 }
 
 function toHeaders(headers: RequestHeaders): Headers {
@@ -55,6 +57,7 @@ export class BetterAuthSessions extends SessionAuthenticator {
     return {
       userId: session.userId,
       sessionId: session.id,
+      signedInAt: new Date(session.createdAt),
       activeOrganizationId:
         (session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null,
     };

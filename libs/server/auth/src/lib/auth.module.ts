@@ -1,18 +1,22 @@
 import { Global, Module } from '@nestjs/common';
+import { AuditModule } from '@signatrak/server/audit';
 import { DATABASE, SERVER_ENV, SessionAuthenticator, type ServerEnv } from '@signatrak/server/core';
 import type { Database } from '@signatrak/server/db';
 import { AccountEmails, emailTransportFor } from './account-emails';
 import { AccountService } from './account.service';
 import { createAuth } from './auth';
+import { InvitationAcceptance } from './organizations/invitation-acceptance';
+import { OrganizationService } from './organizations/organization.service';
 import { BetterAuthSessions } from './sessions';
 import { BETTER_AUTH } from './tokens';
 
 /**
- * FRD-01: Better Auth and the session-based `SessionAuthenticator` that
+ * FRD-01, FRD-02: Better Auth and the session-based `SessionAuthenticator` that
  * `ActorGuard` uses. Global so the guard in CoreModule can see it.
  */
 @Global()
 @Module({
+  imports: [AuditModule],
   providers: [
     {
       provide: AccountEmails,
@@ -27,8 +31,18 @@ import { BETTER_AUTH } from './tokens';
     },
     BetterAuthSessions,
     AccountService,
+    OrganizationService,
+    InvitationAcceptance,
     { provide: SessionAuthenticator, useExisting: BetterAuthSessions },
   ],
-  exports: [BETTER_AUTH, BetterAuthSessions, AccountService, SessionAuthenticator, AccountEmails],
+  exports: [
+    BETTER_AUTH,
+    BetterAuthSessions,
+    AccountService,
+    OrganizationService,
+    InvitationAcceptance,
+    SessionAuthenticator,
+    AccountEmails,
+  ],
 })
 export class AuthModule {}
