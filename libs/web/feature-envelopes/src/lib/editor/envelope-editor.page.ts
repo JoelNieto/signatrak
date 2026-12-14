@@ -6,7 +6,13 @@ import {
   EnvelopeCommands,
   EnvelopeWorkspaceQueries,
 } from '@signatrak/web/data-access';
-import { ButtonDirective, InputDirective, TranslatePipe } from '@signatrak/web/ui';
+import {
+  ButtonDirective,
+  IconComponent,
+  InputDirective,
+  StatusBadge,
+  TranslatePipe,
+} from '@signatrak/web/ui';
 import { translate, type MessageKey } from '@signatrak/shared/i18n';
 import { DocumentsStep } from './documents-step';
 import { RecipientsStep } from './recipients-step';
@@ -32,6 +38,8 @@ const STEP_LABELS: Record<Step, MessageKey> = {
     RouterLink,
     ButtonDirective,
     InputDirective,
+    IconComponent,
+    StatusBadge,
     TranslatePipe,
     DocumentsStep,
     RecipientsStep,
@@ -39,7 +47,7 @@ const STEP_LABELS: Record<Step, MessageKey> = {
     ReviewStep,
   ],
   template: `
-    <div class="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
+    <div class="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6">
       @if (workspace.isPending()) {
         <p class="text-ink-muted" role="status">{{ 'editor.loading' | t }}</p>
       } @else if (workspace.isError()) {
@@ -58,18 +66,21 @@ const STEP_LABELS: Record<Step, MessageKey> = {
             </a>
           </div>
         } @else {
-          <header class="flex flex-col gap-4">
-            <label class="flex max-w-xl flex-col gap-1">
+          <header class="flex flex-col gap-4 border-b border-line pb-4">
+            <label class="flex max-w-2xl flex-col gap-1">
               <span class="text-label">{{ 'editor.titleLabel' | t }}</span>
-              <input
-                stInput
-                class="text-heading-md"
-                [value]="env.title"
-                (change)="saveTitle($event)"
-                maxlength="200"
-              />
+              <span class="flex items-center gap-3">
+                <input
+                  stInput
+                  class="text-heading-md"
+                  [value]="env.title"
+                  (change)="saveTitle($event)"
+                  maxlength="200"
+                />
+                <st-status-badge [status]="env.status" />
+              </span>
             </label>
-            <nav [attr.aria-label]="'stepper.documents' | t">
+            <nav [attr.aria-label]="'editor.steps' | t">
               <ol class="flex flex-wrap gap-2">
                 @for (s of steps; track s; let i = $index) {
                   <li>
@@ -84,6 +95,10 @@ const STEP_LABELS: Record<Step, MessageKey> = {
                       [queryParams]="{ paso: s }"
                       [attr.aria-current]="s === current() ? 'step' : null"
                     >
+                      <!-- Steps before the current one show a check, as in the design. -->
+                      @if (i < index()) {
+                        <st-icon name="check" [size]="16" class="text-success" />
+                      }
                       <span aria-hidden="true">{{ i + 1 }}</span>
                       {{ labels[s] | t }}
                     </a>
@@ -113,7 +128,9 @@ const STEP_LABELS: Record<Step, MessageKey> = {
             }
           </main>
 
-          <footer class="flex flex-wrap justify-between gap-3 border-t border-line pt-6">
+          <footer
+            class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6"
+          >
             <button
               stButton
               variant="secondary"
@@ -123,10 +140,15 @@ const STEP_LABELS: Record<Step, MessageKey> = {
             >
               {{ 'action.back' | t }}
             </button>
+            <span class="text-body-sm text-ink-muted">
+              {{ 'editor.step' | t: { n: index() + 1, total: steps.length } }}
+            </span>
             @if (index() < steps.length - 1) {
               <button stButton type="button" (click)="go(steps[index() + 1])">
                 {{ 'action.continue' | t }}
               </button>
+            } @else {
+              <span></span>
             }
           </footer>
         }

@@ -9,7 +9,14 @@ import {
   signal,
 } from '@angular/core';
 import { describeError, EnvelopeCommands } from '@signatrak/web/data-access';
-import { ButtonDirective, InputDirective, signerTone, TranslatePipe } from '@signatrak/web/ui';
+import {
+  ButtonDirective,
+  IconComponent,
+  type IconName,
+  InputDirective,
+  signerTone,
+  TranslatePipe,
+} from '@signatrak/web/ui';
 import { FIELD_TYPES, type FieldType } from '@signatrak/shared/domain';
 import { translate, type MessageKey } from '@signatrak/shared/i18n';
 import {
@@ -31,6 +38,16 @@ const BASE_PAGE_PX = 720;
 const SAVE_DELAY_MS = 500;
 const DRAG_TYPE = 'application/x-signatrak-field';
 
+/** Palette icons (FR-03-020). */
+const TYPE_ICONS: Record<FieldType, IconName> = {
+  signature: 'pen',
+  initials: 'type',
+  name: 'user',
+  date_signed: 'calendar',
+  text: 'textbox',
+  checkbox: 'checkbox',
+};
+
 interface Gesture {
   key: string;
   mode: 'move' | 'resize';
@@ -50,7 +67,7 @@ interface Gesture {
 @Component({
   selector: 'st-fields-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonDirective, InputDirective, TranslatePipe, PageImage],
+  imports: [ButtonDirective, IconComponent, InputDirective, TranslatePipe, PageImage],
   host: { '(window:keydown)': 'onKey($event)' },
   template: `
     <!-- FR-03-027: the editor needs a tablet or larger. -->
@@ -58,8 +75,14 @@ interface Gesture {
       {{ 'editor.phoneOnly' | t }}
     </p>
 
-    <div class="hidden gap-6 md:flex">
-      <aside class="flex w-64 shrink-0 flex-col gap-6 self-start md:sticky md:top-4">
+    <!--
+      Three panes, as in the design: signers and palette | pages | selected field.
+      On tablets the selected-field pane moves under the palette so the page keeps its width.
+    -->
+    <div
+      class="hidden overflow-hidden rounded-lg border border-line md:grid md:grid-cols-[16rem_minmax(0,1fr)] lg:grid-cols-[16rem_minmax(0,1fr)_19rem]"
+    >
+      <aside class="flex flex-col gap-6 border-r border-line p-6">
         @if (signers().length === 0) {
           <p class="text-body-sm text-ink-muted">{{ 'fields.noSigners' | t }}</p>
         } @else {
@@ -67,11 +90,11 @@ interface Gesture {
             <legend class="mb-2 text-label">{{ 'fields.signerFor' | t }}</legend>
             @for (s of signers(); track s.id; let i = $index) {
               <label
-                class="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-body-sm focus-ring-within"
+                class="flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-body-sm focus-ring-within"
                 [class]="
                   s.id === signerId()
                     ? tone(s.colour).border + ' ' + tone(s.colour).fill
-                    : 'border-line'
+                    : 'border-line-control'
                 "
               >
                 <input
@@ -87,7 +110,12 @@ interface Gesture {
                   aria-hidden="true"
                   >{{ i + 1 }}</span
                 >
-                <span class="truncate">{{ s.name }}</span>
+                <span class="flex min-w-0 flex-col">
+                  <span class="truncate font-medium text-ink">{{ s.name }}</span>
+                  <span class="text-caption text-ink-muted">
+                    {{ 'fields.signerNumber' | t: { n: i + 1 } }} · {{ countLabel(s.id) }}
+                  </span>
+                </span>
               </label>
             }
           </fieldset>
@@ -99,118 +127,68 @@ interface Gesture {
                 <button
                   type="button"
                   draggable="true"
-                  class="h-10 rounded-md border px-2 text-label focus-ring"
+                  class="flex h-11 items-center gap-2 rounded-sm border px-2 text-left text-body-sm focus-ring"
                   [class]="
                     tool() === type
                       ? 'border-brand bg-brand-subtle text-brand'
-                      : 'border-line-control hover:bg-surface-raised'
+                      : 'border-line-control bg-surface text-ink hover:bg-surface-raised'
                   "
                   [attr.aria-pressed]="tool() === type"
                   (click)="tool.set(tool() === type ? null : type)"
                   (dragstart)="onPaletteDrag($event, type)"
                 >
-                  {{ typeLabel(type) }}
+                  <st-icon [name]="typeIcons[type]" />
+                  <span class="min-w-0 leading-tight">{{ typeLabel(type) }}</span>
                 </button>
               }
             </div>
             <p class="text-caption text-ink-muted">{{ 'fields.placeHint' | t }}</p>
           </div>
         }
+      </aside>
 
-        @if (selected(); as f) {
-          <div class="flex flex-col gap-3 rounded-lg border border-line p-4">
-            <h2 class="text-label">{{ 'fields.selected' | t }} · {{ typeLabel(f.type) }}</h2>
-            @if (f.type === 'name' || f.type === 'date_signed') {
-              <p class="text-caption text-ink-muted">{{ 'fields.autoFilled' | t }}</p>
-            } @else {
-              <label class="flex items-center gap-2 text-body-sm">
-                <input
-                  type="checkbox"
-                  class="size-5 accent-brand"
-                  [checked]="f.required"
-                  (change)="update(f.key, { required: $any($event.target).checked })"
-                />
-                {{ 'fields.required' | t }}
-              </label>
-            }
-            @if (f.type === 'text') {
-              <label class="flex flex-col gap-1 text-body-sm">
-                {{ 'fields.label' | t }}
-                <input
-                  stInput
-                  maxlength="100"
-                  [value]="f.label ?? ''"
-                  (change)="update(f.key, { label: $any($event.target).value })"
-                />
-              </label>
-              <label class="flex flex-col gap-1 text-body-sm">
-                {{ 'fields.placeholder' | t }}
-                <input
-                  stInput
-                  maxlength="100"
-                  [value]="f.placeholder ?? ''"
-                  (change)="update(f.key, { placeholder: $any($event.target).value || null })"
-                />
-              </label>
-              <label class="flex flex-col gap-1 text-body-sm">
-                {{ 'fields.maxLength' | t }}
-                <input
-                  stInput
-                  type="number"
-                  min="1"
-                  max="500"
-                  [value]="f.maxLength ?? ''"
-                  (change)="update(f.key, { maxLength: +$any($event.target).value || null })"
-                />
-              </label>
-            }
-            <div class="flex flex-wrap gap-2">
-              <button stButton variant="secondary" size="sm" type="button" (click)="duplicate(f)">
-                {{ 'action.duplicateField' | t }}
-              </button>
-              @if (f.type === 'initials') {
-                <button
-                  stButton
-                  variant="secondary"
-                  size="sm"
-                  type="button"
-                  (click)="addToAllPages(f)"
-                >
-                  {{ 'action.addToAllPages' | t }}
-                </button>
-              }
-              <button stButton variant="quiet" size="sm" type="button" (click)="remove(f.key)">
-                {{ 'action.deleteField' | t }}
-              </button>
-            </div>
+      <div class="flex min-w-0 flex-col bg-surface-sunken md:row-span-2 lg:row-span-1">
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2"
+        >
+          <div class="flex items-center gap-1">
+            <button
+              stButton
+              variant="quiet"
+              size="sm"
+              type="button"
+              [disabled]="!canUndo()"
+              (click)="undo()"
+            >
+              <st-icon name="undo" [size]="16" />
+              {{ 'action.undo' | t }}
+            </button>
+            <button
+              stButton
+              variant="quiet"
+              size="sm"
+              type="button"
+              [disabled]="!canRedo()"
+              (click)="redo()"
+            >
+              <st-icon name="redo" [size]="16" />
+              {{ 'action.redo' | t }}
+            </button>
           </div>
-        }
-
-        <div class="flex flex-wrap items-center gap-2">
-          <button
-            stButton
-            variant="secondary"
-            size="sm"
-            type="button"
-            [disabled]="!canUndo()"
-            (click)="undo()"
+          <p
+            class="flex items-center gap-1 text-body-sm"
+            [class]="saveError() ? 'text-danger' : 'text-ink-muted'"
+            aria-live="polite"
           >
-            {{ 'action.undo' | t }}
-          </button>
-          <button
-            stButton
-            variant="secondary"
-            size="sm"
-            type="button"
-            [disabled]="!canRedo()"
-            (click)="redo()"
-          >
-            {{ 'action.redo' | t }}
-          </button>
-          <label class="ml-auto flex items-center gap-2 text-body-sm">
+            @if (!saveError() && !saving() && !dirty()) {
+              <st-icon name="check" [size]="16" />
+            }
+            {{ saveStatus() }}
+          </p>
+          <label class="flex items-center gap-2 text-body-sm text-ink-muted">
             {{ 'fields.zoom' | t }}
             <select
-              class="h-9 rounded-sm border border-line-control bg-surface px-2"
+              class="h-9 rounded-sm border border-line-control bg-surface px-2 text-ink"
               (change)="zoom.set(+$any($event.target).value)"
             >
               @for (z of zooms; track z) {
@@ -220,74 +198,159 @@ interface Gesture {
             </select>
           </label>
         </div>
-        <p
-          class="text-caption"
-          [class]="saveError() ? 'text-danger' : 'text-ink-muted'"
-          aria-live="polite"
-        >
-          {{ saveStatus() }}
-        </p>
-      </aside>
 
-      <div class="flex min-w-0 flex-1 flex-col items-center gap-8 overflow-x-auto">
-        @for (doc of envelope().documents; track doc.id) {
-          <section class="flex flex-col items-center gap-4">
-            <h2 class="self-start text-label">{{ doc.name }}</h2>
-            @for (page of doc.pages ?? []; track $index; let n = $index) {
-              <div
-                data-page
-                role="group"
-                class="relative border border-line bg-surface"
-                [class.cursor-crosshair]="!!tool()"
-                [style.width.px]="pageWidthPx(page)"
-                [style.aspect-ratio]="page.width + ' / ' + page.height"
-                [attr.aria-label]="'fields.page' | t: { n: n + 1, total: doc.pageCount ?? 0 }"
-                [attr.tabindex]="tool() ? 0 : null"
-                (click)="onPageClick($event, doc, n + 1)"
-                (keydown.enter)="onPageEnter($event, doc, n + 1)"
-                (dragover)="$event.preventDefault()"
-                (drop)="onDrop($event, doc, n + 1)"
-              >
-                <st-page-image [documentId]="doc.id" [page]="n + 1" />
-                @for (f of fieldsOn(doc.id, n + 1); track f.key) {
-                  <button
-                    type="button"
-                    class="absolute flex items-start justify-between gap-1 overflow-hidden rounded-sm border-2 px-1 text-left text-caption focus-ring"
-                    [class]="fieldClasses(f)"
-                    [style.left.%]="(f.x / page.width) * 100"
-                    [style.top.%]="(f.y / page.height) * 100"
-                    [style.width.%]="(f.width / page.width) * 100"
-                    [style.height.%]="(f.height / page.height) * 100"
-                    [attr.aria-label]="fieldLabel(f)"
-                    [attr.aria-pressed]="selectedKey() === f.key"
-                    (click)="$event.stopPropagation(); selectedKey.set(f.key)"
-                    (pointerdown)="startGesture($event, f, 'move', page)"
-                  >
-                    <span class="truncate"
-                      >{{ typeLabel(f.type) }}{{ f.required ? '' : ' ?' }}</span
+        <!-- The pages scroll inside the workspace, so the palette and the selected field stay in view. -->
+        <div
+          class="flex max-h-[calc(100vh-14rem)] min-h-[32rem] flex-col items-center gap-8 overflow-auto p-6"
+        >
+          @for (doc of envelope().documents; track doc.id) {
+            <section class="flex flex-col items-center gap-4">
+              <h2 class="self-start text-label text-ink-muted">{{ doc.name }}</h2>
+              @for (page of doc.pages ?? []; track $index; let n = $index) {
+                <div
+                  data-page
+                  role="group"
+                  class="relative border border-line bg-surface"
+                  [class.cursor-crosshair]="!!tool()"
+                  [style.width.px]="pageWidthPx(page)"
+                  [style.aspect-ratio]="page.width + ' / ' + page.height"
+                  [attr.aria-label]="'fields.page' | t: { n: n + 1, total: doc.pageCount ?? 0 }"
+                  [attr.tabindex]="tool() ? 0 : null"
+                  (click)="onPageClick($event, doc, n + 1)"
+                  (keydown.enter)="onPageEnter($event, doc, n + 1)"
+                  (dragover)="$event.preventDefault()"
+                  (drop)="onDrop($event, doc, n + 1)"
+                >
+                  <st-page-image [documentId]="doc.id" [page]="n + 1" />
+                  @for (f of fieldsOn(doc.id, n + 1); track f.key) {
+                    <button
+                      type="button"
+                      class="absolute flex items-start justify-between gap-1 overflow-hidden rounded-sm border-2 px-1 text-left text-caption focus-ring"
+                      [class]="fieldClasses(f)"
+                      [style.left.%]="(f.x / page.width) * 100"
+                      [style.top.%]="(f.y / page.height) * 100"
+                      [style.width.%]="(f.width / page.width) * 100"
+                      [style.height.%]="(f.height / page.height) * 100"
+                      [attr.aria-label]="fieldLabel(f)"
+                      [attr.aria-pressed]="selectedKey() === f.key"
+                      (click)="$event.stopPropagation(); selectedKey.set(f.key)"
+                      (pointerdown)="startGesture($event, f, 'move', page)"
                     >
-                    <span
-                      class="inline-flex size-4 shrink-0 items-center justify-center rounded-pill text-[10px]"
-                      [class]="tone(colourOf(f.recipientId)).badge"
-                      aria-hidden="true"
-                      >{{ signerNumber(f.recipientId) }}</span
-                    >
-                    @if (selectedKey() === f.key) {
+                      <span class="truncate"
+                        >{{ typeLabel(f.type) }}{{ f.required ? '' : ' ?' }}</span
+                      >
                       <span
-                        class="absolute right-0 bottom-0 size-3 cursor-se-resize bg-ink"
+                        class="inline-flex size-4 shrink-0 items-center justify-center rounded-pill text-[10px]"
+                        [class]="tone(colourOf(f.recipientId)).badge"
                         aria-hidden="true"
-                        (pointerdown)="
-                          $event.stopPropagation(); startGesture($event, f, 'resize', page)
-                        "
-                      ></span>
-                    }
-                  </button>
-                }
-              </div>
-            }
-          </section>
-        }
+                        >{{ signerNumber(f.recipientId) }}</span
+                      >
+                      @if (selectedKey() === f.key) {
+                        <span
+                          class="absolute right-0 bottom-0 size-3 cursor-se-resize bg-ink"
+                          aria-hidden="true"
+                          (pointerdown)="
+                            $event.stopPropagation(); startGesture($event, f, 'resize', page)
+                          "
+                        ></span>
+                      }
+                    </button>
+                  }
+                </div>
+              }
+            </section>
+          }
+        </div>
       </div>
+
+      <aside
+        class="flex flex-col gap-5 border-t border-r border-line p-6 md:col-start-1 md:row-start-2 lg:col-start-3 lg:row-start-1 lg:border-t-0 lg:border-r-0 lg:border-l"
+        [attr.aria-label]="'fields.selected' | t"
+      >
+        @if (selected(); as f) {
+          <div class="flex flex-col gap-1">
+            <h2 class="text-heading-md">{{ 'fields.selected' | t }}</h2>
+            <p class="text-body-sm text-ink-muted">
+              {{ typeLabel(f.type) }} · {{ signerName(f.recipientId) }}
+            </p>
+          </div>
+          @if (f.type === 'name' || f.type === 'date_signed') {
+            <p class="text-body-sm text-ink-muted">{{ 'fields.autoFilled' | t }}</p>
+          } @else {
+            <label class="flex items-center gap-2 text-body-sm">
+              <input
+                type="checkbox"
+                class="size-5 accent-brand"
+                [checked]="f.required"
+                (change)="update(f.key, { required: $any($event.target).checked })"
+              />
+              {{ 'fields.required' | t }}
+            </label>
+          }
+          @if (f.type === 'text') {
+            <label class="flex flex-col gap-1 text-label">
+              {{ 'fields.label' | t }}
+              <input
+                stInput
+                maxlength="100"
+                [value]="f.label ?? ''"
+                (change)="update(f.key, { label: $any($event.target).value })"
+              />
+            </label>
+            <label class="flex flex-col gap-1 text-label">
+              {{ 'fields.placeholder' | t }}
+              <input
+                stInput
+                maxlength="100"
+                [value]="f.placeholder ?? ''"
+                (change)="update(f.key, { placeholder: $any($event.target).value || null })"
+              />
+            </label>
+            <label class="flex flex-col gap-1 text-label">
+              {{ 'fields.maxLength' | t }}
+              <input
+                stInput
+                type="number"
+                min="1"
+                max="500"
+                [value]="f.maxLength ?? ''"
+                (change)="update(f.key, { maxLength: +$any($event.target).value || null })"
+              />
+            </label>
+          }
+          <p class="rounded-sm bg-surface-raised px-3 py-2 text-code text-ink-muted">
+            {{
+              'fields.position'
+                | t: { page: f.page, width: round(f.width), height: round(f.height) }
+            }}
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button stButton variant="secondary" size="sm" type="button" (click)="duplicate(f)">
+              {{ 'action.duplicateField' | t }}
+            </button>
+            @if (f.type === 'initials') {
+              <button
+                stButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="addToAllPages(f)"
+              >
+                {{ 'action.addToAllPages' | t }}
+              </button>
+            }
+          </div>
+          <div class="mt-auto">
+            <button stButton variant="danger" size="sm" type="button" (click)="remove(f.key)">
+              <st-icon name="x" [size]="16" />
+              {{ 'action.deleteField' | t }}
+            </button>
+          </div>
+        } @else {
+          <h2 class="text-heading-md">{{ 'fields.selected' | t }}</h2>
+          <p class="text-body-sm text-ink-muted">{{ 'fields.noneSelected' | t }}</p>
+        }
+      </aside>
     </div>
   `,
 })
@@ -295,6 +358,7 @@ export class FieldsStep implements OnInit {
   readonly envelope = input.required<Workspace>();
 
   protected readonly fieldTypes = FIELD_TYPES;
+  protected readonly typeIcons = TYPE_ICONS;
   protected readonly zooms = ZOOMS;
   protected readonly zoom = signal<number>(100);
   protected readonly tool = signal<FieldType | null>(null);
@@ -305,7 +369,7 @@ export class FieldsStep implements OnInit {
   protected readonly canRedo = signal(false);
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
-  private readonly dirty = signal(false);
+  protected readonly dirty = signal(false);
 
   private readonly commands = inject(EnvelopeCommands);
   private history = new FieldHistory([]);
@@ -365,6 +429,16 @@ export class FieldsStep implements OnInit {
   }
   protected signerNumber(recipientId: string): number {
     return this.signers().findIndex((s) => s.id === recipientId) + 1;
+  }
+  protected signerName(recipientId: string): string {
+    return this.signers().find((s) => s.id === recipientId)?.name ?? '';
+  }
+  protected countLabel(recipientId: string): string {
+    const n = this.fields().filter((f) => f.recipientId === recipientId).length;
+    return n === 1 ? translate('fields.countOne') : translate('fields.count', { n });
+  }
+  protected round(value: number): number {
+    return Math.round(value);
   }
   protected typeLabel(type: FieldType): string {
     return translate(`field.type.${type}` as MessageKey);
