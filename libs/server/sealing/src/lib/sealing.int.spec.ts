@@ -49,7 +49,9 @@ const storage = {
     `https://s3.test/${key}?name=${encodeURIComponent(name ?? '')}`,
 } as unknown as StorageService;
 const sent: EnvelopeNotification[] = [];
-const notifier = { send: async (n: readonly EnvelopeNotification[]) => void sent.push(...n) };
+const notifier = {
+  enqueue: async (_tx: unknown, n: readonly EnvelopeNotification[]) => void sent.push(...n),
+};
 const logoSvg = readFileSync(
   join(__dirname, '../../../../../apps/web/public/logos/signatrak-horizontal-color.svg'),
   'utf8',

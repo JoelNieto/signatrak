@@ -3,6 +3,8 @@ import {
   ENVELOPE_STATUSES,
   FIELD_TYPES,
   MEMBER_ROLES,
+  NOTIFICATION_CHANNELS,
+  NOTIFICATION_STATUSES,
   RECIPIENT_STATUSES,
   RECIPIENT_TYPES,
   SEALING_JOB_STATUSES,
@@ -22,3 +24,5 @@ export const signatureKind = pgEnum('signature_kind', SIGNATURE_KINDS);
 export const signatureMethod = pgEnum('signature_method', SIGNATURE_METHODS);
 export const signerSessionMethod = pgEnum('signer_session_method', SIGNER_SESSION_METHODS);
 export const sealingJobStatus = pgEnum('sealing_job_status', SEALING_JOB_STATUSES);
+export const notificationStatus = pgEnum('notification_status', NOTIFICATION_STATUSES);
+export const notificationChannel = pgEnum('notification_channel', NOTIFICATION_CHANNELS);

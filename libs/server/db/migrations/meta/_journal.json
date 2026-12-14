@@ -43,6 +43,13 @@
       "when": 1797217703289,
       "tag": "0005_organizations-invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797222660332,
+      "tag": "0006_notifications-outbox",
+      "breakpoints": true
     }
   ]
 }

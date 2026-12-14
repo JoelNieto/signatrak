@@ -18,7 +18,8 @@ import {
 } from '@signatrak/server/db';
 import { connectTestDatabase, createTenant, type Tenant } from '@signatrak/server/db/testing';
 import type { EnvelopeStatus, MemberRole } from '@signatrak/shared/domain';
-import { AccountEmails, LogTransport } from '../account-emails';
+import { LogTransport } from '@signatrak/server/notifications';
+import { AccountEmails } from '../account-emails';
 import { createAuth, type Auth } from '../auth';
 import { BetterAuthSessions } from '../sessions';
 import { InvitationAcceptance } from './invitation-acceptance';

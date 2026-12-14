@@ -1,9 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import type { Transaction } from '@signatrak/server/db';
 
 /**
- * Outgoing notifications (FRD-07, not yet specified). Envelope services queue
- * these and dispatch them only after their transaction commits, so a rolled-back
- * change never emails anyone.
+ * Outgoing notifications (FRD-07). Envelope services hand these to the
+ * `Notifier` inside the transaction of the change that caused them
+ * (FR-07-001), so a rolled-back change never emails anyone and a committed one
+ * is never lost.
  */
 export type EnvelopeNotification =
   | {
@@ -63,39 +64,40 @@ export type EnvelopeNotification =
       kind: 'envelope_completed';
       envelopeId: string;
       envelopeTitle: string;
-      to: { name: string; email: string };
+      /** A recipient's id lets the email carry their link to download the copy (FR-07-031). */
+      to: { name: string; email: string; recipientId?: string };
       audience: 'sender' | 'recipient';
     }
   | {
       kind: 'expired' | 'expiring_soon';
       envelopeId: string;
       envelopeTitle: string;
-      to: { name: string; email: string };
+      expiresAt: Date | null;
+      /** A signer's id lets the expiring-soon email carry their link. */
+      to: { name: string; email: string; recipientId?: string };
       audience: 'sender' | 'signer';
     };
 
+/**
+ * Queues notifications in the caller's transaction (FR-07-001). Sending happens
+ * later, in the notifications worker, with retries (FR-07-003).
+ */
 export abstract class Notifier {
-  abstract send(notifications: readonly EnvelopeNotification[]): Promise<void>;
+  abstract enqueue(tx: Transaction, notifications: readonly EnvelopeNotification[]): Promise<void>;
 }
 
 /**
- * Stand-in until FRD-07: logs each notification. Outside production it also
- * logs signing links and one-time codes, so a developer can go through the
- * signer ceremony locally. In production neither is ever logged (BR-04-04).
+ * Runs `work` in a transaction and queues whatever it pushed to `outbox` before
+ * the transaction commits (FR-07-001).
  */
-@Injectable()
-export class LoggingNotifier extends Notifier {
-  private readonly logger = new Logger('Notifier');
-  constructor(private readonly showLinks = process.env['NODE_ENV'] !== 'production') {
-    super();
-  }
-
-  async send(notifications: readonly EnvelopeNotification[]): Promise<void> {
-    for (const n of notifications) {
-      const link = 'signingUrl' in n && this.showLinks ? ` ${n.signingUrl}` : '';
-      const code = n.kind === 'verification_code' && this.showLinks ? ` código ${n.code}` : '';
-      const to = n.kind === 'verification_code' && n.channel === 'sms' ? n.to.phone : n.to.email;
-      this.logger.log(`${n.kind} → ${to} (${n.envelopeTitle})${link}${code}`);
-    }
-  }
+export function queueingNotifications<T>(
+  notifier: Notifier,
+  outbox: EnvelopeNotification[],
+  work: (tx: Transaction) => Promise<T>,
+): (tx: Transaction) => Promise<T> {
+  return async (tx) => {
+    const result = await work(tx);
+    if (outbox.length > 0) await notifier.enqueue(tx, outbox);
+    return result;
+  };
 }

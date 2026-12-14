@@ -24,6 +24,7 @@ import { AuditModule } from '@signatrak/server/audit';
 import { EnvelopeEvents } from './envelopes/envelope-events';
 import { EnvelopeScheduler } from './jobs/envelope-scheduler';
 import { SealingModule } from '@signatrak/server/sealing';
+import { NotificationsModule } from '@signatrak/server/notifications';
 import { SealingScheduler } from './jobs/sealing-scheduler';
 import { AccountResolver } from './account/account.resolver';
 import { OrganizationResolver } from './organization/organization.resolver';
@@ -41,6 +42,11 @@ const MAX_QUERY_DEPTH = 8;
     AuditModule,
     // The logo file, copied next to the bundle by webpack (never retyped).
     SealingModule.register({
+      logoSvg: () =>
+        readFileSync(join(__dirname, 'assets/logos/signatrak-horizontal-color.svg'), 'utf8'),
+    }),
+    // FRD-07: this app runs the worker that sends queued notifications (main.ts).
+    NotificationsModule.register({
       logoSvg: () =>
         readFileSync(join(__dirname, 'assets/logos/signatrak-horizontal-color.svg'), 'utf8'),
     }),

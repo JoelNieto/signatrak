@@ -27,3 +27,17 @@ export function formatDateTime(value: Date | string): string {
 export function formatDateTimeUtc(value: Date | string): string {
   return format(dateTimeUtc, value);
 }
+
+const longDate = new Intl.DateTimeFormat('es-PA', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: BUSINESS_TIME_ZONE,
+});
+
+/** BR-07-09: "15 de diciembre de 2026, 23:59" in America/Panama, for emails. */
+export function formatLongDateTime(value: Date | string): string {
+  const date = new Date(value);
+  const time = format(dateTime, date).slice(-5);
+  return `${longDate.format(date)}, ${time}`;
+}

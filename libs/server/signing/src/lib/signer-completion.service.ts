@@ -18,6 +18,7 @@ import {
 import {
   DATABASE,
   Notifier,
+  queueingNotifications,
   RoutingTurns,
   RuleViolation,
   SealingQueue,
@@ -95,7 +96,7 @@ export class SignerCompletionService {
     await this.assertDocumentsUnchanged(docs);
 
     const outbox: EnvelopeNotification[] = [];
-    const result = await this.db.transaction(async (tx) => {
+    const result = await this.inTransaction(outbox, async (tx) => {
       // Locks the recipient and envelope rows: a second tap waits here, and two
       // signers finishing at once are serialized so the last one completes it.
       const locked = await this.access.find(tx, request.token, true);
@@ -190,7 +191,6 @@ export class SignerCompletionService {
       return { envelopeCompleted: completed, sealed: false, envelope };
     });
 
-    await this.dispatch(outbox);
     if (result.envelopeCompleted) {
       await this.sealing
         .enqueue({ organizationId: result.envelope.organizationId, envelopeId: result.envelope.id })
@@ -217,7 +217,7 @@ export class SignerCompletionService {
       });
     }
     const outbox: EnvelopeNotification[] = [];
-    await this.db.transaction(async (tx) => {
+    await this.inTransaction(outbox, async (tx) => {
       const signer = await this.access.verified(tx, request, now);
       const { recipient, envelope } = signer;
       await tx
@@ -268,7 +268,6 @@ export class SignerCompletionService {
         envelopeId: envelope.id,
       });
     });
-    await this.dispatch(outbox);
     return { declined: true };
   }
 
@@ -395,13 +394,11 @@ export class SignerCompletionService {
     return row ?? null;
   }
 
-  /** Delivery failures never undo a committed action (FRD-07 retries). */
-  private async dispatch(outbox: EnvelopeNotification[]): Promise<void> {
-    if (outbox.length === 0) return;
-    try {
-      await this.notifier.send(outbox);
-    } catch (error) {
-      this.logger.error(`Failed to send ${outbox.length} notification(s): ${String(error)}`);
-    }
+  /** Runs `work` in a transaction that also queues the notifications it collected (FR-07-001). */
+  private inTransaction<T>(
+    outbox: EnvelopeNotification[],
+    work: (tx: Transaction) => Promise<T>,
+  ): Promise<T> {
+    return this.db.transaction(queueingNotifications(this.notifier, outbox, work));
   }
 }

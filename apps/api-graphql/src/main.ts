@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { refuseCrossSiteWrites, SERVER_ENV, type ServerEnv } from '@signatrak/server/core';
+import { NotificationWorker } from '@signatrak/server/notifications';
 import { AppModule } from './app/app.module';
 
 async function bootstrap() {
@@ -20,6 +21,9 @@ async function bootstrap() {
     Logger.log('GraphQL schema written to apps/api-graphql/schema.gql');
     return;
   }
+
+  // FR-07-002: send queued notifications (JOBS_ENABLED=false keeps an instance out).
+  await app.get(NotificationWorker).start();
 
   const env = app.get<ServerEnv>(SERVER_ENV);
   app.enableCors({ origin: env.WEB_ORIGIN, credentials: true });

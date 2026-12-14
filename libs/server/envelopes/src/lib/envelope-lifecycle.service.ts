@@ -18,6 +18,7 @@ import {
   DATABASE,
   documentKey,
   Notifier,
+  queueingNotifications,
   RoutingTurns,
   RuleViolation,
   SigningLinks,
@@ -98,7 +99,7 @@ export class EnvelopeLifecycleService implements RoutingTurns {
     if (key.length < 8 || key.length > 200) throw new RuleViolation('invalidIdempotencyKey');
 
     const outbox: Outbox = [];
-    const result = await this.db.transaction(async (tx) => {
+    const result = await this.inTransaction(outbox, async (tx) => {
       const envelope = await lockEnvelopeFor(tx, actor, envelopeId, null);
       if (envelope.status !== 'draft') {
         if (envelope.sendIdempotencyKey === key) return { envelope, notified: 0 };
@@ -168,7 +169,6 @@ export class EnvelopeLifecycleService implements RoutingTurns {
       const notified = await this.startTurn(tx, sent, people, outbox);
       return { envelope: sent, notified };
     });
-    await this.dispatch(outbox);
     return result;
   }
 
@@ -213,7 +213,7 @@ export class EnvelopeLifecycleService implements RoutingTurns {
    */
   async remind(actor: Actor, recipientId: string, now: Date = new Date()): Promise<RecipientRow> {
     const outbox: Outbox = [];
-    const row = await this.db.transaction(async (tx) => {
+    const row = await this.inTransaction(outbox, async (tx) => {
       const current = await this.recipientInTenant(tx, actor, recipientId);
       const envelope = await lockEnvelopeFor(tx, actor, current.envelopeId, 'remind');
       const people = await this.recipientsOf(tx, envelope.id);
@@ -253,7 +253,6 @@ export class EnvelopeLifecycleService implements RoutingTurns {
       );
       return updated;
     });
-    await this.dispatch(outbox);
     return row;
   }
 
@@ -268,7 +267,7 @@ export class EnvelopeLifecycleService implements RoutingTurns {
     input: CorrectRecipientInput,
   ): Promise<RecipientRow> {
     const outbox: Outbox = [];
-    const row = await this.db.transaction(async (tx) => {
+    const row = await this.inTransaction(outbox, async (tx) => {
       const current = await this.recipientInTenant(tx, actor, recipientId);
       const envelope = await lockEnvelopeFor(tx, actor, current.envelopeId, 'correctRecipient');
       if (!canCorrectRecipient(current.status)) {
@@ -356,7 +355,6 @@ export class EnvelopeLifecycleService implements RoutingTurns {
       }
       return updated;
     });
-    await this.dispatch(outbox);
     return row;
   }
 
@@ -417,7 +415,7 @@ export class EnvelopeLifecycleService implements RoutingTurns {
       });
     }
     const outbox: Outbox = [];
-    const row = await this.db.transaction(async (tx) => {
+    const row = await this.inTransaction(outbox, async (tx) => {
       const envelope = await lockEnvelopeFor(tx, actor, envelopeId, 'void');
       const now = new Date();
       const [voided] = await tx
@@ -448,7 +446,6 @@ export class EnvelopeLifecycleService implements RoutingTurns {
       }
       return voided;
     });
-    await this.dispatch(outbox);
     return row;
   }
 
@@ -646,13 +643,11 @@ export class EnvelopeLifecycleService implements RoutingTurns {
     return sender?.name ?? '';
   }
 
-  /** Delivery failures never undo a committed action; they are logged for retry (FRD-07). */
-  private async dispatch(outbox: Outbox): Promise<void> {
-    if (outbox.length === 0) return;
-    try {
-      await this.notifier.send(outbox);
-    } catch (error) {
-      this.logger.error(`Failed to dispatch ${outbox.length} notification(s): ${String(error)}`);
-    }
+  /** Runs `work` in a transaction that also queues the notifications it collected (FR-07-001). */
+  private inTransaction<T>(
+    outbox: EnvelopeNotification[],
+    work: (tx: Transaction) => Promise<T>,
+  ): Promise<T> {
+    return this.db.transaction(queueingNotifications(this.notifier, outbox, work));
   }
 }

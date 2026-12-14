@@ -13,6 +13,8 @@ _Decided: 2026-12-12_
 | API | Hybrid: GraphQL for the internal Angular app; REST + OpenAPI for everything else |
 | ORM | Drizzle |
 | Database | PostgreSQL |
+| Job queue | pg-boss, in the `pgboss` schema of the same database; jobs are inserted in the caller's Drizzle transaction (FRD-07) |
+| Email | Resend in deployed environments, Mailpit locally (FRD-01, FRD-07) |
 
 ## API split
 **GraphQL (`api-graphql`)** — internal only, consumed by the Angular app

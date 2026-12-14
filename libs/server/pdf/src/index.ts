@@ -6,3 +6,4 @@ export * from './lib/seal';
 export * from './lib/seal-keys';
 export * from './lib/certificate';
 export * from './lib/organization-logo';
+export * from './lib/raster';
