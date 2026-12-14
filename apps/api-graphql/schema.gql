@@ -36,6 +36,11 @@ input CreateEnvelopeInput {
   title: String
 }
 
+input CreateTemplateInput {
+  description: String
+  name: String!
+}
+
 """
 A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
 """
@@ -56,6 +61,12 @@ type Document {
   originalHash: String
   pageCount: Int
   pages: [PageSize!]
+}
+
+type DroppedRole {
+  fieldCount: Int!
+  key: String!
+  name: String!
 }
 
 type Envelope {
@@ -252,6 +263,9 @@ type Mutation {
   FR-03-011 "Firmo yo también"
   """
   addSelfAsSigner(envelopeId: ID!): Recipient!
+
+  """FR-05-010..012; returns the role id"""
+  addTemplateRole(input: TemplateRoleInput!, templateId: ID!): ID!
   changeMemberRole(role: MemberRole!, userId: ID!): Member!
 
   """FR-03-053"""
@@ -261,14 +275,24 @@ type Mutation {
   createEnvelope(input: CreateEnvelopeInput): Envelope!
   createOrganization(name: String!): MyOrganization!
 
+  """FR-05-001"""
+  createTemplate(input: CreateTemplateInput!): ID!
+
   """FR-03-057"""
   deleteDraft(id: ID!): Boolean!
 
   """Returns how many fields were deleted"""
   deleteFields(envelopeId: ID!, ids: [ID!]!): Int!
 
+  """FR-05-043"""
+  deleteTemplate(id: ID!): Boolean!
+  deleteTemplateFields(ids: [ID!]!, templateId: ID!): Int!
+
   """FR-03-056"""
   duplicateEnvelope(id: ID!): Envelope!
+
+  """FR-05-042; returns the copy"""
+  duplicateTemplate(id: ID!): ID!
 
   """FR-03-054; date is YYYY-MM-DD in America/Panama"""
   extendExpiry(date: String!, id: ID!): Envelope!
@@ -282,8 +306,12 @@ type Mutation {
   removeDocument(id: ID!): Envelope!
   removeMember(handOverTo: ID!, userId: ID!): Boolean!
   removeRecipient(id: ID!): Envelope!
+  removeTemplateDocument(id: ID!): ID!
+  removeTemplateRole(id: ID!): ID!
   renameDocument(id: ID!, name: String!): Document!
+  renameTemplateDocument(id: ID!, name: String!): ID!
   reorderDocuments(documentIds: [ID!]!, envelopeId: ID!): [Document!]!
+  reorderTemplateDocuments(documentIds: [ID!]!, templateId: ID!): ID!
   resendInvitation(id: ID!): Boolean!
   revokeInvitation(id: ID!): Boolean!
 
@@ -295,6 +323,9 @@ type Mutation {
 
   """FR-03-013"""
   setRoutingEnabled(enabled: Boolean!, envelopeId: ID!): Envelope!
+
+  """FR-05-041"""
+  setTemplateShared(id: ID!, shared: Boolean!): ID!
   transferOwnership(userId: ID!): Boolean!
   updateBranding(colour: String): Organization!
 
@@ -305,8 +336,18 @@ type Mutation {
   updateProfile(input: UpdateProfileInput!): Me!
   updateRecipient(id: ID!, input: RecipientPatchInput!): Recipient!
 
+  """FR-05-020..022"""
+  updateTemplate(id: ID!, input: UpdateTemplateInput!): ID!
+  updateTemplateRole(id: ID!, input: TemplateRolePatchInput!): ID!
+
   """Batch save from the editor"""
   upsertFields(envelopeId: ID!, fields: [FieldInput!]!): [Field!]!
+
+  """FR-05-013; returns the field ids in input order"""
+  upsertTemplateFields(fields: [TemplateFieldInput!]!, templateId: ID!): [ID!]!
+
+  """FR-05-030..033"""
+  useTemplate(id: ID!, input: UseTemplateInput!): UseTemplateResult!
 
   """FR-03-055, BR-03-11"""
   voidEnvelope(id: ID!, reason: String!): Envelope!
@@ -361,6 +402,9 @@ type Query {
   pageImageUrl(documentId: ID!, page: Int!): String!
   recipientSuggestions(query: String!): [RecipientSuggestion!]!
   securityEvents: [SecurityEvent!]!
+  template(id: ID!): TemplateDetail!
+  templatePageImageUrl(documentId: ID!, page: Int!): String!
+  templates(filter: TemplateFilterInput): [Template!]!
   unreadNotificationCount: Int!
 }
 
@@ -430,6 +474,13 @@ enum RecipientType {
   signer
 }
 
+input RoleFillInput {
+  email: String
+  key: String!
+  name: String
+  phone: String
+}
+
 enum SealedPart {
   all
   certificate
@@ -495,6 +546,170 @@ type Subscription {
   unreadNotificationCountChanged: Int!
 }
 
+type Template {
+  """BR-05-02"""
+  canEdit: Boolean!
+  createdAt: DateTime!
+  defaultMessage: String
+
+  """
+  Empty: "Por favor firme: {título}"
+  """
+  defaultSubject: String
+  description: String
+  documentCount: Int!
+
+  """Empty: the organization default (BR-05-06)"""
+  expiryDays: Int
+  gaps: [TemplateGap!]!
+  id: ID!
+  name: String!
+  ownerId: ID!
+  ownerName: String!
+  reminderEnabled: Boolean
+  reminderIntervalDays: Int
+  roleSummaries: [TemplateRoleSummary!]!
+  routingEnabled: Boolean!
+  shared: Boolean!
+  timesUsed: Int!
+  updatedAt: DateTime!
+}
+
+type TemplateDetail {
+  """BR-05-02"""
+  canEdit: Boolean!
+  createdAt: DateTime!
+  defaultMessage: String
+
+  """
+  Empty: "Por favor firme: {título}"
+  """
+  defaultSubject: String
+  description: String
+  documentCount: Int!
+  documents: [TemplateDocument!]!
+
+  """Empty: the organization default (BR-05-06)"""
+  expiryDays: Int
+  fields: [TemplateField!]!
+  gaps: [TemplateGap!]!
+  id: ID!
+  name: String!
+  ownerId: ID!
+  ownerName: String!
+  reminderEnabled: Boolean
+  reminderIntervalDays: Int
+  roleSummaries: [TemplateRoleSummary!]!
+  roles: [TemplateRole!]!
+  routingEnabled: Boolean!
+  shared: Boolean!
+  timesUsed: Int!
+  updatedAt: DateTime!
+}
+
+type TemplateDocument {
+  hasExistingSignatures: Boolean!
+  id: ID!
+  name: String!
+  order: Int!
+  pageCount: Int!
+  pages: [PageSize!]!
+}
+
+type TemplateField {
+  documentId: ID!
+  height: Float!
+  id: ID!
+  label: String
+  maxLength: Int
+  page: Int!
+  placeholder: String
+  required: Boolean!
+  roleId: ID!
+  type: FieldType!
+  width: Float!
+  x: Float!
+  y: Float!
+}
+
+input TemplateFieldInput {
+  documentId: ID!
+  height: Float!
+
+  """Omit to create a field"""
+  id: ID
+  label: String
+  maxLength: Int
+  page: Int!
+  placeholder: String
+  required: Boolean
+  roleId: ID!
+  type: FieldType!
+  width: Float!
+  x: Float!
+  y: Float!
+}
+
+input TemplateFilterInput {
+  scope: TemplateScope
+  search: String
+}
+
+"""FR-05-004: what a template lacks before it can be used"""
+enum TemplateGap {
+  noDocument
+  noSignerRole
+}
+
+type TemplateRole {
+  colour: String
+  fixedEmail: String
+
+  """FR-05-011"""
+  fixedName: String
+  fixedPhone: String
+  id: ID!
+  key: String!
+  name: String!
+  routingOrder: Int!
+  type: RecipientType!
+  verificationMethod: VerificationMethod!
+}
+
+input TemplateRoleInput {
+  fixedEmail: String
+  fixedName: String
+  fixedPhone: String
+  name: String!
+  routingOrder: Int
+  type: RecipientType!
+  verificationMethod: VerificationMethod
+}
+
+input TemplateRolePatchInput {
+  fixedEmail: String
+  fixedName: String
+  fixedPhone: String
+  name: String
+  routingOrder: Int
+  type: RecipientType
+  verificationMethod: VerificationMethod
+}
+
+type TemplateRoleSummary {
+  id: ID!
+
+  """BR-05-08: stable within the template"""
+  key: String!
+  name: String!
+  type: RecipientType!
+}
+
+enum TemplateScope {
+  mine
+  shared
+}
+
 input UpdateEnvelopeInput {
   expiryDays: Int
   message: String
@@ -514,6 +729,29 @@ input UpdateOrganizationSettingsInput {
 
 input UpdateProfileInput {
   name: String!
+}
+
+input UpdateTemplateInput {
+  description: String
+  expiryDays: Int
+  message: String
+  name: String
+  reminderEnabled: Boolean
+  reminderIntervalDays: Int
+  routingEnabled: Boolean
+  subject: String
+}
+
+input UseTemplateInput {
+  """BR-03-05"""
+  confirmSignerAndCopy: Boolean
+  fills: [RoleFillInput!]!
+}
+
+type UseTemplateResult {
+  """FR-05-033"""
+  droppedRoles: [DroppedRole!]!
+  envelopeId: ID!
 }
 
 enum VerificationMethod {
