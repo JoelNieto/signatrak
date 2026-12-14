@@ -7,8 +7,8 @@ The MVP is specified as nine FRDs. Copies of the written ones live in [`frd/`](f
 | FRD    | Module                                                                          | Status in repo                                                  |
 | ------ | ------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | FRD-00 | [Overview](frd/FRD-00-overview.md): scope, roles, domain model, XR-nn           | Domain model in `libs/server/db`, XR rules applied              |
-| FRD-01 | [Accounts and authentication](frd/FRD-01-accounts-and-authentication.md)        | In progress; Better Auth + Resend                               |
-| FRD-02 | Organizations and teams                                                         | Not written yet; tables exist                                   |
+| FRD-01 | [Accounts and authentication](frd/FRD-01-accounts-and-authentication.md)        | Done; Better Auth + Resend, terms text needs counsel            |
+| FRD-02 | Organizations and teams                                                         | Spec in review; tables exist                                    |
 | FRD-03 | [Documents and envelopes](frd/FRD-03-documents-and-envelopes.md)                | Domain rules, list/detail/create, uploads presign               |
 | FRD-04 | [Signing ceremony](frd/FRD-04-signing-ceremony.md)                              | Done; consent text needs counsel                                |
 | FRD-05 | Templates                                                                       | Not written yet; table placeholder                              |
