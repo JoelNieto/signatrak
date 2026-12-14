@@ -92,6 +92,12 @@ type Envelope {
   sendIssues: [SendIssue!]!
   senderId: ID!
   sentAt: DateTime
+
+  """FR-05-031; null once the template is deleted"""
+  sourceTemplateId: ID
+
+  """FR-05-043: kept after deletion"""
+  sourceTemplateName: String
   status: EnvelopeStatus!
   subject: String
   title: String!
@@ -314,6 +320,9 @@ type Mutation {
   reorderTemplateDocuments(documentIds: [ID!]!, templateId: ID!): ID!
   resendInvitation(id: ID!): Boolean!
   revokeInvitation(id: ID!): Boolean!
+
+  """FR-05-002; returns the new template"""
+  saveEnvelopeAsTemplate(envelopeId: ID!, input: CreateTemplateInput!): ID!
 
   """FR-03-058, FR-06-050"""
   sealedDownloadUrl(envelopeId: ID!, part: SealedPart!): String!

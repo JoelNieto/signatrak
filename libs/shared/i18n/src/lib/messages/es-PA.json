@@ -877,5 +877,8 @@
   "templates.settings.custom": "Usar otro valor",
   "templates.settings.remindersOff": "sin recordatorios",
   "templates.settings.days": "{n} días",
-  "templates.settings.everyDays": "cada {n} días"
+  "templates.settings.everyDays": "cada {n} días",
+  "templates.saveFromEnvelope": "Guardar como plantilla",
+  "templates.saveFromEnvelopeHelp": "Copiamos los documentos, los campos, el mensaje y los ajustes. Cada destinatario pasa a ser un rol sin persona asignada.",
+  "templates.createdFrom": "Creado desde la plantilla"
 }

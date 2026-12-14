@@ -168,6 +168,11 @@ const DuplicateTemplate = graphql(`
     duplicateTemplate(id: $id)
   }
 `);
+const SaveEnvelopeAsTemplate = graphql(`
+  mutation SaveEnvelopeAsTemplate($envelopeId: ID!, $input: CreateTemplateInput!) {
+    saveEnvelopeAsTemplate(envelopeId: $envelopeId, input: $input)
+  }
+`);
 const DeleteTemplate = graphql(`
   mutation DeleteTemplate($id: ID!) {
     deleteTemplate(id: $id)
@@ -283,6 +288,11 @@ export class TemplateCommands {
   }
   async duplicate(id: string): Promise<string> {
     return (await this.run(null, DuplicateTemplate, { id })).duplicateTemplate;
+  }
+  /** FR-05-002 */
+  async saveFromEnvelope(envelopeId: string, name: string): Promise<string> {
+    const r = await this.run(null, SaveEnvelopeAsTemplate, { envelopeId, input: { name } });
+    return r.saveEnvelopeAsTemplate;
   }
   async delete(id: string): Promise<void> {
     await this.run(null, DeleteTemplate, { id });

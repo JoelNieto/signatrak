@@ -297,6 +297,43 @@ describe('using a template (FR-05-030..033, BR-05-03..06)', () => {
   });
 });
 
+describe('saving an envelope as a template (FR-05-002)', () => {
+  it('AC-05-10: 2 signers and 1 Copia become Firmante 1, Firmante 2, Copia 1 with the same fields', async () => {
+    const { template } = await leaseTemplate();
+    const { envelope } = await use.use(ana(), template.id, {
+      fills: [...people, { key: 'copia', name: 'Archivo', email: 'archivo@inmobiliaria.pa' }],
+    });
+    const saved = await service.saveFromEnvelope(ana(), envelope.id, {
+      name: `Desde sobre ${randomUUID().slice(0, 6)}`,
+    });
+    const detail = await service.get(ana(), saved.id);
+    expect(detail.template).toMatchObject({
+      shared: false,
+      ownerId: org.member.id,
+      defaultMessage: 'Por favor revise y firme el contrato.',
+    });
+    expect(detail.roles.map((r) => [r.name, r.key, r.type, r.fixedEmail]).sort()).toEqual([
+      ['Copia 1', 'copia-1', 'cc', null],
+      ['Firmante 1', 'firmante-1', 'signer', null],
+      ['Firmante 2', 'firmante-2', 'signer', null],
+    ]);
+    expect(detail.fields).toHaveLength(6);
+    expect(detail.documents[0].storageKey).not.toBe(
+      (await db.select().from(documents).where(eq(documents.envelopeId, envelope.id)))[0]
+        .storageKey,
+    );
+    expect(detail.gaps).toEqual([]);
+  });
+
+  it('another member cannot save my envelope (XR-03)', async () => {
+    const { template } = await leaseTemplate();
+    const { envelope } = await use.use(ana(), template.id, { fills: people });
+    await expect(
+      service.saveFromEnvelope(outsider(), envelope.id, { name: 'Ajena' }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
 describe('sharing and permissions (BR-05-01, BR-05-02)', () => {
   it('AC-05-04: a private template is not found for another member', async () => {
     const { template } = await leaseTemplate();

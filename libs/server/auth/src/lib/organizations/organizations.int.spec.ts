@@ -13,6 +13,8 @@ import {
   envelopes,
   invitations,
   memberships,
+  templateEvents,
+  templates,
   users,
   type Database,
 } from '@signatrak/server/db';
@@ -483,6 +485,43 @@ describe('members and roles (FR-02-010..015)', () => {
     await orgs.leaveOrganization(actorOf(t, 'member'), t.otherMember.id);
     const moved = await db.select().from(envelopes).where(eq(envelopes.senderId, t.otherMember.id));
     expect(moved).toHaveLength(1);
+  });
+
+  it('AC-05-11, FR-05-044: private templates go to whoever takes the work; shared ones stay', async () => {
+    const t = await createTenant(db);
+    const [mine, shared] = await db
+      .insert(templates)
+      .values([
+        { organizationId: t.organizationId, ownerId: t.member.id, name: 'Privada' },
+        { organizationId: t.organizationId, ownerId: t.member.id, name: 'Común', shared: true },
+      ])
+      .returning();
+    await orgs.removeMember(actorOf(t, 'owner'), t.member.id, t.otherMember.id);
+    const rows = await db
+      .select()
+      .from(templates)
+      .where(eq(templates.organizationId, t.organizationId));
+    expect(rows.find((r) => r.id === mine.id)?.ownerId).toBe(t.otherMember.id);
+    expect(rows.find((r) => r.id === shared.id)?.ownerId).toBe(t.member.id);
+    const events = await db
+      .select()
+      .from(templateEvents)
+      .where(eq(templateEvents.templateId, mine.id));
+    expect(events[0]).toMatchObject({
+      type: 'template.updated',
+      payload: { changed: ['ownerId'], from: t.member.id, to: t.otherMember.id },
+    });
+  });
+
+  it('FR-05-044: leaving with nothing to hand over gives private templates to the Owner', async () => {
+    const t = await createTenant(db);
+    const [mine] = await db
+      .insert(templates)
+      .values({ organizationId: t.organizationId, ownerId: t.member.id, name: 'Privada' })
+      .returning();
+    await orgs.leaveOrganization(actorOf(t, 'member'), null);
+    const [row] = await db.select().from(templates).where(eq(templates.id, mine.id));
+    expect(row.ownerId).toBe(t.owner.id);
   });
 
   it('FR-02-015 / BR-01-10: a removed member with another organization moves to it on the next request', async () => {

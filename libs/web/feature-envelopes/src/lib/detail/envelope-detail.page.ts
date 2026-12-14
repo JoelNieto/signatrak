@@ -18,6 +18,7 @@ import {
   EnvelopeLiveUpdates,
   MemberSigning,
   EnvelopeWorkspaceQueries,
+  TemplateCommands,
 } from '@signatrak/web/data-access';
 import {
   ButtonDirective,
@@ -37,7 +38,7 @@ import {
 import type { WorkspaceRecipient } from '../editor/workspace';
 
 type SealedPart = 'documents' | 'certificate' | 'all';
-type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | null;
+type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | 'template' | null;
 
 /** Detalle del sobre (FR-03-050..058). */
 @Component({
@@ -76,6 +77,21 @@ type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | null;
                 @if (env.expiresAt && (env.status === 'sent' || env.status === 'viewed')) {
                   <span>{{ 'detail.expires' | t: { fecha: format(env.expiresAt) } }}</span>
                 }
+                <!-- FR-05-043: plain text once the template is deleted. -->
+                @if (env.sourceTemplateName) {
+                  <span data-source-template>
+                    {{ 'templates.createdFrom' | t }}
+                    @if (env.sourceTemplateId) {
+                      <a
+                        class="text-brand underline focus-ring"
+                        [routerLink]="['/plantillas', env.sourceTemplateId, 'editar']"
+                        >{{ env.sourceTemplateName }}</a
+                      >
+                    } @else {
+                      {{ env.sourceTemplateName }}
+                    }
+                  </span>
+                }
               </div>
             </div>
             <div class="flex flex-wrap gap-2">
@@ -102,6 +118,18 @@ type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | null;
                   (click)="duplicate()"
                 >
                   {{ 'action.duplicate' | t }}
+                </button>
+              }
+              @if (can('duplicate')) {
+                <!-- FR-05-002 -->
+                <button
+                  stButton
+                  variant="secondary"
+                  type="button"
+                  (click)="open('template')"
+                  data-save-template
+                >
+                  {{ 'templates.saveFromEnvelope' | t }}
                 </button>
               }
               @if (can('void')) {
@@ -384,6 +412,36 @@ type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | null;
         </st-dialog>
 
         <st-dialog
+          [open]="dialog() === 'template'"
+          [heading]="'templates.saveFromEnvelope' | t"
+          (closed)="close()"
+        >
+          @if (dialog() === 'template') {
+            <form class="flex flex-col gap-4" (submit)="saveAsTemplate($event)">
+              <p class="text-body-sm text-ink-muted">{{ 'templates.saveFromEnvelopeHelp' | t }}</p>
+              <label class="flex flex-col gap-1">
+                <span class="text-label">{{ 'templates.create.name' | t }}</span>
+                <input
+                  stInput
+                  name="name"
+                  required
+                  [attr.maxlength]="limits.maxTemplateNameLength"
+                  [value]="env.title"
+                />
+              </label>
+              <div class="flex justify-end gap-2">
+                <button stButton variant="secondary" type="button" (click)="close()">
+                  {{ 'action.cancel' | t }}
+                </button>
+                <button stButton type="submit" [loading]="busy()">
+                  {{ 'templates.saveFromEnvelope' | t }}
+                </button>
+              </div>
+            </form>
+          }
+        </st-dialog>
+
+        <st-dialog
           [open]="dialog() === 'delete'"
           [heading]="'action.deleteDraft' | t"
           (closed)="close()"
@@ -428,6 +486,7 @@ export class EnvelopeDetailPage {
   private readonly router = inject(Router);
   private readonly queries = inject(EnvelopeWorkspaceQueries);
   private readonly commands = inject(EnvelopeCommands);
+  private readonly templates = inject(TemplateCommands);
   private readonly live = inject(EnvelopeLiveUpdates);
   private readonly signing = inject(MemberSigning);
   private readonly destroyRef = inject(DestroyRef);
@@ -630,6 +689,16 @@ export class EnvelopeDetailPage {
     await this.run(async () => {
       const copyId = await this.commands.duplicate(this.id());
       await this.router.navigate(['/sobres', copyId, 'editar']);
+    });
+  }
+
+  /** FR-05-002: a private template, opened in the template editor. */
+  protected async saveAsTemplate(event: Event): Promise<void> {
+    event.preventDefault();
+    const name = String(new FormData(event.target as HTMLFormElement).get('name') ?? '');
+    await this.run(async () => {
+      const templateId = await this.templates.saveFromEnvelope(this.id(), name);
+      await this.router.navigate(['/plantillas', templateId, 'editar']);
     });
   }
 
