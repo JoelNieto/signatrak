@@ -4,11 +4,13 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { CoreModule } from '@signatrak/server/core';
 import { EnvelopesModule } from '@signatrak/server/envelopes';
 import { SigningModule } from '@signatrak/server/signing';
+import { VerificationModule } from '@signatrak/server/sealing';
 import { HealthController } from './common/health.controller';
 import { UploadsController } from './uploads/uploads.controller';
 import { DocumentsController } from './documents/documents.controller';
 import { MemberSigningController, SigningController } from './signing/signing.controller';
 import { SealedFilesController } from './sealed/sealed-files.controller';
+import { VerifyController } from './verify/verify.controller';
 
 @Module({
   imports: [
@@ -16,6 +18,7 @@ import { SealedFilesController } from './sealed/sealed-files.controller';
     EnvelopesModule,
     // The signing flow hands routing to the envelopes lib (FR-04-042).
     SigningModule.register({ routing: [EnvelopesModule] }),
+    VerificationModule,
     // Default limit; endpoints tighten it with @Throttle (FRD-08 per-endpoint limits).
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120 }]),
   ],
@@ -26,6 +29,7 @@ import { SealedFilesController } from './sealed/sealed-files.controller';
     SigningController,
     MemberSigningController,
     SealedFilesController,
+    VerifyController,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

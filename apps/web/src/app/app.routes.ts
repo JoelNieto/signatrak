@@ -7,6 +7,11 @@ export const appRoutes: Route[] = [
     path: 'firmar',
     loadChildren: () => import('@signatrak/web/feature-signing').then((m) => m.signingRoutes),
   },
+  // Public verification page (FRD-06): lazy, no account, no dashboard bundle.
+  {
+    path: 'verificar',
+    loadChildren: () => import('@signatrak/web/feature-verify').then((m) => m.verifyRoutes),
+  },
   {
     path: '',
     component: SenderShell,

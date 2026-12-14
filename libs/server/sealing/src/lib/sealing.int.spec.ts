@@ -17,6 +17,7 @@ import {
   type Database,
 } from '@signatrak/server/db';
 import { connectTestDatabase, createTenant, type Tenant } from '@signatrak/server/db/testing';
+import { formatVerificationCode } from '@signatrak/shared/domain';
 import {
   DatabaseSealingQueue,
   documentKey,
@@ -29,6 +30,7 @@ import { AuditService } from '@signatrak/server/audit';
 import { createSelfIssuedSeal } from '@signatrak/server/pdf';
 import { SealKeys } from './seal-keys.provider';
 import { SealingService } from './sealing.service';
+import { VerificationService } from './verification.service';
 
 const handle = connectTestDatabase();
 const db: Database = handle.db;
@@ -339,5 +341,72 @@ describe('sealing job (FRD-06)', () => {
     }
     const job = await runFor(envelope.id, new Date(Date.now() + 3_600_000));
     expect(job.status).toBe('done');
+  });
+});
+
+describe('verification lookups (FR-06-052..055)', () => {
+  const verification = new VerificationService(db, audit);
+
+  async function sealedEnvelope() {
+    const made = await completedEnvelope();
+    await runFor(made.envelope.id);
+    const [artifact] = await db
+      .select()
+      .from(completedArtifacts)
+      .where(eq(completedArtifacts.envelopeId, made.envelope.id));
+    return { ...made, artifact };
+  }
+
+  it('AC-06-15 / FR-06-053: a code finds the envelope and shows only what is allowed', async () => {
+    const { artifact, docs } = await sealedEnvelope();
+    const shown = formatVerificationCode(artifact.verificationCode).toLowerCase();
+    const result = await verification.byCode(shown);
+    expect(result).toMatchObject({
+      verificationCode: formatVerificationCode(artifact.verificationCode),
+      envelopeTitle: 'Contrato de servicios',
+      organizationName: expect.stringContaining('Sellos'),
+      documentNames: docs.map((d) => d.name),
+      chainIntact: true,
+      finalHash: artifact.finalHash,
+    });
+    // BR-06-06: masked emails, nothing else about the signers.
+    expect(result?.signers.map((s) => s.name)).toEqual(['Ana Pérez', 'Luis Gómez']);
+    for (const signer of result?.signers ?? []) {
+      expect(Object.keys(signer).sort()).toEqual(['email', 'name']);
+      expect(signer.email).toMatch(/^[a-z]{2}•••@cliente\.com$/);
+    }
+  });
+
+  it('AC-06-13: the sealed PDF hash matches; AC-06-14: a re-saved file does not', async () => {
+    const { artifact } = await sealedEnvelope();
+    const sealed = objects.get(artifact.sealedPdfStorageKey) as Uint8Array;
+    const hash = createHash('sha256').update(sealed).digest('hex');
+    expect((await verification.byHash(hash.toUpperCase()))?.envelopeTitle).toBe(
+      'Contrato de servicios',
+    );
+    const resaved = await PDFDocument.load(sealed).then((d) => d.save());
+    const other = createHash('sha256').update(resaved).digest('hex');
+    expect(await verification.byHash(other)).toBeNull();
+  });
+
+  it('BR-06-05: a wrong code, a malformed code and a malformed hash all give no match', async () => {
+    expect(await verification.byCode('0000-0000-0000')).toBeNull();
+    expect(await verification.byCode('no es un código')).toBeNull();
+    expect(await verification.byHash('abc')).toBeNull();
+  });
+
+  it('FR-06-005: a broken chain still answers, and says the chain is not intact', async () => {
+    const { envelope, artifact } = await sealedEnvelope();
+    await handle.pool.query('ALTER TABLE audit_events DISABLE TRIGGER audit_events_append_only');
+    try {
+      await handle.pool.query(
+        `UPDATE audit_events SET payload = '{"x":1}'::jsonb WHERE envelope_id = $1 AND type = 'envelope.sent'`,
+        [envelope.id],
+      );
+    } finally {
+      await handle.pool.query('ALTER TABLE audit_events ENABLE TRIGGER audit_events_append_only');
+    }
+    const result = await verification.byCode(artifact.verificationCode);
+    expect(result?.chainIntact).toBe(false);
   });
 });
