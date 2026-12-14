@@ -26,6 +26,7 @@ import { EnvelopeScheduler } from './jobs/envelope-scheduler';
 import { SealingModule } from '@signatrak/server/sealing';
 import { SealingScheduler } from './jobs/sealing-scheduler';
 import { AccountResolver } from './account/account.resolver';
+import { OrganizationResolver } from './organization/organization.resolver';
 
 const isProduction = process.env['NODE_ENV'] === 'production';
 
@@ -73,6 +74,7 @@ const MAX_QUERY_DEPTH = 8;
   providers: [
     ComplexityPlugin,
     AccountResolver,
+    OrganizationResolver,
     EnvelopesResolver,
     EnvelopeMutationsResolver,
     EnvelopeEvents,

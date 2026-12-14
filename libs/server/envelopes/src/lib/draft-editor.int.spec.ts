@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { auditEvents, documents, envelopes, fields, type Database } from '@signatrak/server/db';
+import {
+  auditEvents,
+  documents,
+  envelopes,
+  fields,
+  organizations,
+  type Database,
+} from '@signatrak/server/db';
 import { connectTestDatabase, createTenant, type Tenant } from '@signatrak/server/db/testing';
 import type { Actor, StorageService } from '@signatrak/server/core';
 import { DraftEditorService, type FieldInput } from './draft-editor.service';
@@ -94,6 +101,35 @@ describe('createDraft', () => {
     expect(await db.select().from(auditEvents).where(eq(auditEvents.envelopeId, draft.id))).toEqual(
       [],
     );
+  });
+
+  it('AC-02-09: a new draft starts from the organization defaults; existing drafts keep theirs', async () => {
+    const before = await envelopesService.createDraft(member(), { title: 'Antes' });
+    await db
+      .update(organizations)
+      .set({
+        settings: { defaultExpiryDays: 15, remindersEnabled: false, reminderIntervalDays: 5 },
+      })
+      .where(eq(organizations.id, org.organizationId));
+    try {
+      const after = await envelopesService.createDraft(member(), { title: 'Después' });
+      expect(after).toMatchObject({
+        expiryDays: 15,
+        reminderEnabled: false,
+        reminderIntervalDays: 5,
+      });
+      const [kept] = await db.select().from(envelopes).where(eq(envelopes.id, before.id));
+      expect(kept).toMatchObject({
+        expiryDays: 30,
+        reminderEnabled: true,
+        reminderIntervalDays: 3,
+      });
+    } finally {
+      await db
+        .update(organizations)
+        .set({ settings: {} })
+        .where(eq(organizations.id, org.organizationId));
+    }
   });
 });
 

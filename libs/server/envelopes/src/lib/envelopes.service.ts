@@ -4,6 +4,7 @@ import {
   documents,
   envelopes,
   fields,
+  organizations,
   recipients,
   users,
   type Database,
@@ -13,7 +14,12 @@ import {
   type RecipientRow,
 } from '@signatrak/server/db';
 import { DATABASE, RuleViolation, type Actor } from '@signatrak/server/core';
-import { isUuid, LIMITS } from '@signatrak/shared/domain';
+import {
+  envelopeDefaultsFrom,
+  isUuid,
+  LIMITS,
+  readOrganizationSettings,
+} from '@signatrak/shared/domain';
 import { translate } from '@signatrak/shared/i18n';
 import { filterConditions, visibleTo, type EnvelopeListFilter } from './envelope-filters';
 
@@ -91,9 +97,15 @@ export class EnvelopesService {
     if (title.length > LIMITS.maxTitleLength) {
       throw new RuleViolation('titleTooLong', { max: LIMITS.maxTitleLength });
     }
+    // FR-02-021, BR-02-08: a new draft starts from the organization's defaults.
+    const [org] = await this.db
+      .select({ settings: organizations.settings })
+      .from(organizations)
+      .where(eq(organizations.id, actor.organizationId));
+    const defaults = envelopeDefaultsFrom(readOrganizationSettings(org?.settings));
     const [row] = await this.db
       .insert(envelopes)
-      .values({ organizationId: actor.organizationId, senderId: actor.userId, title })
+      .values({ organizationId: actor.organizationId, senderId: actor.userId, title, ...defaults })
       .returning();
     return row;
   }

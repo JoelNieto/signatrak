@@ -4,6 +4,7 @@ import type * as s from './schema';
 export type UserRow = InferSelectModel<typeof s.users>;
 export type OrganizationRow = InferSelectModel<typeof s.organizations>;
 export type MembershipRow = InferSelectModel<typeof s.memberships>;
+export type InvitationRow = InferSelectModel<typeof s.invitations>;
 export type EnvelopeRow = InferSelectModel<typeof s.envelopes>;
 export type NewEnvelopeRow = InferInsertModel<typeof s.envelopes>;
 export type DocumentRow = InferSelectModel<typeof s.documents>;

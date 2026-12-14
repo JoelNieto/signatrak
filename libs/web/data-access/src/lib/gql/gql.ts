@@ -40,6 +40,18 @@ type Documents = {
     "\n  mutation SealedDownloadUrl($envelopeId: ID!, $part: SealedPart!) {\n    sealedDownloadUrl(envelopeId: $envelopeId, part: $part)\n  }\n": typeof types.SealedDownloadUrlDocument,
     "\n  mutation DuplicateEnvelope($id: ID!) {\n    duplicateEnvelope(id: $id) {\n      id\n    }\n  }\n": typeof types.DuplicateEnvelopeDocument,
     "\n  query EnvelopeList($filter: EnvelopeFilterInput, $page: Int!, $pageSize: Int!) {\n    envelopes(filter: $filter, page: $page, pageSize: $pageSize) {\n      total\n      page\n      pageSize\n      items {\n        id\n        title\n        status\n        senderId\n        lastActivityAt\n        canSign\n        recipients {\n          id\n          name\n          email\n          type\n          status\n        }\n      }\n    }\n  }\n": typeof types.EnvelopeListDocument,
+    "\n  query Organization {\n    organization {\n      id\n      name\n      brandColour\n      settings {\n        defaultExpiryDays\n        remindersEnabled\n        reminderIntervalDays\n        requireTwoFactor\n      }\n    }\n  }\n": typeof types.OrganizationDocument,
+    "\n  query Members($search: String) {\n    members(search: $search) {\n      userId\n      name\n      email\n      role\n      twoFactorEnabled\n      lastSignInAt\n      joinedAt\n    }\n  }\n": typeof types.MembersDocument,
+    "\n  query Invitations {\n    invitations {\n      id\n      email\n      role\n      invitedByName\n      expiresAt\n      expired\n      resendCount\n    }\n  }\n": typeof types.InvitationsDocument,
+    "\n  mutation InviteMembers($input: InviteMembersInput!) {\n    inviteMembers(input: $input) {\n      invited\n      alreadyMember\n      alreadyInvited\n    }\n  }\n": typeof types.InviteMembersDocument,
+    "\n  mutation ResendInvitation($id: ID!) {\n    resendInvitation(id: $id)\n  }\n": typeof types.ResendInvitationDocument,
+    "\n  mutation RevokeInvitation($id: ID!) {\n    revokeInvitation(id: $id)\n  }\n": typeof types.RevokeInvitationDocument,
+    "\n  mutation ChangeMemberRole($userId: ID!, $role: MemberRole!) {\n    changeMemberRole(userId: $userId, role: $role) {\n      userId\n      role\n    }\n  }\n": typeof types.ChangeMemberRoleDocument,
+    "\n  mutation RemoveMember($userId: ID!, $handOverTo: ID!) {\n    removeMember(userId: $userId, handOverTo: $handOverTo)\n  }\n": typeof types.RemoveMemberDocument,
+    "\n  mutation LeaveOrganization($handOverTo: ID) {\n    leaveOrganization(handOverTo: $handOverTo)\n  }\n": typeof types.LeaveOrganizationDocument,
+    "\n  mutation TransferOwnership($userId: ID!) {\n    transferOwnership(userId: $userId)\n  }\n": typeof types.TransferOwnershipDocument,
+    "\n  mutation CreateOrganization($name: String!) {\n    createOrganization(name: $name) {\n      id\n      name\n      role\n    }\n  }\n": typeof types.CreateOrganizationDocument,
+    "\n  mutation UpdateOrganizationSettings($input: UpdateOrganizationSettingsInput!) {\n    updateOrganizationSettings(input: $input) {\n      id\n      name\n      brandColour\n      settings {\n        defaultExpiryDays\n        remindersEnabled\n        reminderIntervalDays\n        requireTwoFactor\n      }\n    }\n  }\n": typeof types.UpdateOrganizationSettingsDocument,
     "\n  query Me {\n    me {\n      id\n      name\n      email\n      twoFactorEnabled\n      activeOrganizationId\n      organizations {\n        id\n        name\n        role\n      }\n    }\n  }\n": typeof types.MeDocument,
 };
 const documents: Documents = {
@@ -69,6 +81,18 @@ const documents: Documents = {
     "\n  mutation SealedDownloadUrl($envelopeId: ID!, $part: SealedPart!) {\n    sealedDownloadUrl(envelopeId: $envelopeId, part: $part)\n  }\n": types.SealedDownloadUrlDocument,
     "\n  mutation DuplicateEnvelope($id: ID!) {\n    duplicateEnvelope(id: $id) {\n      id\n    }\n  }\n": types.DuplicateEnvelopeDocument,
     "\n  query EnvelopeList($filter: EnvelopeFilterInput, $page: Int!, $pageSize: Int!) {\n    envelopes(filter: $filter, page: $page, pageSize: $pageSize) {\n      total\n      page\n      pageSize\n      items {\n        id\n        title\n        status\n        senderId\n        lastActivityAt\n        canSign\n        recipients {\n          id\n          name\n          email\n          type\n          status\n        }\n      }\n    }\n  }\n": types.EnvelopeListDocument,
+    "\n  query Organization {\n    organization {\n      id\n      name\n      brandColour\n      settings {\n        defaultExpiryDays\n        remindersEnabled\n        reminderIntervalDays\n        requireTwoFactor\n      }\n    }\n  }\n": types.OrganizationDocument,
+    "\n  query Members($search: String) {\n    members(search: $search) {\n      userId\n      name\n      email\n      role\n      twoFactorEnabled\n      lastSignInAt\n      joinedAt\n    }\n  }\n": types.MembersDocument,
+    "\n  query Invitations {\n    invitations {\n      id\n      email\n      role\n      invitedByName\n      expiresAt\n      expired\n      resendCount\n    }\n  }\n": types.InvitationsDocument,
+    "\n  mutation InviteMembers($input: InviteMembersInput!) {\n    inviteMembers(input: $input) {\n      invited\n      alreadyMember\n      alreadyInvited\n    }\n  }\n": types.InviteMembersDocument,
+    "\n  mutation ResendInvitation($id: ID!) {\n    resendInvitation(id: $id)\n  }\n": types.ResendInvitationDocument,
+    "\n  mutation RevokeInvitation($id: ID!) {\n    revokeInvitation(id: $id)\n  }\n": types.RevokeInvitationDocument,
+    "\n  mutation ChangeMemberRole($userId: ID!, $role: MemberRole!) {\n    changeMemberRole(userId: $userId, role: $role) {\n      userId\n      role\n    }\n  }\n": types.ChangeMemberRoleDocument,
+    "\n  mutation RemoveMember($userId: ID!, $handOverTo: ID!) {\n    removeMember(userId: $userId, handOverTo: $handOverTo)\n  }\n": types.RemoveMemberDocument,
+    "\n  mutation LeaveOrganization($handOverTo: ID) {\n    leaveOrganization(handOverTo: $handOverTo)\n  }\n": types.LeaveOrganizationDocument,
+    "\n  mutation TransferOwnership($userId: ID!) {\n    transferOwnership(userId: $userId)\n  }\n": types.TransferOwnershipDocument,
+    "\n  mutation CreateOrganization($name: String!) {\n    createOrganization(name: $name) {\n      id\n      name\n      role\n    }\n  }\n": types.CreateOrganizationDocument,
+    "\n  mutation UpdateOrganizationSettings($input: UpdateOrganizationSettingsInput!) {\n    updateOrganizationSettings(input: $input) {\n      id\n      name\n      brandColour\n      settings {\n        defaultExpiryDays\n        remindersEnabled\n        reminderIntervalDays\n        requireTwoFactor\n      }\n    }\n  }\n": types.UpdateOrganizationSettingsDocument,
     "\n  query Me {\n    me {\n      id\n      name\n      email\n      twoFactorEnabled\n      activeOrganizationId\n      organizations {\n        id\n        name\n        role\n      }\n    }\n  }\n": types.MeDocument,
 };
 
@@ -190,6 +214,54 @@ export function graphql(source: "\n  mutation DuplicateEnvelope($id: ID!) {\n   
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query EnvelopeList($filter: EnvelopeFilterInput, $page: Int!, $pageSize: Int!) {\n    envelopes(filter: $filter, page: $page, pageSize: $pageSize) {\n      total\n      page\n      pageSize\n      items {\n        id\n        title\n        status\n        senderId\n        lastActivityAt\n        canSign\n        recipients {\n          id\n          name\n          email\n          type\n          status\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  query EnvelopeList($filter: EnvelopeFilterInput, $page: Int!, $pageSize: Int!) {\n    envelopes(filter: $filter, page: $page, pageSize: $pageSize) {\n      total\n      page\n      pageSize\n      items {\n        id\n        title\n        status\n        senderId\n        lastActivityAt\n        canSign\n        recipients {\n          id\n          name\n          email\n          type\n          status\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Organization {\n    organization {\n      id\n      name\n      brandColour\n      settings {\n        defaultExpiryDays\n        remindersEnabled\n        reminderIntervalDays\n        requireTwoFactor\n      }\n    }\n  }\n"): (typeof documents)["\n  query Organization {\n    organization {\n      id\n      name\n      brandColour\n      settings {\n        defaultExpiryDays\n        remindersEnabled\n        reminderIntervalDays\n        requireTwoFactor\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Members($search: String) {\n    members(search: $search) {\n      userId\n      name\n      email\n      role\n      twoFactorEnabled\n      lastSignInAt\n      joinedAt\n    }\n  }\n"): (typeof documents)["\n  query Members($search: String) {\n    members(search: $search) {\n      userId\n      name\n      email\n      role\n      twoFactorEnabled\n      lastSignInAt\n      joinedAt\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Invitations {\n    invitations {\n      id\n      email\n      role\n      invitedByName\n      expiresAt\n      expired\n      resendCount\n    }\n  }\n"): (typeof documents)["\n  query Invitations {\n    invitations {\n      id\n      email\n      role\n      invitedByName\n      expiresAt\n      expired\n      resendCount\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation InviteMembers($input: InviteMembersInput!) {\n    inviteMembers(input: $input) {\n      invited\n      alreadyMember\n      alreadyInvited\n    }\n  }\n"): (typeof documents)["\n  mutation InviteMembers($input: InviteMembersInput!) {\n    inviteMembers(input: $input) {\n      invited\n      alreadyMember\n      alreadyInvited\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ResendInvitation($id: ID!) {\n    resendInvitation(id: $id)\n  }\n"): (typeof documents)["\n  mutation ResendInvitation($id: ID!) {\n    resendInvitation(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RevokeInvitation($id: ID!) {\n    revokeInvitation(id: $id)\n  }\n"): (typeof documents)["\n  mutation RevokeInvitation($id: ID!) {\n    revokeInvitation(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ChangeMemberRole($userId: ID!, $role: MemberRole!) {\n    changeMemberRole(userId: $userId, role: $role) {\n      userId\n      role\n    }\n  }\n"): (typeof documents)["\n  mutation ChangeMemberRole($userId: ID!, $role: MemberRole!) {\n    changeMemberRole(userId: $userId, role: $role) {\n      userId\n      role\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RemoveMember($userId: ID!, $handOverTo: ID!) {\n    removeMember(userId: $userId, handOverTo: $handOverTo)\n  }\n"): (typeof documents)["\n  mutation RemoveMember($userId: ID!, $handOverTo: ID!) {\n    removeMember(userId: $userId, handOverTo: $handOverTo)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation LeaveOrganization($handOverTo: ID) {\n    leaveOrganization(handOverTo: $handOverTo)\n  }\n"): (typeof documents)["\n  mutation LeaveOrganization($handOverTo: ID) {\n    leaveOrganization(handOverTo: $handOverTo)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation TransferOwnership($userId: ID!) {\n    transferOwnership(userId: $userId)\n  }\n"): (typeof documents)["\n  mutation TransferOwnership($userId: ID!) {\n    transferOwnership(userId: $userId)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CreateOrganization($name: String!) {\n    createOrganization(name: $name) {\n      id\n      name\n      role\n    }\n  }\n"): (typeof documents)["\n  mutation CreateOrganization($name: String!) {\n    createOrganization(name: $name) {\n      id\n      name\n      role\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateOrganizationSettings($input: UpdateOrganizationSettingsInput!) {\n    updateOrganizationSettings(input: $input) {\n      id\n      name\n      brandColour\n      settings {\n        defaultExpiryDays\n        remindersEnabled\n        reminderIntervalDays\n        requireTwoFactor\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateOrganizationSettings($input: UpdateOrganizationSettingsInput!) {\n    updateOrganizationSettings(input: $input) {\n      id\n      name\n      brandColour\n      settings {\n        defaultExpiryDays\n        remindersEnabled\n        reminderIntervalDays\n        requireTwoFactor\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

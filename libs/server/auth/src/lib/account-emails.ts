@@ -5,7 +5,19 @@ import { translate, type MessageKey, type MessageParams } from '@signatrak/share
 
 /** FRD-01 "Events and audit": every email the account flows send. */
 export type AccountEmailKind =
-  'verify' | 'existing' | 'reset' | 'passwordChanged' | 'locked' | 'mfaChanged';
+  | 'verify'
+  | 'existing'
+  | 'reset'
+  | 'passwordChanged'
+  | 'locked'
+  | 'mfaChanged'
+  // FRD-02 "Events and audit"
+  | 'invitation'
+  | 'invitationAccepted'
+  | 'roleChanged'
+  | 'memberRemoved'
+  | 'ownershipTransferred'
+  | 'envelopesReassigned';
 
 export interface AccountEmail {
   kind: AccountEmailKind;
