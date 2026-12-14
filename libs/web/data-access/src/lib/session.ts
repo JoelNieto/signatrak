@@ -12,6 +12,7 @@ const MeQuery = graphql(`
       name
       email
       twoFactorEnabled
+      twoFactorRequired
       activeOrganizationId
       organizations {
         id

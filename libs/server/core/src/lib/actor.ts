@@ -9,6 +9,11 @@ export interface MemberActor {
   userId: string;
   organizationId: string;
   role: MemberRole;
+  /**
+   * FR-02-022: the organization requires two-step verification and the member
+   * has not turned it on; ActorGuard then only lets `AllowPendingTwoFactor` handlers through.
+   */
+  twoFactorPending?: boolean;
 }
 
 export interface ApiClientActor {

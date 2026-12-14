@@ -3,13 +3,14 @@ import { and, eq } from 'drizzle-orm';
 import {
   auditEvents,
   envelopes,
+  organizations,
   recipients,
   signerSessions,
   verificationCodes,
   type Database,
 } from '@signatrak/server/db';
 import { connectTestDatabase, createTenant, type Tenant } from '@signatrak/server/db/testing';
-import type { Actor, EnvelopeNotification } from '@signatrak/server/core';
+import type { Actor, EnvelopeNotification, StorageService } from '@signatrak/server/core';
 import { AuditService } from '@signatrak/server/audit';
 import { LIMITS } from '@signatrak/shared/domain';
 import { env, links, recordingNotifier, sentEnvelope } from '../testing/fixtures';
@@ -17,11 +18,23 @@ import { SignerAccess } from './signer-access';
 import { SignerIdentityService } from './signer-identity.service';
 import { SignerSessionRequired, SigningLinkUnavailable } from './signing-errors';
 
+/** FR-02-030: only presigned logo URLs are needed here. */
+const fakeLogoStorage = {
+  presignDownload: async (key: string) => `https://storage.test/${key}`,
+} as unknown as StorageService;
 const handle = connectTestDatabase();
 const db: Database = handle.db;
 const notifier = recordingNotifier();
 const access = new SignerAccess(db, links);
-const identity = new SignerIdentityService(db, env, access, new AuditService(db), notifier, links);
+const identity = new SignerIdentityService(
+  db,
+  env,
+  access,
+  new AuditService(db),
+  notifier,
+  links,
+  fakeLogoStorage,
+);
 
 let org: Tenant;
 beforeAll(async () => {
@@ -62,6 +75,7 @@ describe('link summary (FR-04-002, FR-04-003)', () => {
       state: 'ready',
       senderName: org.owner.name,
       organizationName: expect.stringContaining('Acme'),
+      branding: { colour: null, logoUrl: null },
       envelopeTitle: 'Contrato de servicios',
       channel: 'email',
       destination: 'ma•••@cliente.com',
@@ -70,6 +84,28 @@ describe('link summary (FR-04-002, FR-04-003)', () => {
     });
     // Nothing about documents or fields.
     expect(JSON.stringify(summary)).not.toMatch(/contrato\.pdf|Por favor/);
+  });
+
+  it('AC-02-11: the summary carries the organization logo and colour for the header', async () => {
+    const e = await sentEnvelope(db, org, [{ name: 'Maria', email: 'maria.perez@cliente.com' }]);
+    await db
+      .update(organizations)
+      .set({ brandColour: '#0b3d91', logoStorageKey: 'organizations/x/logo/l.png' })
+      .where(eq(organizations.id, org.organizationId));
+    try {
+      const summary = await identity.summary({ token: e.tokens['Maria'] });
+      expect(summary).toMatchObject({
+        branding: {
+          colour: '#0b3d91',
+          logoUrl: 'https://storage.test/organizations/x/logo/l.png',
+        },
+      });
+    } finally {
+      await db
+        .update(organizations)
+        .set({ brandColour: null, logoStorageKey: null })
+        .where(eq(organizations.id, org.organizationId));
+    }
   });
 
   it('FR-04-003: unknown and forged tokens show the generic invalid page', async () => {

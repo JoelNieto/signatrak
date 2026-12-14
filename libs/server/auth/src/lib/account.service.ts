@@ -8,7 +8,7 @@ import {
   users,
   type Database,
 } from '@signatrak/server/db';
-import type { MemberRole } from '@signatrak/shared/domain';
+import { readOrganizationSettings, type MemberRole } from '@signatrak/shared/domain';
 
 export interface MyOrganization {
   id: string;
@@ -24,6 +24,8 @@ export interface Me {
   twoFactorEnabled: boolean;
   organizations: MyOrganization[];
   activeOrganizationId: string;
+  /** FR-02-022: the active organization requires two-step verification. */
+  twoFactorRequired: boolean;
 }
 
 export interface MySecurityEvent {
@@ -63,10 +65,15 @@ export class AccountService {
       .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
       .where(eq(memberships.userId, actor.userId))
       .orderBy(asc(organizations.name));
+    const [active] = await this.db
+      .select({ settings: organizations.settings })
+      .from(organizations)
+      .where(eq(organizations.id, actor.organizationId));
     return {
       ...user,
       organizations: orgs,
       activeOrganizationId: actor.organizationId,
+      twoFactorRequired: readOrganizationSettings(active?.settings).requireTwoFactor,
     };
   }
 

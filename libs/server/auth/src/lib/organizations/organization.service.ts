@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   and,
@@ -19,6 +20,7 @@ import {
   RuleViolation,
   SERVER_ENV,
   StateConflict,
+  StorageService,
   type Actor,
   type MemberActor,
   type ServerEnv,
@@ -33,8 +35,10 @@ import {
   type Database,
   type Transaction,
 } from '@signatrak/server/db';
+import { LogoRejected, organizationLogoToPng } from '@signatrak/server/pdf';
 import {
   canChangeRole,
+  checkBrandColour,
   canInviteAs,
   canLeave,
   canManageMembers,
@@ -61,6 +65,8 @@ export interface OrganizationView {
   name: string;
   settings: OrganizationSettings;
   brandColour: string | null;
+  /** FR-02-030: a short-lived signed URL (BR-02-09), or null without a logo. */
+  logoUrl: string | null;
 }
 
 export interface MemberView {
@@ -117,6 +123,7 @@ export class OrganizationService {
     @Inject(SERVER_ENV) private readonly env: ServerEnv,
     private readonly emails: AccountEmails,
     private readonly audit: AuditService,
+    private readonly storage: StorageService,
   ) {}
 
   /** FR-02-021: the organization and its settings, for every member. */
@@ -131,6 +138,7 @@ export class OrganizationService {
       name: org.name,
       settings: readOrganizationSettings(org.settings),
       brandColour: org.brandColour,
+      logoUrl: org.logoStorageKey ? await this.storage.presignDownload(org.logoStorageKey) : null,
     };
   }
 
@@ -570,7 +578,72 @@ export class OrganizationService {
     return this.organization(actor);
   }
 
+  /** FR-02-031: the brand colour, or null for the SignaTrak colour. */
+  async updateBranding(
+    actor: Actor,
+    colour: string | null,
+    request: RequestInfo = {},
+  ): Promise<OrganizationView> {
+    const member = this.requireManager(actor);
+    let brandColour: string | null = null;
+    if (colour !== null && colour.trim() !== '') {
+      const checked = checkBrandColour(colour);
+      if (!checked.ok) throw new RuleViolation(checked.problem);
+      brandColour = checked.colour;
+    }
+    await this.db.transaction(async (tx) => {
+      const org = await this.lockOrganization(tx, member.organizationId);
+      await this.requireRole(tx, member, canManageMembers);
+      if (org.brandColour === brandColour) return;
+      await tx.update(organizations).set({ brandColour }).where(eq(organizations.id, org.id));
+      await this.event(tx, member, 'org.branding_changed', request, { brandColour });
+    });
+    return this.organization(actor);
+  }
+
+  /** FR-02-030, BR-02-09: re-encoded and stored like documents (XR-06). */
+  async setLogo(
+    actor: Actor,
+    bytes: Uint8Array,
+    request: RequestInfo = {},
+  ): Promise<OrganizationView> {
+    const member = this.requireManager(actor);
+    let png: Buffer;
+    try {
+      png = await organizationLogoToPng(bytes);
+    } catch (err) {
+      if (err instanceof LogoRejected) throw new RuleViolation(err.problem);
+      throw err;
+    }
+    const key = `organizations/${member.organizationId}/logo/${randomUUID()}.png`;
+    await this.storage.putObject(key, png, 'image/png');
+    const previous = await this.replaceLogo(member, key, request);
+    if (previous) await this.storage.deleteObjects([previous]).catch(() => undefined);
+    return this.organization(actor);
+  }
+
+  /** FR-02-030: back to no logo. */
+  async removeLogo(actor: Actor, request: RequestInfo = {}): Promise<OrganizationView> {
+    const member = this.requireManager(actor);
+    const previous = await this.replaceLogo(member, null, request);
+    if (previous) await this.storage.deleteObjects([previous]).catch(() => undefined);
+    return this.organization(actor);
+  }
+
   // ---------------------------------------------------------------------------
+
+  private async replaceLogo(member: MemberActor, key: string | null, request: RequestInfo) {
+    return this.db.transaction(async (tx) => {
+      const org = await this.lockOrganization(tx, member.organizationId);
+      await this.requireRole(tx, member, canManageMembers);
+      await tx
+        .update(organizations)
+        .set({ logoStorageKey: key })
+        .where(eq(organizations.id, org.id));
+      await this.event(tx, member, 'org.branding_changed', request, { logo: key !== null });
+      return org.logoStorageKey;
+    });
+  }
 
   /** BR-02-06: moves drafts and unfinished envelopes, one audit event each. */
   private async handOver(

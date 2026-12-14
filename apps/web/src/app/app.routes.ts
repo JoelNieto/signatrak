@@ -1,5 +1,5 @@
 import type { Route, UrlSegment } from '@angular/router';
-import { requireMember } from './member.guard';
+import { requireMember, requireMemberChild } from './member.guard';
 import { SenderShell } from './sender-shell';
 
 /** FRD-01 account screens: their first path segment. */
@@ -37,6 +37,7 @@ export const appRoutes: Route[] = [
     path: '',
     component: SenderShell,
     canActivate: [requireMember],
+    canActivateChild: [requireMemberChild],
     children: [
       {
         path: 'perfil',

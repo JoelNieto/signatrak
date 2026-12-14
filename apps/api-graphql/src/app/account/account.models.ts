@@ -24,6 +24,8 @@ export class MeModel {
   @Field() twoFactorEnabled!: boolean;
   @Field(() => [MyOrganizationModel]) organizations!: MyOrganizationModel[];
   @Field(() => ID) activeOrganizationId!: string;
+  /** FR-02-022: the active organization requires two-step verification. */
+  @Field() twoFactorRequired!: boolean;
 }
 
 /** FRD-01 "Events and audit": one of the member's own account events. */

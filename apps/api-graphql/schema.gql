@@ -203,6 +203,7 @@ type Me {
   name: String!
   organizations: [MyOrganization!]!
   twoFactorEnabled: Boolean!
+  twoFactorRequired: Boolean!
 }
 
 type Member {
@@ -270,6 +271,7 @@ type Mutation {
   """FR-03-013"""
   setRoutingEnabled(enabled: Boolean!, envelopeId: ID!): Envelope!
   transferOwnership(userId: ID!): Boolean!
+  updateBranding(colour: String): Organization!
 
   """FR-03-007, FR-03-030..032"""
   updateEnvelope(id: ID!, input: UpdateEnvelopeInput!): Envelope!
@@ -293,6 +295,7 @@ type MyOrganization {
 type Organization {
   brandColour: String
   id: ID!
+  logoUrl: String
   name: String!
   settings: OrganizationSettings!
 }

@@ -139,3 +139,59 @@ describe('members page (FR-02-010, BR-02-02)', () => {
     expect(admin.remove).toHaveBeenCalledWith('m', 'a');
   });
 });
+
+describe('brand page (FR-02-031, FR-02-032)', () => {
+  const admin = {
+    organization: vi.fn().mockResolvedValue({
+      id: 'org',
+      name: 'Notaría',
+      brandColour: null,
+      logoUrl: null,
+      settings: {},
+    }),
+    updateBranding: vi.fn(),
+  };
+
+  it('AC-02-11: a light colour is explained and not sent; the preview keeps the SignaTrak colour', async () => {
+    const { BrandPage } = await import('./brand.page');
+    const member = signal({
+      id: 'a',
+      name: 'Yo',
+      email: 'yo@n.pa',
+      twoFactorEnabled: false,
+      activeOrganizationId: 'org',
+      organizations: [{ id: 'org', name: 'Notaría', role: 'admin' }],
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: OrganizationAdmin, useValue: admin },
+        { provide: MemberSession, useValue: { member } },
+      ],
+    });
+    const fixture = TestBed.createComponent(BrandPage);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const input = el.querySelector<HTMLInputElement>('#st-br-colour');
+    if (!input) throw new Error('no colour input');
+    input.value = '#ffd400';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Ese color no se lee bien sobre blanco');
+    el.querySelector('form')?.dispatchEvent(new Event('submit'));
+    expect(admin.updateBranding).not.toHaveBeenCalled();
+    const bar = el.querySelector<HTMLElement>('[data-preview] .h-2');
+    // jsdom drops var(); what matters is that the refused colour is not previewed.
+    expect(bar?.style.backgroundColor ?? '').not.toMatch(/ffd400|255, 212, 0/);
+
+    input.value = '#0b3d91';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(bar?.style.backgroundColor).toMatch(/#0b3d91|rgb\(11, 61, 145\)/);
+    admin.updateBranding.mockResolvedValue({ id: 'org', brandColour: '#0b3d91', logoUrl: null });
+    el.querySelector('form')?.dispatchEvent(new Event('submit'));
+    await settle();
+    expect(admin.updateBranding).toHaveBeenCalledWith('#0b3d91');
+  });
+});

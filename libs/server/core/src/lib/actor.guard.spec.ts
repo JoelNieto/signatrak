@@ -1,7 +1,9 @@
 import { UnauthorizedException, type ExecutionContext } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { describe, expect, it } from 'vitest';
 import type { MemberActor } from './actor';
-import { ActorGuard } from './actor.guard';
+import { ActorGuard, AllowPendingTwoFactor } from './actor.guard';
+import { TwoFactorRequired } from './errors';
 import type { ServerEnv } from './config';
 import { SessionAuthenticator, type RequestHeaders } from './session-authenticator';
 
@@ -43,5 +45,40 @@ describe('ActorGuard (FR-01-012)', () => {
     const req = { headers: DEV_HEADERS, actor: undefined };
     await expect(guard('development').canActivate(contextFor(req))).resolves.toBe(true);
     expect(req.actor).toMatchObject({ userId: USER, role: 'owner' });
+  });
+});
+
+describe('required two-step verification (FR-02-022, BR-02-10)', () => {
+  class PendingSessions extends SessionAuthenticator {
+    async memberFrom() {
+      return { ...MEMBER, twoFactorPending: true };
+    }
+  }
+  class Me {
+    @AllowPendingTwoFactor()
+    me() {
+      return null;
+    }
+    envelopes() {
+      return null;
+    }
+  }
+  const contextOn = (handler: keyof Me) =>
+    ({
+      ...contextFor({ headers: {} }),
+      getHandler: () => Me.prototype[handler],
+      getClass: () => Me,
+    }) as unknown as ExecutionContext;
+  const pending = new ActorGuard(
+    { NODE_ENV: 'production' } as ServerEnv,
+    new PendingSessions(),
+    new Reflector(),
+  );
+
+  it('AC-02-10: every operation but `me` answers twoFactorRequired', async () => {
+    await expect(pending.canActivate(contextOn('envelopes'))).rejects.toBeInstanceOf(
+      TwoFactorRequired,
+    );
+    await expect(pending.canActivate(contextOn('me'))).resolves.toBe(true);
   });
 });

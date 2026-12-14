@@ -74,6 +74,27 @@ describe('SigningPage (FRD-04 entry)', () => {
     http.expectOne(BASE).flush(READY);
   });
 
+  it('FR-02-030, FR-02-031 / AC-02-11: the header shows the organization logo and colour', async () => {
+    http.expectOne(BASE).flush({
+      ...READY,
+      branding: { colour: '#0B3D91', logoUrl: 'https://storage.test/logo.png' },
+    });
+    await render();
+    const logo = el<HTMLImageElement>('[data-org-logo]');
+    expect(logo.src).toBe('https://storage.test/logo.png');
+    expect(logo.alt).toBe('Logo de Notaría Uno');
+    const header = el<HTMLElement>('[data-ceremony-header]');
+    expect(header.style.borderTopColor).toMatch(/#0b3d91|rgb\(11, 61, 145\)/);
+    expect(el('img[alt="SignaTrak"]')).toBeTruthy();
+  });
+
+  it('FR-02-031: without branding the header keeps the SignaTrak look', async () => {
+    http.expectOne(BASE).flush(READY);
+    await render();
+    expect(fixture.nativeElement.querySelector('[data-org-logo]')).toBeNull();
+    expect(el<HTMLElement>('[data-ceremony-header]').style.borderTopColor).toBe('');
+  });
+
   it('FR-04-003: an unusable link shows why, with the sender and reason', async () => {
     http.expectOne(BASE).flush({
       state: 'unavailable',
