@@ -10,7 +10,8 @@ export const organizationRoutes: Routes = [
   // Marca now lives on the settings page; old links land on its section.
   {
     path: 'marca',
-    redirectTo: () => inject(Router).createUrlTree(['/organizacion/configuracion'], { fragment: 'marca' }),
+    redirectTo: () =>
+      inject(Router).createUrlTree(['/organizacion/configuracion'], { fragment: 'marca' }),
   },
   { path: '', pathMatch: 'full', redirectTo: 'miembros' },
 ];

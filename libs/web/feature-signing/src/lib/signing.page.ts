@@ -8,6 +8,7 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { normalizeHexColour } from '@signatrak/shared/domain';
@@ -104,74 +105,79 @@ const STEP_OF: Partial<Record<View['kind'], CeremonyStep>> = {
           <st-step-indicator class="mb-4 block" [step]="s" />
         }
         <section class="rounded-lg border border-line bg-surface p-5 sm:p-8">
-          @switch (view().kind) {
-            @case ('loading') {
-              <p class="text-body text-ink-muted" role="status">{{ 'signing.loading' | t }}</p>
-            }
-            @case ('unavailable') {
-              <st-unavailable-view [message]="unavailableMessage()!">
-                @if (sealedCopyOffered()) {
-                  <!-- FR-04-003 "Descargar": already signed and sealed; a fresh code first (FRD-04 "Decisions"). -->
-                  <p class="mt-3 text-body">{{ 'sign.downloadVerify' | t }}</p>
-                  @if (error(); as e) {
-                    <p class="mt-3 text-body-sm text-danger" role="alert">
-                      {{ e.key | t: e.params }}
-                    </p>
-                  }
-                  <button
-                    stButton
-                    size="lg"
-                    type="button"
-                    class="mt-5 w-full sm:w-auto"
-                    [loading]="busy()"
-                    (click)="startSealedCopy()"
-                  >
-                    {{ 'sign.sendCode' | t }}
-                  </button>
+          <!-- Each ceremony step slides in (navigation audit, motion). -->
+          @for (kind of [view().kind]; track kind) {
+            <div [attr.data-step-panel]="animateStep() ? '' : null">
+              @switch (view().kind) {
+                @case ('loading') {
+                  <p class="text-body text-ink-muted" role="status">{{ 'signing.loading' | t }}</p>
                 }
-              </st-unavailable-view>
-            }
-            @case ('welcome') {
-              <st-welcome-step
-                [senderName]="ready()!.senderName"
-                [organizationName]="ready()!.organizationName"
-                [title]="ready()!.envelopeTitle"
-                [destination]="ready()!.destination"
-                [busy]="busy()"
-                [error]="error()"
-                (sendCode)="sendCode('verify')"
-              />
-            }
-            @case ('verify') {
-              <st-verify-step
-                [destination]="codeDestination()"
-                [resendInSeconds]="resendIn()"
-                [busy]="busy()"
-                [resending]="resending()"
-                [error]="error()"
-                (verify)="verify($event)"
-                (resend)="sendCode('resend')"
-              />
-            }
-            @case ('consent') {
-              <st-consent-step [busy]="busy()" [error]="error()" (accept)="consent()" />
-            }
-            @case ('document') {
-              <st-document-step
-                [envelope]="envelope()!"
-                (envelopeChange)="envelope.set($event)"
-                (finished)="onFinished($event)"
-                (declined)="show({ kind: 'done', state: 'declined' })"
-                (failed)="fail($event)"
-              />
-            }
-            @case ('done') {
-              <st-done-view
-                [state]="doneState()!"
-                [senderName]="envelope()?.senderName ?? ''"
-                [downloadUrl]="downloadUrl()"
-              />
-            }
+                @case ('unavailable') {
+                  <st-unavailable-view [message]="unavailableMessage()!">
+                    @if (sealedCopyOffered()) {
+                      <!-- FR-04-003 "Descargar": already signed and sealed; a fresh code first (FRD-04 "Decisions"). -->
+                      <p class="mt-3 text-body">{{ 'sign.downloadVerify' | t }}</p>
+                      @if (error(); as e) {
+                        <p class="mt-3 text-body-sm text-danger" role="alert">
+                          {{ e.key | t: e.params }}
+                        </p>
+                      }
+                      <button
+                        stButton
+                        size="lg"
+                        type="button"
+                        class="mt-5 w-full sm:w-auto"
+                        [loading]="busy()"
+                        (click)="startSealedCopy()"
+                      >
+                        {{ 'sign.sendCode' | t }}
+                      </button>
+                    }
+                  </st-unavailable-view>
+                }
+                @case ('welcome') {
+                  <st-welcome-step
+                    [senderName]="ready()!.senderName"
+                    [organizationName]="ready()!.organizationName"
+                    [title]="ready()!.envelopeTitle"
+                    [destination]="ready()!.destination"
+                    [busy]="busy()"
+                    [error]="error()"
+                    (sendCode)="sendCode('verify')"
+                  />
+                }
+                @case ('verify') {
+                  <st-verify-step
+                    [destination]="codeDestination()"
+                    [resendInSeconds]="resendIn()"
+                    [busy]="busy()"
+                    [resending]="resending()"
+                    [error]="error()"
+                    (verify)="verify($event)"
+                    (resend)="sendCode('resend')"
+                  />
+                }
+                @case ('consent') {
+                  <st-consent-step [busy]="busy()" [error]="error()" (accept)="consent()" />
+                }
+                @case ('document') {
+                  <st-document-step
+                    [envelope]="envelope()!"
+                    (envelopeChange)="envelope.set($event)"
+                    (finished)="onFinished($event)"
+                    (declined)="show({ kind: 'done', state: 'declined' })"
+                    (failed)="fail($event)"
+                  />
+                }
+                @case ('done') {
+                  <st-done-view
+                    [state]="doneState()!"
+                    [senderName]="envelope()?.senderName ?? ''"
+                    [downloadUrl]="downloadUrl()"
+                  />
+                }
+              }
+            </div>
           }
         </section>
       </main>
@@ -191,6 +197,11 @@ export class SigningPage {
   private readonly injector = inject(Injector);
 
   protected readonly view = signal<View>({ kind: 'loading' });
+  /** Steps slide in, but not the first view after loading (never on page load). */
+  protected readonly animateStep = linkedSignal<View['kind'], boolean>({
+    source: () => this.view().kind,
+    computation: (kind, previous) => !!previous && previous.source !== 'loading',
+  });
   protected readonly summary = signal<LinkSummary | null>(null);
   protected readonly envelope = signal<SignerEnvelope | null>(null);
   protected readonly busy = signal(false);

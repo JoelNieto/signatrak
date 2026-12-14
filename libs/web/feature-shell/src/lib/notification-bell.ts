@@ -69,6 +69,7 @@ const TEXT: Record<Item['kind'], MessageKey> = {
     @if (open()) {
       <div
         id="st-bell-panel"
+        data-popover
         class="absolute z-30 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface-raised shadow-float"
         [class]="placement() === 'side' ? 'left-full top-0 ml-2' : 'right-0 top-full mt-2'"
         role="region"

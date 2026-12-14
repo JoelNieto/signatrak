@@ -2,10 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { injectQuery } from '@tanstack/angular-query';
@@ -29,6 +31,7 @@ import {
   TranslatePipe,
 } from '@signatrak/web/ui';
 import { formatDateTime, translate, type MessageKey } from '@signatrak/shared/i18n';
+import { envelopeMorphName } from '../motion/morph';
 
 const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
   { value: 'needsMySignature', label: 'envelopes.filter.needsMySignature' },
@@ -167,9 +170,15 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
           }
         } @else if (!envelopes.isError()) {
           @for (envelope of items(); track envelope.id) {
-            <li class="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4">
+            <li
+              class="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4"
+              [attr.data-flash]="flashing().has(envelope.id) ? '' : null"
+              [style.--st-flash]="flashColour(envelope.status)"
+            >
               <a
-                class="text-label focus-ring hover:underline"
+                class="self-start text-label focus-ring hover:underline"
+                style="view-transition-class: st-morph"
+                [style.view-transition-name]="morphName(envelope.id)"
                 [routerLink]="
                   envelope.status === 'draft'
                     ? ['/sobres', envelope.id, 'editar']
@@ -243,10 +252,18 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
               </tr>
             } @else {
               @for (envelope of items(); track envelope.id) {
-                <tr class="border-t border-line hover:bg-surface-raised">
+                <!-- Motion: a live status change briefly tints the row. -->
+                <tr
+                  class="border-t border-line hover:bg-surface-raised"
+                  [attr.data-flash]="flashing().has(envelope.id) ? '' : null"
+                  [style.--st-flash]="flashColour(envelope.status)"
+                >
                   <td class="px-4 py-3 font-medium">
+                    <!-- Motion: the title morphs into the detail page's heading. -->
                     <a
-                      class="focus-ring hover:underline"
+                      class="inline-block focus-ring hover:underline"
+                      style="view-transition-class: st-morph"
+                      [style.view-transition-name]="morphName(envelope.id)"
                       [routerLink]="
                         envelope.status === 'draft'
                           ? ['/sobres', envelope.id, 'editar']
@@ -350,6 +367,36 @@ export class EnvelopeListPage {
   }));
 
   protected readonly items = computed(() => this.envelopes.data()?.envelopes.items ?? []);
+
+  /** Rows whose status just changed under the member's eyes (live updates). */
+  protected readonly flashing = signal<ReadonlySet<string>>(new Set());
+  private readonly seen = new Map<string, string>();
+
+  constructor() {
+    effect(() => {
+      const changed: string[] = [];
+      for (const e of this.items()) {
+        const before = this.seen.get(e.id);
+        if (before && before !== e.status) changed.push(e.id);
+        this.seen.set(e.id, e.status);
+      }
+      if (changed.length === 0) return;
+      untracked(() => this.flashing.set(new Set([...this.flashing(), ...changed])));
+      setTimeout(() => {
+        const next = new Set(this.flashing());
+        changed.forEach((id) => next.delete(id));
+        this.flashing.set(next);
+      }, 1000);
+    });
+  }
+
+  protected flashColour(status: string): string {
+    if (status === 'completed') return 'var(--success-subtle)';
+    if (status === 'declined' || status === 'expired' || status === 'voided') {
+      return 'var(--danger-subtle)';
+    }
+    return 'var(--brand-subtle)';
+  }
   protected readonly pageCount = computed(() =>
     Math.ceil((this.envelopes.data()?.envelopes.total ?? 0) / ENVELOPE_LIST_PAGE_SIZE),
   );
@@ -406,6 +453,10 @@ export class EnvelopeListPage {
   protected onSearch(event: Event): void {
     this.search.set((event.target as HTMLInputElement).value);
     this.page.set(1);
+  }
+
+  protected morphName(id: string): string {
+    return envelopeMorphName(id);
   }
 
   protected recipientNames(recipients: readonly { name: string }[]): string {

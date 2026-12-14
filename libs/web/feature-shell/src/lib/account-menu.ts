@@ -29,7 +29,9 @@ import { initials } from './active-organization';
     @if (member(); as m) {
       <st-menu
         [label]="'shell.accountMenu' | t"
-        [placement]="variant() === 'bar' ? 'below-end' : variant() === 'compact' ? 'side' : 'above-start'"
+        [placement]="
+          variant() === 'bar' ? 'below-end' : variant() === 'compact' ? 'side' : 'above-start'
+        "
         [panelClass]="variant() === 'full' ? 'w-full' : 'w-60'"
       >
         <button
@@ -37,7 +39,9 @@ import { initials } from './active-organization';
           type="button"
           class="flex items-center gap-3 rounded-md text-left focus-ring hover:bg-surface-sunken"
           [class]="variant() === 'full' ? 'h-14 w-full px-2' : 'size-10 justify-center'"
-          [attr.aria-label]="variant() === 'full' ? null : ('shell.accountMenu' | t) + ': ' + m.name"
+          [attr.aria-label]="
+            variant() === 'full' ? null : ('shell.accountMenu' | t) + ': ' + m.name
+          "
           [title]="variant() === 'full' ? '' : m.name"
           data-account-menu
         >

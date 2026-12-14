@@ -9,11 +9,17 @@ import {
   Injector,
   signal,
 } from '@angular/core';
-import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  NavigationEnd,
+  Router,
+  RouterLink,
+  RouterOutlet,
+} from '@angular/router';
 import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EnvelopeLiveUpdates } from '@signatrak/web/data-access';
-import { IconComponent, TranslatePipe } from '@signatrak/web/ui';
+import { IconComponent, ToastsComponent, TranslatePipe } from '@signatrak/web/ui';
 import { CommandPalette, CommandPaletteState } from './command-palette';
 import { BottomTabs, PhoneBar } from './phone-nav';
 import { ShellLayout } from './shell-layout';
@@ -41,7 +47,17 @@ function deepest(snapshot: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
 @Component({
   selector: 'st-sender-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomTabs, CommandPalette, IconComponent, PhoneBar, RouterLink, RouterOutlet, Sidebar, TranslatePipe],
+  imports: [
+    BottomTabs,
+    CommandPalette,
+    IconComponent,
+    PhoneBar,
+    RouterLink,
+    RouterOutlet,
+    Sidebar,
+    ToastsComponent,
+    TranslatePipe,
+  ],
   template: `
     <a
       href="#st-main"
@@ -57,6 +73,7 @@ function deepest(snapshot: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
         @if (focus()) {
           <header
             class="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-3 border-b border-line bg-surface-raised px-3"
+            style="view-transition-name: st-focus-bar"
             data-focus-bar
           >
             <a
@@ -91,6 +108,7 @@ function deepest(snapshot: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
       <st-bottom-tabs />
     }
     <st-command-palette />
+    <st-toasts />
   `,
   host: { '(document:keydown)': 'onKeydown($event)' },
 })

@@ -26,6 +26,7 @@ import { PaletteButton } from './palette-button';
   host: {
     class:
       'sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line bg-surface-raised px-2',
+    style: 'view-transition-name: st-phone-bar',
   },
   template: `
     <!-- Final artwork only (design system: never retype the wordmark). -->
@@ -64,6 +65,7 @@ const TABS: Tab[] = [
     class:
       'fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface-raised pb-[env(safe-area-inset-bottom)]',
     '(click)': 'closeOnBackdrop($event)',
+    style: 'view-transition-name: st-tabs',
   },
   template: `
     <nav [attr.aria-label]="'shell.nav.label' | t">
@@ -99,6 +101,7 @@ const TABS: Tab[] = [
     </nav>
     <dialog
       #sheet
+      data-sheet
       class="mx-0 mt-auto mb-0 max-h-[85dvh] w-full max-w-none rounded-t-lg border-t border-line bg-surface p-0 text-ink shadow-float backdrop:bg-ink/40"
       aria-labelledby="st-more-title"
       (close)="moreOpen.set(false)"

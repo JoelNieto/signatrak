@@ -22,13 +22,19 @@ import { currentNavId, navSections, type NavItem } from './nav-items';
     @for (section of sections(); track section.id) {
       <div class="flex flex-col gap-0.5" [class.mt-4]="!$first">
         @if (section.label && !compact()) {
-          <h2 class="px-2.5 pb-1 text-caption text-ink-muted uppercase" [id]="'st-nav-' + section.id">
+          <h2
+            class="px-2.5 pb-1 text-caption text-ink-muted uppercase"
+            [id]="'st-nav-' + section.id"
+          >
             {{ section.label | t }}
           </h2>
         } @else if (!$first) {
           <hr class="mx-2.5 mb-2 border-line" />
         }
-        <ul class="flex flex-col gap-0.5" [attr.aria-labelledby]="section.label && !compact() ? 'st-nav-' + section.id : null">
+        <ul
+          class="flex flex-col gap-0.5"
+          [attr.aria-labelledby]="section.label && !compact() ? 'st-nav-' + section.id : null"
+        >
           @for (item of section.items; track item.id) {
             <li>
               <a
@@ -62,7 +68,9 @@ import { currentNavId, navSections, type NavItem } from './nav-items';
                   } @else {
                     <span
                       class="min-w-6 rounded-pill px-1.5 text-center text-caption"
-                      [class]="item.urgent ? 'bg-brand text-on-brand' : 'bg-surface-sunken text-ink-muted'"
+                      [class]="
+                        item.urgent ? 'bg-brand text-on-brand' : 'bg-surface-sunken text-ink-muted'
+                      "
                       aria-hidden="true"
                       data-nav-count
                       >{{ n > 999 ? '999+' : n }}</span

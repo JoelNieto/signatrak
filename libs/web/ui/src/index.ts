@@ -6,3 +6,4 @@ export * from './lib/dialog/dialog';
 export * from './lib/signer/signer-colours';
 export * from './lib/icon/icon';
 export * from './lib/menu/menu';
+export * from './lib/toast/toast';

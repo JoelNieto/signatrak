@@ -40,7 +40,9 @@ export class RecentEnvelopes {
   private read(): Record<string, RecentEnvelope[]> {
     try {
       const parsed = JSON.parse(this.storage?.getItem(KEY) ?? '{}') as unknown;
-      return parsed && typeof parsed === 'object' ? (parsed as Record<string, RecentEnvelope[]>) : {};
+      return parsed && typeof parsed === 'object'
+        ? (parsed as Record<string, RecentEnvelope[]>)
+        : {};
     } catch {
       return {};
     }

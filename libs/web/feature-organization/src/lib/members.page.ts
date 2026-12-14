@@ -141,7 +141,9 @@ type Dialog =
                 </p>
                 <p class="truncate text-body-sm text-ink-muted">{{ m.email }}</p>
               </div>
-              <p class="col-span-2 row-start-2 text-caption text-ink-muted md:col-span-1 md:row-start-auto">
+              <p
+                class="col-span-2 row-start-2 text-caption text-ink-muted md:col-span-1 md:row-start-auto"
+              >
                 {{ (m.twoFactorEnabled ? 'org.members.mfaOn' : 'org.members.mfaOff') | t }}
                 ·
                 @if (m.lastSignInAt) {
@@ -188,7 +190,11 @@ type Dialog =
                         <st-icon name="more" />
                       </button>
                       @if (transferable(m)) {
-                        <button stMenuItem type="button" (click)="open({ kind: 'transfer', member: m })">
+                        <button
+                          stMenuItem
+                          type="button"
+                          (click)="open({ kind: 'transfer', member: m })"
+                        >
                           {{ 'org.members.transfer' | t }}
                         </button>
                       }

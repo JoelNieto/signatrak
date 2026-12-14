@@ -105,7 +105,8 @@ export function shortcutLabel(platform: string): string {
           (keydown)="onKeydown($event)"
           data-palette-input
         />
-        <kbd class="hidden rounded-sm border border-line px-1.5 text-caption text-ink-muted sm:block"
+        <kbd
+          class="hidden rounded-sm border border-line px-1.5 text-caption text-ink-muted sm:block"
           >Esc</kbd
         >
       </div>
@@ -299,8 +300,7 @@ export class CommandPalette {
       group: 'recent' as const,
       icon: e.draft ? 'file' : 'inbox',
       label: e.title,
-      run: () =>
-        this.router.navigate(e.draft ? ['/sobres', e.id, 'editar'] : ['/sobres', e.id]),
+      run: () => this.router.navigate(e.draft ? ['/sobres', e.id, 'editar'] : ['/sobres', e.id]),
     }));
   });
 
@@ -328,9 +328,7 @@ export class CommandPalette {
         label: t.name,
         hint: t.ownerName,
         run: () =>
-          this.router.navigate(
-            t.canEdit ? ['/plantillas', t.id, 'editar'] : ['/plantillas'],
-          ),
+          this.router.navigate(t.canEdit ? ['/plantillas', t.id, 'editar'] : ['/plantillas']),
       }));
     const members = this.manager()
       ? (this.members.data() ?? []).slice(0, SERVER_LIMIT).map<Entry>((m) => ({

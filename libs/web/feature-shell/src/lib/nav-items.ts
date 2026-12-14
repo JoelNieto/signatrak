@@ -22,7 +22,10 @@ export interface NavSection {
   items: NavItem[];
 }
 
-const VIEW_ITEMS: Record<(typeof ENVELOPE_VIEWS)[number]['quick'], Omit<NavItem, 'id' | 'path' | 'queryParams' | 'countKey'>> = {
+const VIEW_ITEMS: Record<
+  (typeof ENVELOPE_VIEWS)[number]['quick'],
+  Omit<NavItem, 'id' | 'path' | 'queryParams' | 'countKey'>
+> = {
   needsMySignature: { label: 'envelopes.filter.needsMySignature', icon: 'pen', urgent: true },
   waitingForOthers: { label: 'envelopes.filter.waitingForOthers', icon: 'clock' },
   drafts: { label: 'envelopes.filter.drafts', icon: 'file' },

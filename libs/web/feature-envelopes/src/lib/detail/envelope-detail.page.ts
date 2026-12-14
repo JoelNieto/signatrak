@@ -30,6 +30,7 @@ import {
   MenuItemDirective,
   MenuTriggerDirective,
   StatusBadge,
+  ToastService,
   TranslatePipe,
 } from '@signatrak/web/ui';
 import { LIMITS, panamaDate } from '@signatrak/shared/domain';
@@ -41,6 +42,7 @@ import {
   type MessageKey,
 } from '@signatrak/shared/i18n';
 import type { WorkspaceRecipient } from '../editor/workspace';
+import { envelopeMorphName } from '../motion/morph';
 
 type SealedPart = 'documents' | 'certificate' | 'all';
 type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | 'template' | null;
@@ -77,7 +79,13 @@ type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | 'template' | null;
           >
           <div class="flex flex-wrap items-start justify-between gap-4">
             <div class="flex flex-col gap-2">
-              <h1 class="text-heading-lg">{{ env.title }}</h1>
+              <h1
+                class="self-start text-heading-lg"
+                style="view-transition-class: st-morph"
+                [style.view-transition-name]="morphName(env.id)"
+              >
+                {{ env.title }}
+              </h1>
               <div class="flex flex-wrap items-center gap-3 text-body-sm text-ink-muted">
                 <st-status-badge [status]="env.status" />
                 @if (env.sentAt) {
@@ -114,9 +122,7 @@ type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | 'template' | null;
                 <a stButton [routerLink]="['/sobres', env.id, 'editar']">{{ 'action.edit' | t }}</a>
               }
               <!-- Audit: the occasional actions go in one "Más acciones" menu. -->
-              @if (
-                can('extendExpiry') || can('duplicate') || can('void') || can('delete')
-              ) {
+              @if (can('extendExpiry') || can('duplicate') || can('void') || can('delete')) {
                 <st-menu
                   [label]="'envelopes.moreActions' | t"
                   placement="below-end"
@@ -145,12 +151,7 @@ type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | 'template' | null;
                       {{ 'action.duplicate' | t }}
                     </button>
                     <!-- FR-05-002 -->
-                    <button
-                      stMenuItem
-                      type="button"
-                      (click)="open('template')"
-                      data-save-template
-                    >
+                    <button stMenuItem type="button" (click)="open('template')" data-save-template>
                       <st-icon name="layout" />
                       {{ 'templates.saveFromEnvelope' | t }}
                     </button>
@@ -165,12 +166,7 @@ type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | 'template' | null;
                     </button>
                   }
                   @if (can('delete')) {
-                    <button
-                      stMenuItem
-                      tone="danger"
-                      type="button"
-                      (click)="open('delete')"
-                    >
+                    <button stMenuItem tone="danger" type="button" (click)="open('delete')">
                       <st-icon name="x" />
                       {{ 'action.deleteDraft' | t }}
                     </button>
@@ -179,14 +175,6 @@ type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | 'template' | null;
               }
             </div>
           </div>
-          @if (notice()) {
-            <p
-              class="rounded-md border border-success bg-success-subtle px-4 py-3 text-success"
-              role="status"
-            >
-              {{ notice() }}
-            </p>
-          }
           @if (error()) {
             <p
               class="rounded-md border border-danger bg-danger-subtle px-4 py-3 text-danger"
@@ -564,9 +552,23 @@ export class EnvelopeDetailPage {
     panamaDate(new Date(Date.now() + LIMITS.maxExpiryDays * 86_400_000)),
   );
 
+  protected morphName(id: string): string {
+    return envelopeMorphName(id);
+  }
+
   constructor() {
     // The command palette offers the last envelopes opened.
     trackRecentEnvelope(this.envelope);
+    // Confirmations ("Enviamos el sobre…", "Extendimos…") show as a toast (navigation audit, motion).
+    const toasts = inject(ToastService);
+    effect(() => {
+      const text = this.notice();
+      if (!text) return;
+      untracked(() => {
+        toasts.show(text);
+        this.notice.set(null);
+      });
+    });
     // FR-03-051: live status while the page is open.
     effect(() => {
       const id = this.id();

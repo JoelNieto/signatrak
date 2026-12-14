@@ -118,7 +118,9 @@ type TemplateRow = TemplateListQuery['templates'][number];
               <th class="hidden px-4 py-3 md:table-cell">{{ 'templates.column.roles' | t }}</th>
               <th class="hidden px-4 py-3 md:table-cell">{{ 'templates.column.owner' | t }}</th>
               <th class="hidden px-4 py-3 md:table-cell">{{ 'templates.column.updated' | t }}</th>
-              <th class="hidden px-4 py-3 text-right md:table-cell">{{ 'templates.column.used' | t }}</th>
+              <th class="hidden px-4 py-3 text-right md:table-cell">
+                {{ 'templates.column.used' | t }}
+              </th>
               <th class="px-4 py-3">
                 <span class="sr-only">{{ 'templates.column.actions' | t }}</span>
               </th>
