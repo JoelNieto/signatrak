@@ -17,7 +17,7 @@ import {
   uploadKey,
   type Actor,
 } from '@signatrak/server/core';
-import { preparePdf, PdfRejected, renderPdfPage } from '@signatrak/server/pdf';
+import { preparePdf, PdfRejected, renderPdfPage, type PreparedPdf } from '@signatrak/server/pdf';
 import { isUuid, LIMITS } from '@signatrak/shared/domain';
 import { lockEnvelopeFor, touchEnvelope } from './envelope-access';
 import { EnvelopesService, UNTITLED_ENVELOPE } from './envelopes.service';
@@ -83,28 +83,7 @@ export class DocumentsService {
       await this.assertRoomForDocument(tx, envelopeId);
     });
 
-    const source = uploadKey(actor.organizationId, input.uploadId);
-    const uploaded = await this.storage.getObject(source);
-    if (!uploaded) throw new RuleViolation('uploadNotFound');
-
-    let prepared;
-    try {
-      prepared = await preparePdf(uploaded);
-    } catch (error) {
-      if (error instanceof PdfRejected) {
-        await this.deleteQuietly([source]);
-        throw new RuleViolation(`upload.${REJECTION_REASON[error.problem]}`, {
-          problem: error.problem,
-          maxMb: LIMITS.maxPdfBytes / 1024 / 1024,
-          maxPages: LIMITS.maxPdfPages,
-        });
-      }
-      throw error;
-    }
-
-    const id = randomUUID();
-    const storageKey = documentKey(actor.organizationId, id);
-    await this.storage.putObject(storageKey, prepared.bytes, 'application/pdf');
+    const { id, storageKey, prepared, source } = await this.storeUpload(actor, input.uploadId);
 
     let document: DocumentRow;
     try {
@@ -152,6 +131,51 @@ export class DocumentsService {
   }
 
   /**
+   * FR-03-002..005: checks, flattens and measures an uploaded PDF and stores it
+   * under a new document key. Also used for template documents (FR-05-001).
+   * The caller removes `source` once the document row is saved.
+   */
+  async storeUpload(
+    actor: Actor,
+    uploadId: string,
+  ): Promise<{ id: string; storageKey: string; prepared: PreparedPdf; source: string }> {
+    if (!isUuid(uploadId)) throw new RuleViolation('uploadNotFound');
+    const source = uploadKey(actor.organizationId, uploadId);
+    const uploaded = await this.storage.getObject(source);
+    if (!uploaded) throw new RuleViolation('uploadNotFound');
+
+    let prepared: PreparedPdf;
+    try {
+      prepared = await preparePdf(uploaded);
+    } catch (error) {
+      if (error instanceof PdfRejected) {
+        await this.deleteQuietly([source]);
+        throw new RuleViolation(`upload.${REJECTION_REASON[error.problem]}`, {
+          problem: error.problem,
+          maxMb: LIMITS.maxPdfBytes / 1024 / 1024,
+          maxPages: LIMITS.maxPdfPages,
+        });
+      }
+      throw error;
+    }
+
+    const id = randomUUID();
+    const storageKey = documentKey(actor.organizationId, id);
+    await this.storage.putObject(storageKey, prepared.bytes, 'application/pdf');
+    return { id, storageKey, prepared, source };
+  }
+
+  /** Orphaned objects are harmless (unguessable, tenant-prefixed keys), so failures only log. */
+  async deleteQuietly(keys: string[]): Promise<void> {
+    if (keys.length === 0) return;
+    try {
+      await this.storage.deleteObjects(keys);
+    } catch (error) {
+      this.logger.warn(`Could not delete ${keys.join(', ')}: ${String(error)}`);
+    }
+  }
+
+  /**
    * FR-03-003: a page image for the editor, rendered on first request and
    * cached. Returns a short-lived URL (XR-06). Same visibility as the envelope.
    */
@@ -187,14 +211,6 @@ export class DocumentsService {
       throw new RuleViolation('tooManyDocuments', { max: LIMITS.maxDocumentsPerEnvelope });
     }
     return (last ?? 0) + 1;
-  }
-
-  private async deleteQuietly(keys: string[]): Promise<void> {
-    try {
-      await this.storage.deleteObjects(keys);
-    } catch (error) {
-      this.logger.warn(`Could not delete ${keys.join(', ')}: ${String(error)}`);
-    }
   }
 }
 

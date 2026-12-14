@@ -64,6 +64,13 @@ export const LIMITS = {
   maxOrganizationReminderIntervalDays: 14,
   maxOrganizationNameLength: 120,
   maxMemberSearchLength: 100,
+  /* FRD-05: templates */
+  /** BR-05-07 */
+  maxTemplatesPerOrganization: 500,
+  /** FR-05-003 */
+  maxTemplateNameLength: 120,
+  maxTemplateDescriptionLength: 500,
+  maxRoleNameLength: 60,
   /* FRD-07: notifications */
   /** FR-07-030: larger sealed PDFs go as a link instead of an attachment. */
   completedCopyAttachmentMaxBytes: 10 * 1024 * 1024,

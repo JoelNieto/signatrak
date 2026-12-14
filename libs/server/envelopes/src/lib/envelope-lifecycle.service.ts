@@ -510,6 +510,7 @@ export class EnvelopeLifecycleService implements RoutingTurns {
         reminderEnabled: e.reminderEnabled,
         reminderIntervalDays: e.reminderIntervalDays,
         sourceTemplateId: e.sourceTemplateId,
+        sourceTemplateName: e.sourceTemplateName,
       })
       .returning();
     if (source.docs.length > 0) {

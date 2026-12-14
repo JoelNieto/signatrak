@@ -64,6 +64,13 @@
       "when": 1797224591183,
       "tag": "0008_in-app-notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797245902269,
+      "tag": "0009_templates",
+      "breakpoints": true
     }
   ]
 }

@@ -549,7 +549,7 @@ export class DraftEditorService {
   }
 }
 
-interface CleanRecipient {
+export interface CleanRecipient {
   type: RecipientType;
   name: string;
   email: string;
@@ -558,8 +558,8 @@ interface CleanRecipient {
   verificationMethod: VerificationMethod;
 }
 
-/** BR-03-06, FR-03-010, FR-03-014. */
-function normalizeRecipient(input: RecipientInput): CleanRecipient {
+/** BR-03-06, FR-03-010, FR-03-014. Also used when a template fills its roles (FR-05-031). */
+export function normalizeRecipient(input: RecipientInput): CleanRecipient {
   const name = input.name.trim();
   if (!name) throw new RuleViolation('recipientNameRequired');
   if (name.length > LIMITS.maxNameLength) {
@@ -598,7 +598,7 @@ function normalizeRecipient(input: RecipientInput): CleanRecipient {
 }
 
 /** BR-03-05: no repeated Firmante email; Firmante and Copia together only when confirmed. */
-function checkDuplicates(
+export function checkDuplicates(
   candidate: CleanRecipient,
   others: readonly Pick<RecipientRow, 'type' | 'email'>[],
   confirmedSignerAndCopy: boolean,
