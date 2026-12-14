@@ -287,6 +287,7 @@
   "fields.placeHint": "Elige un tipo de campo y haz clic en la página para colocarlo, o arrástralo. Con el teclado, enfoca la página y pulsa Intro.",
   "fields.required": "Obligatorio",
   "fields.label": "Etiqueta (la verá el firmante)",
+  "fields.assignedTo": "Asignado a",
   "fields.placeholder": "Texto de ayuda",
   "fields.maxLength": "Máximo de caracteres",
   "fields.autoFilled": "Se completa solo al firmar.",

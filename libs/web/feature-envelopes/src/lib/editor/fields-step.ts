@@ -17,7 +17,7 @@ import {
   signerTone,
   TranslatePipe,
 } from '@signatrak/web/ui';
-import { FIELD_TYPES, type FieldType } from '@signatrak/shared/domain';
+import { FIELD_TYPES, LIMITS, type FieldType } from '@signatrak/shared/domain';
 import { translate, type MessageKey } from '@signatrak/shared/i18n';
 import {
   clampToPage,
@@ -236,9 +236,13 @@ interface Gesture {
                       (click)="$event.stopPropagation(); selectedKey.set(f.key)"
                       (pointerdown)="startGesture($event, f, 'move', page)"
                     >
-                      <span class="truncate"
-                        >{{ typeLabel(f.type) }}{{ f.required ? '' : ' ?' }}</span
-                      >
+                      <!-- Label (or type) and signer, so a field reads without its colour (FR-03-021). -->
+                      <span class="flex min-w-0 flex-col leading-tight">
+                        <span class="truncate font-medium"
+                          >{{ f.label || typeLabel(f.type) }}{{ f.required ? '' : ' ?' }}</span
+                        >
+                        <span class="truncate">{{ signerName(f.recipientId) }}</span>
+                      </span>
                       <span
                         class="inline-flex size-4 shrink-0 items-center justify-center rounded-pill text-[10px]"
                         [class]="tone(colourOf(f.recipientId)).badge"
@@ -274,6 +278,27 @@ interface Gesture {
               {{ typeLabel(f.type) }} · {{ signerName(f.recipientId) }}
             </p>
           </div>
+          <!-- The design's panel: reassign the field and name it for the signer. -->
+          <label class="flex flex-col gap-1 text-label">
+            {{ 'fields.assignedTo' | t }}
+            <select stInput (change)="update(f.key, { recipientId: $any($event.target).value })">
+              @for (s of signers(); track s.id; let i = $index) {
+                <option [value]="s.id" [selected]="s.id === f.recipientId">
+                  {{ i + 1 }} · {{ s.name }}
+                </option>
+              }
+            </select>
+          </label>
+          <label class="flex flex-col gap-1 text-label">
+            {{ 'fields.label' | t }}
+            <input
+              stInput
+              [attr.maxlength]="maxLabel"
+              [required]="f.type === 'text'"
+              [value]="f.label ?? ''"
+              (change)="update(f.key, { label: $any($event.target).value || null })"
+            />
+          </label>
           @if (f.type === 'name' || f.type === 'date_signed') {
             <p class="text-body-sm text-ink-muted">{{ 'fields.autoFilled' | t }}</p>
           } @else {
@@ -288,15 +313,6 @@ interface Gesture {
             </label>
           }
           @if (f.type === 'text') {
-            <label class="flex flex-col gap-1 text-label">
-              {{ 'fields.label' | t }}
-              <input
-                stInput
-                maxlength="100"
-                [value]="f.label ?? ''"
-                (change)="update(f.key, { label: $any($event.target).value })"
-              />
-            </label>
             <label class="flex flex-col gap-1 text-label">
               {{ 'fields.placeholder' | t }}
               <input
@@ -359,6 +375,7 @@ export class FieldsStep implements OnInit {
 
   protected readonly fieldTypes = FIELD_TYPES;
   protected readonly typeIcons = TYPE_ICONS;
+  protected readonly maxLabel = LIMITS.maxFieldLabelLength;
   protected readonly zooms = ZOOMS;
   protected readonly zoom = signal<number>(100);
   protected readonly tool = signal<FieldType | null>(null);
@@ -445,7 +462,7 @@ export class FieldsStep implements OnInit {
   }
   protected fieldLabel(f: EditorField): string {
     const signer = this.signers().find((s) => s.id === f.recipientId);
-    return `${this.typeLabel(f.type)} — ${signer?.name ?? ''}`;
+    return `${f.label || this.typeLabel(f.type)} — ${signer?.name ?? ''}`;
   }
   protected fieldClasses(f: EditorField): string {
     const t = this.tone(this.colourOf(f.recipientId));
