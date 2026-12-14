@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { refuseCrossSiteWrites, SERVER_ENV, type ServerEnv } from '@signatrak/server/core';
 import { AppModule } from './app/app.module';
 
 async function bootstrap() {
@@ -20,10 +21,10 @@ async function bootstrap() {
     return;
   }
 
-  app.enableCors({
-    origin: process.env['WEB_ORIGIN'] ?? 'http://localhost:4200',
-    credentials: true,
-  });
+  const env = app.get<ServerEnv>(SERVER_ENV);
+  app.enableCors({ origin: env.WEB_ORIGIN, credentials: true });
+  // FR-01-016: cookie-carrying requests that change state must come from the web app.
+  app.use(refuseCrossSiteWrites(env.WEB_ORIGIN));
   const port = Number(process.env['GRAPHQL_PORT'] ?? 3000);
   await app.listen(port);
 

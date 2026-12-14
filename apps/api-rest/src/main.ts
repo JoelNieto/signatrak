@@ -4,7 +4,16 @@ import { Logger, ValidationPipe, VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { AUTH_BASE_PATH, BETTER_AUTH, type Auth } from '@signatrak/server/auth';
+import { refuseCrossSiteWrites, SERVER_ENV, type ServerEnv } from '@signatrak/server/core';
+import { toNodeHandler } from 'better-auth/node';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AppModule } from './app/app.module';
+
+/** The one Express method used here, typed without pulling in @types/express. */
+interface NodeRouter {
+  all(path: string, handler: (req: IncomingMessage, res: ServerResponse) => unknown): void;
+}
 
 async function bootstrap() {
   try {
@@ -13,7 +22,20 @@ async function bootstrap() {
     // No .env file: rely on the real environment.
   }
 
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
+  // Better Auth reads the raw body itself, so the JSON parser is added after its route.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+    bodyParser: false,
+  });
+  const env = app.get<ServerEnv>(SERVER_ENV);
+  app.enableCors({ origin: env.WEB_ORIGIN, credentials: true });
+  // FR-01-016: cookie-carrying writes must come from the web app.
+  app.use(refuseCrossSiteWrites(env.WEB_ORIGIN));
+  // FRD-01: sign-up, sign-in, sessions, second factor and reset (Better Auth).
+  (app.getHttpAdapter().getInstance() as NodeRouter).all(
+    `${AUTH_BASE_PATH}/*splat`,
+    toNodeHandler(app.get<Auth>(BETTER_AUTH)),
+  );
   // Adopted signature images arrive as base64 JSON: up to 2 MB decoded (BR-04-08).
   app.useBodyParser('json', { limit: '3mb' });
   app.enableShutdownHooks();
@@ -29,6 +51,7 @@ async function bootstrap() {
       .setDescription('Public REST API: envelopes, files, signer ceremony and webhooks (FRD-08).')
       .setVersion('1.0')
       .addApiKey({ type: 'apiKey', in: 'header', name: 'Authorization' }, 'apiKey')
+      .addCookieAuth('st.session_token', { type: 'apiKey', in: 'cookie' }, 'session')
       .build(),
   );
 
@@ -42,10 +65,6 @@ async function bootstrap() {
   }
 
   SwaggerModule.setup('docs', app, openApi);
-  app.enableCors({
-    origin: process.env['WEB_ORIGIN'] ?? 'http://localhost:4200',
-    credentials: true,
-  });
   const port = Number(process.env['REST_PORT'] ?? 3001);
   await app.listen(port);
 

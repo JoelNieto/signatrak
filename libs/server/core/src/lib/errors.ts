@@ -1,4 +1,8 @@
-import { ConflictException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 
 /**
  * Errors that carry a stable `reason` code (and params) the web app maps to an
@@ -27,5 +31,20 @@ export class StateConflict extends ConflictException {
     readonly params: Record<string, unknown> = {},
   ) {
     super({ statusCode: 409, error: 'Conflict', message: reason, reason, params });
+  }
+}
+
+/** FR-01-042: signed in, but a member of no organization. HTTP 403 with reason `noOrganization`. */
+export class NoOrganization extends ForbiddenException {
+  readonly reason = 'noOrganization';
+  readonly params = {};
+  constructor() {
+    super({
+      statusCode: 403,
+      error: 'Forbidden',
+      message: 'noOrganization',
+      reason: 'noOrganization',
+      params: {},
+    });
   }
 }

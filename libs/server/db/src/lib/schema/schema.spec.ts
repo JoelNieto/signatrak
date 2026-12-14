@@ -6,34 +6,51 @@ import * as schema from './index';
 const tables = Object.values(schema).filter((v): v is PgTable => is(v, PgTable));
 /** Global tables: users exist across organizations; organizations are the tenant itself. */
 const GLOBAL = new Set(['users', 'organizations']);
+/** FRD-01: a user's own sign-in records, which belong to the user rather than to an organization. */
+const USER_SCOPED = new Set([
+  'accounts',
+  'member_sessions',
+  'two_factors',
+  'security_events',
+  'verifications',
+  'auth_rate_limits',
+]);
 
 describe('schema', () => {
-  it('defines every FRD-00, FRD-04 and FRD-06 entity', () => {
+  it('defines every FRD-00, FRD-01, FRD-04 and FRD-06 entity', () => {
     expect(tables.map((t) => getTableConfig(t).name).sort()).toEqual([
+      'accounts',
       'adopted_signatures',
       'api_keys',
       'audit_events',
+      'auth_rate_limits',
       'completed_artifacts',
       'consents',
       'documents',
       'envelopes',
       'fields',
       'idempotency_keys',
+      'member_sessions',
       'memberships',
       'organizations',
       'recipients',
       'sealing_jobs',
+      'security_events',
       'signer_sessions',
       'templates',
+      'two_factors',
       'users',
       'verification_codes',
+      'verifications',
       'webhook_subscriptions',
     ]);
   });
 
   it.each(
     tables
-      .filter((t) => !GLOBAL.has(getTableConfig(t).name))
+      .filter(
+        (t) => !GLOBAL.has(getTableConfig(t).name) && !USER_SCOPED.has(getTableConfig(t).name),
+      )
       .map((t) => [getTableConfig(t).name, t]),
   )('XR-03: %s carries a non-null organization_id', (_, table) => {
     const column = getTableColumns(table as PgTable)['organizationId'];

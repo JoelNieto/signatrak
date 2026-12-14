@@ -429,5 +429,22 @@
   "verify.rateLimited": "Demasiadas consultas. Inténtelo de nuevo en un minuto.",
   "verify.error": "No pudimos hacer la consulta. Revise su conexión e inténtelo de nuevo.",
   "verify.again": "Verificar otro documento",
-  "error.notSealed": "Los archivos sellados aún no están listos."
+  "error.notSealed": "Los archivos sellados aún no están listos.",
+  "email.account.verify.subject": "Tu código para SignaTrak: {codigo}",
+  "email.account.verify.body": "Hola {nombre}:\n\nTu código para verificar tu correo es {codigo}. Vence en 30 minutos.\n\nTambién puedes abrir este enlace: {enlace}\n\nSi no creaste una cuenta en SignaTrak, ignora este correo.",
+  "email.account.existing.subject": "Alguien intentó crear una cuenta con tu correo",
+  "email.account.existing.body": "Hola {nombre}:\n\nAlguien intentó crear una cuenta de SignaTrak con este correo, pero ya tienes una. Para entrar, inicia sesión aquí: {enlace}\n\nSi fuiste tú y olvidaste tu contraseña, puedes restablecerla desde esa página. Si no fuiste tú, no necesitas hacer nada.",
+  "email.account.reset.subject": "Restablece tu contraseña de SignaTrak",
+  "email.account.reset.body": "Hola {nombre}:\n\nPara elegir una nueva contraseña abre este enlace. Vence en 30 minutos y sirve una sola vez:\n{enlace}\n\nSi no lo pediste, ignora este correo; tu contraseña no cambia.",
+  "email.account.passwordChanged.subject": "Tu contraseña de SignaTrak cambió",
+  "email.account.passwordChanged.body": "Hola {nombre}:\n\nLa contraseña de tu cuenta cambió el {fecha} y cerramos tus otras sesiones.\n\nSi no fuiste tú, restablécela ahora: {enlace}",
+  "email.account.locked.subject": "Bloqueamos el acceso a tu cuenta por 15 minutos",
+  "email.account.locked.body": "Hola {nombre}:\n\nHubo 5 intentos fallidos de iniciar sesión en tu cuenta. Por seguridad, nadie podrá entrar durante 15 minutos.\n\nSi no fuiste tú, restablece tu contraseña: {enlace}",
+  "email.account.mfaChanged.subject": "Cambió la verificación en dos pasos de tu cuenta",
+  "email.account.mfaChanged.body": "Hola {nombre}:\n\n{cambio} el {fecha}.\n\nSi no fuiste tú, restablece tu contraseña ahora: {enlace}",
+  "email.account.mfa.enabled": "Activaste la verificación en dos pasos",
+  "email.account.mfa.disabled": "Desactivaste la verificación en dos pasos",
+  "email.account.mfa.recoveryUsed": "Usaste un código de recuperación para iniciar sesión",
+  "email.account.mfa.recoveryRegenerated": "Generaste nuevos códigos de recuperación",
+  "email.account.signature": "— El equipo de SignaTrak"
 }

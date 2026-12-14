@@ -817,6 +817,43 @@
           "verify"
         ]
       }
+    },
+    "/v1/session/organization": {
+      "post": {
+        "operationId": "SessionController_switchOrganization_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchOrganizationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveOrganizationDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie"
+          },
+          "404": {
+            "description": "Not a member: looks the same as a missing organization (XR-03)"
+          }
+        },
+        "tags": [
+          "session"
+        ]
+      }
     }
   },
   "info": {
@@ -833,6 +870,11 @@
         "type": "apiKey",
         "in": "header",
         "name": "Authorization"
+      },
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "st.session_token"
       }
     },
     "schemas": {
@@ -1636,6 +1678,39 @@
         },
         "required": [
           "sha256"
+        ]
+      },
+      "SwitchOrganizationDto": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "organizationId"
+        ]
+      },
+      "ActiveOrganizationDto": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "admin",
+              "member"
+            ]
+          }
+        },
+        "required": [
+          "organizationId",
+          "role"
         ]
       }
     }
