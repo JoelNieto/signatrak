@@ -321,6 +321,7 @@
   "detail.voided": "Anulado {fecha}: {motivo}",
   "detail.declineReason": "Motivo: {motivo}",
   "detail.audit": "Auditoría",
+  "detail.sealedFiles": "Archivos firmados",
   "detail.reminded": "Recordatorio enviado a {nombre}.",
   "detail.corrected": "Enviamos un enlace nuevo a {email}.",
   "detail.extended": "Nuevo vencimiento guardado.",
@@ -391,5 +392,14 @@
   "certificate.verification.code": "Código de verificación",
   "certificate.verification.how": "Verifique este documento en {url} con el código o eligiendo el PDF sellado.",
   "certificate.footer": "Página {n} de {total} · Código {codigo}",
-  "certificate.sealMark": "Sellado por SignaTrak"
+  "certificate.sealMark": "Sellado por SignaTrak",
+  "seal.reason": "Sellado de sobre completado",
+  "seal.sealing": "Sellando… Los archivos firmados estarán listos en unos minutos.",
+  "seal.sealed": "Sellado el {fecha}.",
+  "seal.failed": "Estamos terminando de sellar este sobre. Te avisaremos cuando esté listo.",
+  "seal.verificationCode": "Código de verificación: {codigo}",
+  "seal.download.documents": "Descargar documento",
+  "seal.download.certificate": "Descargar certificado",
+  "seal.download.all": "Descargar todo (ZIP)",
+  "error.notSealed": "Los archivos sellados aún no están listos."
 }

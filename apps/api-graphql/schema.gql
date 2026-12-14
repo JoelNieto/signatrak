@@ -77,6 +77,7 @@ type Envelope {
   reminderEnabled: Boolean!
   reminderIntervalDays: Int!
   routingEnabled: Boolean!
+  sealing: Sealing!
   sendIssues: [SendIssue!]!
   senderId: ID!
   sentAt: DateTime
@@ -206,6 +207,9 @@ type Mutation {
   renameDocument(id: ID!, name: String!): Document!
   reorderDocuments(documentIds: [ID!]!, envelopeId: ID!): [Document!]!
 
+  """FR-03-058, FR-06-050"""
+  sealedDownloadUrl(envelopeId: ID!, part: SealedPart!): String!
+
   """FR-03-040..042; idempotent per key"""
   sendEnvelope(id: ID!, idempotencyKey: String!): SendResult!
 
@@ -290,6 +294,28 @@ type RecipientSuggestion {
 enum RecipientType {
   cc
   signer
+}
+
+enum SealedPart {
+  all
+  certificate
+  documents
+}
+
+"""FR-06-042: where sealing stands"""
+type Sealing {
+  sealedAt: DateTime
+  status: SealingStatus!
+
+  """BR-06-04, as XXXX-XXXX-XXXX"""
+  verificationCode: String
+}
+
+enum SealingStatus {
+  failed
+  notApplicable
+  sealed
+  sealing
 }
 
 """Something that blocks sending (FR-03-040); code maps to send.<code>"""

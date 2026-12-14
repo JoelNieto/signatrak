@@ -9,3 +9,4 @@ export * from './lib/sender-actions';
 export * from './lib/fields';
 export * from './lib/signer-colours';
 export * from './lib/signing';
+export * from './lib/sealing';

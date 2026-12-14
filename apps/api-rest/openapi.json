@@ -697,6 +697,53 @@
           "signing"
         ]
       }
+    },
+    "/v1/envelopes/{id}/download": {
+      "get": {
+        "operationId": "SealedFilesController_download_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "documents",
+                "certificate",
+                "all"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Location: signed URL of the file"
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": "reason notSealed: sealing has not finished"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "tags": [
+          "envelopes"
+        ]
+      }
     }
   },
   "info": {

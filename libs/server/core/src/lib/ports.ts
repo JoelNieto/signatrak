@@ -1,5 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
-import type { EnvelopeRow, RecipientRow, Transaction } from '@signatrak/server/db';
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  sealingJobs,
+  type Database,
+  type EnvelopeRow,
+  type RecipientRow,
+  type Transaction,
+} from '@signatrak/server/db';
+import { DATABASE } from './tokens';
 import type { EnvelopeNotification } from './notifier';
 
 /**
@@ -25,12 +32,20 @@ export abstract class SealingQueue {
   abstract enqueue(envelope: { organizationId: string; envelopeId: string }): Promise<void>;
 }
 
-/** Stand-in until FRD-06: logs the hand-off. */
+/**
+ * FR-06-040: one `sealing_jobs` row per envelope; the sealing scheduler picks it
+ * up. Enqueueing again for the same envelope changes nothing.
+ */
 @Injectable()
-export class LoggingSealingQueue extends SealingQueue {
-  private readonly logger = new Logger('Sealing');
+export class DatabaseSealingQueue extends SealingQueue {
+  constructor(@Inject(DATABASE) private readonly db: Database) {
+    super();
+  }
 
   async enqueue(envelope: { organizationId: string; envelopeId: string }): Promise<void> {
-    this.logger.log(`envelope ${envelope.envelopeId} completed; sealing pending (FRD-06)`);
+    await this.db
+      .insert(sealingJobs)
+      .values({ organizationId: envelope.organizationId, envelopeId: envelope.envelopeId })
+      .onConflictDoNothing({ target: sealingJobs.envelopeId });
   }
 }

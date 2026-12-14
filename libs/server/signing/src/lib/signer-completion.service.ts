@@ -288,7 +288,7 @@ export class SignerCompletionService {
         actor: signerAuditActor(signer.recipient),
         ip: request.ip,
         userAgent: request.userAgent,
-        payload: { kind: 'sealed' },
+        payload: { kind: 'sealed', part: 'documents' },
       });
       return { artifact, envelope: signer.envelope };
     });

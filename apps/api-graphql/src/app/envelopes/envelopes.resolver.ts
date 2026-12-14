@@ -16,6 +16,7 @@ import {
   DocumentsService,
   EnvelopeLifecycleService,
   EnvelopesService,
+  SealedFilesService,
 } from '@signatrak/server/envelopes';
 import { AuditService } from '@signatrak/server/audit';
 import { allowedSenderActions, LIMITS } from '@signatrak/shared/domain';
@@ -31,6 +32,7 @@ import {
   EnvelopeListChangeModel,
   RecipientModel,
   RecipientSuggestionModel,
+  SealingModel,
   SendIssueModel,
   SenderActionEnum,
 } from './envelope.models';
@@ -45,6 +47,7 @@ export class EnvelopesResolver {
     private readonly documentsService: DocumentsService,
     private readonly audit: AuditService,
     private readonly events: EnvelopeEvents,
+    private readonly sealedFiles: SealedFilesService,
   ) {}
 
   /** FR-03-003: a short-lived URL of a page image for the editor. */
@@ -167,6 +170,12 @@ export class EnvelopesResolver {
   async auditChainValid(@Parent() envelope: EnvelopeRow, @CurrentActor() actor: Actor) {
     if (!canManage(actor, envelope)) return null;
     return (await this.audit.verify(envelope.organizationId, envelope.id)).valid;
+  }
+
+  /** FR-06-042: sealing state of a completed envelope. */
+  @ResolveField(() => SealingModel, { complexity: 5 })
+  sealing(@Parent() envelope: EnvelopeRow) {
+    return this.sealedFiles.state(envelope);
   }
 
   @ResolveField(() => [DocumentModel], { complexity: 10 })

@@ -1,11 +1,14 @@
 import { UseGuards } from '@nestjs/common';
-import { Args, ID, Int, Mutation, Resolver } from '@nestjs/graphql';
+import { Args, Context, ID, Int, Mutation, Resolver } from '@nestjs/graphql';
 import { ActorGuard, CurrentActor, type Actor } from '@signatrak/server/core';
 import {
   DraftEditorService,
   EnvelopeLifecycleService,
   EnvelopesService,
+  SealedFilesService,
+  type SealedPart,
 } from '@signatrak/server/envelopes';
+import type { GqlContext } from '../common/gql-context';
 import {
   CorrectRecipientInput,
   CreateEnvelopeInput,
@@ -16,6 +19,7 @@ import {
   RecipientInput,
   RecipientModel,
   RecipientPatchInput,
+  SealedPartEnum,
   SendResultModel,
   UpdateEnvelopeInput,
 } from './envelope.models';
@@ -33,7 +37,28 @@ export class EnvelopeMutationsResolver {
     private readonly drafts: DraftEditorService,
     private readonly lifecycle: EnvelopeLifecycleService,
     private readonly events: EnvelopeEvents,
+    private readonly sealedFiles: SealedFilesService,
   ) {}
+
+  /**
+   * FR-06-050: a short-lived URL to the sealed PDF, the certificate or both as a
+   * ZIP. A mutation because each download is audited.
+   */
+  @Mutation(() => String, { description: 'FR-03-058, FR-06-050' })
+  sealedDownloadUrl(
+    @CurrentActor() actor: Actor,
+    @Args('envelopeId', { type: () => ID }) envelopeId: string,
+    @Args('part', { type: () => SealedPartEnum }) part: SealedPart,
+    @Context() ctx: GqlContext,
+  ) {
+    // Over HTTP the context request is the Express request (as req.ip in api-rest).
+    const req = ctx.req as typeof ctx.req & { ip?: string };
+    const userAgent = req.headers['user-agent'];
+    return this.sealedFiles.downloadUrl(actor, envelopeId, part, {
+      ip: req.ip ?? null,
+      userAgent: Array.isArray(userAgent) ? userAgent[0] : (userAgent ?? null),
+    });
+  }
 
   private async changed<T>(actor: Actor, envelopeId: string, result: T): Promise<T> {
     await this.events.publishUpdated({ organizationId: actor.organizationId, envelopeId });

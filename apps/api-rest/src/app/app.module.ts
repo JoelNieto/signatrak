@@ -8,6 +8,7 @@ import { HealthController } from './common/health.controller';
 import { UploadsController } from './uploads/uploads.controller';
 import { DocumentsController } from './documents/documents.controller';
 import { MemberSigningController, SigningController } from './signing/signing.controller';
+import { SealedFilesController } from './sealed/sealed-files.controller';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { MemberSigningController, SigningController } from './signing/signing.co
     DocumentsController,
     SigningController,
     MemberSigningController,
+    SealedFilesController,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
