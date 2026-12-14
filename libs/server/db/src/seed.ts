@@ -1,10 +1,11 @@
 /**
  * Development seed. Idempotent: fixed ids, conflicts ignored.
  * Run: pnpm nx run server-db:db-seed
- * The ids match apps/web/src/environments/environment.development.ts.
+ * Both users sign in at /iniciar-sesion with DEV_PASSWORD (FRD-01).
  */
+import { hashPassword } from 'better-auth/crypto';
 import { createDatabase } from './lib/client';
-import { envelopes, memberships, organizations, recipients, users } from './lib/schema';
+import { accounts, envelopes, memberships, organizations, recipients, users } from './lib/schema';
 import type { NewEnvelopeRow, NewRecipientRow } from './lib/types';
 
 const ORG = '00000000-0000-4000-8000-000000000001';
@@ -12,6 +13,8 @@ const OWNER = '00000000-0000-4000-8000-000000000101';
 const MEMBER = '00000000-0000-4000-8000-000000000102';
 const env = (n: number) => `00000000-0000-4000-8000-0000000002${String(n).padStart(2, '0')}`;
 const rcp = (n: number) => `00000000-0000-4000-8000-0000000003${String(n).padStart(2, '0')}`;
+/** Development only: the seed users' password. */
+const DEV_PASSWORD = 'contraseña de desarrollo';
 const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000);
 
 async function main() {
@@ -34,6 +37,19 @@ async function main() {
         emailVerified: true,
       },
     ])
+    .onConflictDoNothing();
+  // Better Auth's credential accounts: accountId is the user id for email + password.
+  const password = await hashPassword(DEV_PASSWORD);
+  await db
+    .insert(accounts)
+    .values(
+      [OWNER, MEMBER].map((userId) => ({
+        userId,
+        accountId: userId,
+        providerId: 'credential',
+        password,
+      })),
+    )
     .onConflictDoNothing();
   await db
     .insert(memberships)

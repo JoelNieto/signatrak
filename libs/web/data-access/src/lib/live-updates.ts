@@ -1,7 +1,7 @@
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { QueryClient } from '@tanstack/angular-query';
 import { createClient, type Client } from 'graphql-ws';
-import { DATA_ACCESS_CONFIG, devActorHeaders } from './config';
+import { DATA_ACCESS_CONFIG } from './config';
 import { queryKeys } from './query-keys';
 
 /**
@@ -17,7 +17,6 @@ export class EnvelopeLiveUpdates {
   private ws(): Client {
     this.client ??= createClient({
       url: this.config.graphqlWsUrl,
-      connectionParams: () => devActorHeaders(this.config.devActor),
       lazy: true,
     });
     return this.client;

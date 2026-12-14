@@ -1,5 +1,19 @@
-import type { Route } from '@angular/router';
+import type { Route, UrlSegment } from '@angular/router';
+import { requireMember } from './member.guard';
 import { SenderShell } from './sender-shell';
+
+/** FRD-01 account screens: their first path segment. */
+export const AUTH_PATHS = [
+  'crear-cuenta',
+  'verificar-correo',
+  'iniciar-sesion',
+  'restablecer',
+  'sin-organizacion',
+];
+
+function authMatcher(segments: UrlSegment[]) {
+  return segments[0] && AUTH_PATHS.includes(segments[0].path) ? { consumed: [] } : null;
+}
 
 export const appRoutes: Route[] = [
   // Signer ceremony: lazy and outside the sender shell, so it never pulls the dashboard bundle.
@@ -12,9 +26,15 @@ export const appRoutes: Route[] = [
     path: 'verificar',
     loadChildren: () => import('@signatrak/web/feature-verify').then((m) => m.verifyRoutes),
   },
+  // Account screens (FRD-01): lazy and outside the sender shell, no dashboard bundle.
+  {
+    matcher: authMatcher,
+    loadChildren: () => import('@signatrak/web/feature-auth').then((m) => m.authRoutes),
+  },
   {
     path: '',
     component: SenderShell,
+    canActivate: [requireMember],
     children: [
       {
         path: '',

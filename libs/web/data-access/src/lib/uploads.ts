@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { DATA_ACCESS_CONFIG, devActorHeaders } from './config';
+import { DATA_ACCESS_CONFIG } from './config';
 import { RestError } from './errors';
+import { SessionState } from './session-state';
 
 export interface RegisteredDocument {
   document: { id: string; name: string; pageCount: number };
@@ -17,6 +18,7 @@ export const PDF_MIME = 'application/pdf';
 @Injectable({ providedIn: 'root' })
 export class DocumentUploads {
   private readonly config = inject(DATA_ACCESS_CONFIG);
+  private readonly session = inject(SessionState);
 
   async upload(envelopeId: string, file: File): Promise<RegisteredDocument> {
     const ticket = await this.post<{ uploadId: string; url: string }>('/uploads', {
@@ -40,10 +42,11 @@ export class DocumentUploads {
     const res = await fetch(`${this.config.restUrl}${path}`, {
       method: 'POST',
       credentials: 'include',
-      headers: { 'content-type': 'application/json', ...devActorHeaders(this.config.devActor) },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
     const json = await res.json().catch(() => ({}));
+    if (res.status === 401) this.session.expired(); // AC-01-11
     if (!res.ok) throw new RestError(res.status, json);
     return json as T;
   }
