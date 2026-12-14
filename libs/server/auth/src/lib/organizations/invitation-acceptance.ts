@@ -165,11 +165,14 @@ export class InvitationAcceptance {
   }
 }
 
-/** Better Auth's password checks (BR-01-01) as the same reasons the sign-up page shows. */
+/**
+ * Better Auth's password checks (BR-01-01) keep their code as the reason
+ * (e.g. PASSWORD_TOO_SHORT), the same codes the sign-up page already maps.
+ */
 function asRuleViolation(err: unknown): Error {
   if (err instanceof APIError) {
-    const body = (err.body ?? {}) as { code?: string; message?: string };
-    return new RuleViolation(body.message || body.code || 'signUpFailed');
+    const body = (err.body ?? {}) as { code?: string };
+    return new RuleViolation(body.code || 'signUpFailed');
   }
   return err as Error;
 }
