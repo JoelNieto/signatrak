@@ -43,6 +43,8 @@ export const serverEnvSchema = z
     /** FRD-01 Decisions: account emails go through Resend. Without a key they are logged (development only). */
     RESEND_API_KEY: z.string().optional(),
     EMAIL_FROM: z.string().default('SignaTrak <no-reply@signatrak.app>'),
+    /** Development only: Mailpit's web address; account emails land there (docker-compose). */
+    MAILPIT_URL: z.string().url().optional(),
     /** BR-01-01: check new passwords against Have I Been Pwned. Off only in tests without network. */
     PASSWORD_BREACH_CHECK: z
       .enum(['true', 'false'])
