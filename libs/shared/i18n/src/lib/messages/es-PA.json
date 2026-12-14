@@ -315,6 +315,10 @@
   "review.ready": "Todo listo para enviar.",
   "send.blocked": "Todavía no puedes enviar este sobre. Revisa los puntos pendientes.",
   "detail.recipients": "Destinatarios",
+  "detail.delivery.sending": "Enviando correo",
+  "detail.delivery.sent": "Correo enviado",
+  "detail.delivery.delivered": "Correo entregado",
+  "detail.delivery.bounced": "Correo rebotado",
   "detail.timeline.sent": "Enviado {fecha}",
   "detail.timeline.viewed": "Visto {fecha}",
   "detail.timeline.signed": "Firmado {fecha}",
@@ -572,6 +576,8 @@
   "securityEvent.organization.switched": "Cambiaste de organización",
   "securityEvent.other": "Actividad de la cuenta",
   "audit.envelope.reassigned": "Sobre transferido a otro remitente",
+  "audit.recipient.email_delivered": "Correo entregado al destinatario",
+  "audit.recipient.email_bounced": "Correo rebotado",
   "org.role.owner": "Propietario",
   "org.role.admin": "Administrador",
   "org.role.member": "Miembro",
@@ -764,5 +770,9 @@
   "email.envelope.corrected.preheader": "El enlace que recibió ya no funciona.",
   "email.envelope.corrected.lead": "{remitente}, de {organizacion}, cambió el destinatario de “{titulo}”. El enlace que recibió ya no funciona y no necesita hacer nada más.",
   "email.account.footer": "Recibes este correo por tu cuenta de SignaTrak.",
-  "sms.envelope.code": "SignaTrak: su código es {codigo}. No lo comparta."
+  "sms.envelope.code": "SignaTrak: su código es {codigo}. No lo comparta.",
+  "email.envelope.bounced.subject": "No pudimos entregar “{titulo}” a {correo}",
+  "email.envelope.bounced.preheader": "Revisa la dirección del firmante.",
+  "email.envelope.bounced.lead": "No pudimos entregar “{titulo}” a {correo}. Revisa la dirección y corrígela para reenviar la solicitud.",
+  "email.envelope.bounced.button": "Corregir correo"
 }

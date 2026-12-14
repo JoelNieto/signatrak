@@ -27,5 +27,8 @@ export const ENVELOPE_AUDIT_EVENTS = [
   'envelope.seal_failed',
   // FRD-02 hand-over (BR-02-06)
   'envelope.reassigned',
+  // FRD-07 delivery
+  'recipient.email_delivered',
+  'recipient.email_bounced',
 ] as const;
 export type EnvelopeAuditEvent = (typeof ENVELOPE_AUDIT_EVENTS)[number];

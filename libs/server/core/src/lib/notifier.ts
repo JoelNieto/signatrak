@@ -69,6 +69,16 @@ export type EnvelopeNotification =
       audience: 'sender' | 'recipient';
     }
   | {
+      /** FR-07-021: a request, reminder or code to a signer did not arrive. */
+      kind: 'delivery_bounced';
+      envelopeId: string;
+      envelopeTitle: string;
+      /** The address that bounced. */
+      recipientEmail: string;
+      to: { name: string; email: string };
+      audience: 'sender';
+    }
+  | {
       kind: 'expired' | 'expiring_soon';
       envelopeId: string;
       envelopeTitle: string;

@@ -11,6 +11,7 @@ import { HealthController } from './common/health.controller';
 import { UploadsController } from './uploads/uploads.controller';
 import { DocumentsController } from './documents/documents.controller';
 import { MemberSigningController, SigningController } from './signing/signing.controller';
+import { ResendWebhookController } from './webhooks/resend-webhook.controller';
 import { SealedFilesController } from './sealed/sealed-files.controller';
 import { VerifyController } from './verify/verify.controller';
 import { SessionController } from './session/session.controller';
@@ -32,6 +33,7 @@ import { OrganizationController } from './organization/organization.controller';
   ],
   controllers: [
     HealthController,
+    ResendWebhookController,
     UploadsController,
     DocumentsController,
     SigningController,

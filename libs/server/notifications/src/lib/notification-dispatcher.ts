@@ -29,6 +29,7 @@ import {
 } from './email-transport';
 import { EMAIL_COLOURS, renderEmail, type EmailBrand } from './email-layout';
 import { envelopeEmail, signerFromHeader } from './envelope-emails';
+import { DeliveryTracker } from './delivery-tracker';
 import { PayloadCipher } from './payload-crypto';
 import type { SmsTransport } from './sms-transport';
 
@@ -72,6 +73,7 @@ export class NotificationDispatcher {
     @Inject(EMAIL_TRANSPORT) private readonly email: EmailTransport,
     @Inject(SMS_TRANSPORT) private readonly sms: SmsTransport,
     @Inject(SIGNATRAK_EMAIL_LOGO) private readonly signatrakLogo: () => Promise<EmailLogo | null>,
+    private readonly tracker: DeliveryTracker,
   ) {
     this.cipher = new PayloadCipher(env.NOTIFICATIONS_KEY);
   }
@@ -100,8 +102,15 @@ export class NotificationDispatcher {
     } catch (error) {
       const message = String(error instanceof Error ? error.message : error).slice(0, 1000);
       if (error instanceof PermanentDeliveryError) {
+        // FR-07-004: never retried, and handled like a bounce (FR-07-021).
         this.logger.error(`Notification ${row.id} (${row.kind}) refused: ${message}`);
-        await this.finish(row, { status: 'failed', lastError: message });
+        await this.db.transaction(async (tx) => {
+          await this.tracker.move(tx, row, 'failed', { reason: message });
+          await tx
+            .update(notifications)
+            .set({ attempts: row.attempts + 1 })
+            .where(eq(notifications.id, row.id));
+        });
         return 'failed';
       }
       await this.db
@@ -154,6 +163,15 @@ export class NotificationDispatcher {
       .where(and(eq(envelopes.id, n.envelopeId), eq(envelopes.organizationId, row.organizationId)));
     if (!envelope) return 'dropped';
     if (await this.isStale(n, envelope)) return 'dropped';
+
+    // BR-07-05: a suppressed address gets nothing but the codes the signer asks for.
+    if (
+      row.channel === 'email' &&
+      n.kind !== 'verification_code' &&
+      (await this.tracker.isSuppressed(row.toAddress))
+    ) {
+      throw new PermanentDeliveryError('suppressed');
+    }
 
     if (row.channel === 'sms' && n.kind === 'verification_code') {
       return this.sms.send({

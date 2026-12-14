@@ -13,3 +13,4 @@ export * from './lib/sealing';
 export * from './lib/organization-roles';
 export * from './lib/organization-settings';
 export * from './lib/brand-colour';
+export * from './lib/notification-delivery';

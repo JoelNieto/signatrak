@@ -1,6 +1,7 @@
 import DataLoader from 'dataloader';
 import type { DocumentRow, FieldRow, RecipientRow } from '@signatrak/server/db';
 import type { Actor } from '@signatrak/server/core';
+import { recipientDeliveryOf, type RecipientDeliveryStatus } from '@signatrak/shared/domain';
 import type { EnvelopesService } from './envelopes.service';
 
 function groupBy<T>(rows: T[], key: (row: T) => string, ids: readonly string[]): T[][] {
@@ -25,6 +26,14 @@ export function createEnvelopeLoaders(service: EnvelopesService, actor: Actor) {
     fieldsByEnvelope: new DataLoader<string, FieldRow[]>(async (ids) =>
       groupBy(await service.fieldsFor(org, ids), (r) => r.envelopeId, ids),
     ),
+    /** FR-07-022: Enviado, Entregado or Rebotado for each recipient's last request. */
+    deliveryByRecipient: new DataLoader<string, RecipientDeliveryStatus | null>(async (ids) => {
+      const statuses = await service.deliveryFor(org, ids);
+      return ids.map((id) => {
+        const status = statuses.get(id);
+        return status ? recipientDeliveryOf(status) : null;
+      });
+    }),
     signableByActor: new DataLoader<string, boolean>(async (ids) => {
       const signable = await service.signableBy(actor, ids);
       return ids.map((id) => signable.has(id));

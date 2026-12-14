@@ -50,6 +50,7 @@ const envelope = {
       declinedAt: null,
       declineReason: null,
       lastReminderAt: null,
+      deliveryStatus: 'delivered',
     },
     {
       id: 'r2',
@@ -67,6 +68,7 @@ const envelope = {
       declinedAt: null,
       declineReason: null,
       lastReminderAt: null,
+      deliveryStatus: null,
     },
   ],
   auditTrail: [
@@ -195,6 +197,23 @@ describe('EnvelopeDetailPage', () => {
     );
     expect(button?.disabled).toBe(true);
     expect(luis?.textContent).toContain('Puedes volver a recordar desde las');
+  });
+
+  it('FR-07-021, FR-07-022: shows whether each request arrived, and a bounce next to Corregir', async () => {
+    const bounced = {
+      ...envelope,
+      recipients: envelope.recipients.map((r) =>
+        r.id === 'r2' ? { ...r, deliveryStatus: 'bounced' } : r,
+      ),
+    };
+    request.mockReset().mockResolvedValue({ envelope: bounced });
+    const fixture = await render();
+    const items = [...(fixture.nativeElement as HTMLElement).querySelectorAll('li')];
+    const ana = items.find((li) => li.textContent?.includes('Ana Pérez'));
+    const luis = items.find((li) => li.textContent?.includes('Luis Gómez'));
+    expect(ana?.textContent).toContain('Correo entregado');
+    expect(luis?.textContent).toContain('Correo rebotado');
+    expect(luis?.textContent).toContain('Corregir');
   });
 
   it('BR-03-11: voids with the reason given', async () => {

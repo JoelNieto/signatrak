@@ -44,3 +44,15 @@ export const notifications = pgTable(
     index('notifications_status_idx').on(t.status, t.createdAt),
   ],
 );
+
+/**
+ * BR-07-05: addresses that hard-bounced or complained are not emailed again,
+ * by any organization, until `expiresAt`. Codes the signer asks for still go.
+ */
+export const emailSuppressions = pgTable('email_suppressions', {
+  /** Lower case (BR-03-06). */
+  email: text('email').primaryKey(),
+  reason: notificationStatus('reason').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  expiresAt: ts('expires_at').notNull(),
+});

@@ -21,3 +21,4 @@ export type AdoptedSignatureRow = InferSelectModel<typeof s.adoptedSignatures>;
 export type CompletedArtifactRow = InferSelectModel<typeof s.completedArtifacts>;
 export type SealingJobRow = InferSelectModel<typeof s.sealingJobs>;
 export type NotificationRow = InferSelectModel<typeof s.notifications>;
+export type EmailSuppressionRow = InferSelectModel<typeof s.emailSuppressions>;
