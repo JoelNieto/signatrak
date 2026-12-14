@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "signatrak",
+      "credentials": [{ "accessKey": "signatrak", "secretKey": "signatrak-dev-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

@@ -11,7 +11,7 @@ design system ([tokens](docs/design/tokens.json)).
 
 Nx monorepo · Angular 22 (zoneless, signals) · Tailwind CSS 4 · TanStack Query +
 GraphQL Codegen + graphql-request + graphql-ws · NestJS 12 · Drizzle ORM · PostgreSQL ·
-S3-compatible object storage (MinIO locally).
+S3-compatible object storage (SeaweedFS locally).
 
 ## Layout
 
@@ -63,7 +63,7 @@ pnpm dev
 - Web app: http://localhost:4200 (proxies `/graphql` and `/v1` to the APIs)
 - GraphQL: http://localhost:3000/graphql
 - REST docs (OpenAPI): http://localhost:3001/docs
-- MinIO console: http://localhost:9001 · Mailpit: http://localhost:8025
+- SeaweedFS file browser: http://localhost:8888/buckets/ · Mailpit: http://localhost:8025
 
 Sign in at http://localhost:4200/iniciar-sesion as `duena@ejemplo.com` (owner) or
 `miembro@ejemplo.com` (member), password `contraseña de desarrollo` (seed only), or create
