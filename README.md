@@ -67,8 +67,8 @@ pnpm dev
 
 Sign in at http://localhost:4200/iniciar-sesion as `duena@ejemplo.com` (owner) or
 `miembro@ejemplo.com` (member), password `contraseña de desarrollo` (seed only), or create
-an account at `/crear-cuenta`. Without `RESEND_API_KEY` the verification code is printed in
-the REST API's log. Outside production the APIs still accept `x-dev-user-id`, `x-dev-org-id`
+an account at `/crear-cuenta`. Account emails (verification codes, reset links) land in
+Mailpit at http://localhost:8025 when `MAILPIT_URL` is set, as in `.env.example`. Outside production the APIs still accept `x-dev-user-id`, `x-dev-org-id`
 and `x-dev-role` headers when no session comes with the request (scripts and integration
 tests); production ignores them.
 
