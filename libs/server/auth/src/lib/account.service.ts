@@ -1,7 +1,13 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { asc, eq } from 'drizzle-orm';
-import { DATABASE, type Actor } from '@signatrak/server/core';
-import { memberships, organizations, users, type Database } from '@signatrak/server/db';
+import { asc, desc, eq } from 'drizzle-orm';
+import { DATABASE, RuleViolation, type Actor } from '@signatrak/server/core';
+import {
+  memberships,
+  organizations,
+  securityEvents,
+  users,
+  type Database,
+} from '@signatrak/server/db';
 import type { MemberRole } from '@signatrak/shared/domain';
 
 export interface MyOrganization {
@@ -19,6 +25,17 @@ export interface Me {
   organizations: MyOrganization[];
   activeOrganizationId: string;
 }
+
+export interface MySecurityEvent {
+  id: string;
+  type: string;
+  ip: string | null;
+  userAgent: string | null;
+  occurredAt: Date;
+}
+
+export const NAME_MAX_LENGTH = 120;
+const EVENTS_SHOWN = 50;
 
 /** FRD-01 "API surface": the signed-in member, for the shell, header and switcher. */
 @Injectable()
@@ -51,5 +68,36 @@ export class AccountService {
       organizations: orgs,
       activeOrganizationId: actor.organizationId,
     };
+  }
+
+  /** FR-01-050: the member's display name. */
+  async updateProfile(actor: Actor, input: { name: string }): Promise<Me> {
+    if (actor.kind !== 'member') throw new NotFoundException();
+    const name = input.name.trim().replace(/\s+/g, ' ');
+    if (!name || name.length > NAME_MAX_LENGTH) {
+      throw new RuleViolation('nameLength', { max: NAME_MAX_LENGTH });
+    }
+    await this.db
+      .update(users)
+      .set({ name, updatedAt: new Date() })
+      .where(eq(users.id, actor.userId));
+    return this.me(actor);
+  }
+
+  /** FRD-01 "Events and audit": the member's own recent account events, newest first. */
+  async securityEvents(actor: Actor): Promise<MySecurityEvent[]> {
+    if (actor.kind !== 'member') throw new NotFoundException();
+    return this.db
+      .select({
+        id: securityEvents.id,
+        type: securityEvents.type,
+        ip: securityEvents.ip,
+        userAgent: securityEvents.userAgent,
+        occurredAt: securityEvents.occurredAt,
+      })
+      .from(securityEvents)
+      .where(eq(securityEvents.userId, actor.userId))
+      .orderBy(desc(securityEvents.occurredAt))
+      .limit(EVENTS_SHOWN);
   }
 }

@@ -1,0 +1,10 @@
+{
+  "name": "web-feature-account",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/web/feature-account/src",
+  "prefix": "st",
+  "projectType": "library",
+  "tags": ["scope:web", "type:feature"],
+  "// targets": "to see all targets run: nx show project web-feature-account --web",
+  "targets": {}
+}

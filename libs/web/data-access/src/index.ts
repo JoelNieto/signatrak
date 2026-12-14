@@ -10,3 +10,5 @@ export * from './lib/errors';
 export * from './lib/member-signing';
 export * from './lib/session-state';
 export * from './lib/session';
+export * from './lib/account-security';
+export * from './lib/operations/account';

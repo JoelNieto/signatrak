@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
-import { MemberSession } from '@signatrak/web/data-access';
-import { ButtonDirective, TranslatePipe } from '@signatrak/web/ui';
+import { AccountSecurity, MemberSession } from '@signatrak/web/data-access';
+import { ButtonDirective, InputDirective, TranslatePipe } from '@signatrak/web/ui';
 
 /** App bar for members (tú). The signer ceremony has its own layout. */
 @Component({
   selector: 'st-sender-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonDirective, RouterLink, RouterOutlet, TranslatePipe],
+  imports: [ButtonDirective, InputDirective, RouterLink, RouterOutlet, TranslatePipe],
   template: `
     <header class="border-b border-line bg-surface">
       <div class="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
@@ -28,12 +28,40 @@ import { ButtonDirective, TranslatePipe } from '@signatrak/web/ui';
         </a>
         @if (member(); as m) {
           <div class="ml-auto flex items-center gap-3">
-            <div class="hidden text-right sm:block">
+            @if (m.organizations.length > 1) {
+              <label class="sr-only" for="st-org-switch">{{
+                'shell.switchOrganization' | t
+              }}</label>
+              <select
+                stInput
+                id="st-org-switch"
+                class="hidden max-w-56 sm:block"
+                [title]="'shell.switchOrganization' | t"
+                [disabled]="switching()"
+                (change)="switchTo($event)"
+              >
+                @for (o of m.organizations; track o.id) {
+                  <option [value]="o.id" [selected]="o.id === m.activeOrganizationId">
+                    {{ o.name }}
+                  </option>
+                }
+              </select>
+            }
+            <a
+              routerLink="/perfil"
+              class="hidden rounded-sm text-right focus-ring sm:block"
+              [title]="'shell.profile' | t"
+            >
               <p class="text-label" data-member-name>{{ m.name }}</p>
               @if (organizationName(); as org) {
-                <p class="text-caption text-ink-muted">{{ org }}</p>
+                @if (m.organizations.length === 1) {
+                  <p class="text-caption text-ink-muted">{{ org }}</p>
+                }
               }
-            </div>
+            </a>
+            <a stButton variant="quiet" size="sm" routerLink="/perfil" class="sm:hidden">
+              {{ 'shell.profile' | t }}
+            </a>
             <button
               stButton
               variant="secondary"
@@ -56,9 +84,11 @@ import { ButtonDirective, TranslatePipe } from '@signatrak/web/ui';
 export class SenderShell {
   private readonly session = inject(MemberSession);
   private readonly router = inject(Router);
+  private readonly security = inject(AccountSecurity);
 
   protected readonly member = this.session.member;
   protected readonly signingOut = signal(false);
+  protected readonly switching = signal(false);
   protected readonly organizationName = computed(() => {
     const m = this.member();
     return m?.organizations.find((o) => o.id === m.activeOrganizationId)?.name ?? null;
@@ -70,5 +100,18 @@ export class SenderShell {
     await this.session.signOut();
     this.signingOut.set(false);
     await this.router.navigateByUrl('/iniciar-sesion');
+  }
+
+  /** FR-01-040: the server checks the membership; then every page reloads its data. */
+  protected async switchTo(event: Event): Promise<void> {
+    const organizationId = (event.target as HTMLSelectElement).value;
+    this.switching.set(true);
+    try {
+      await this.security.switchOrganization(organizationId);
+      location.assign('/');
+    } catch {
+      this.switching.set(false);
+      location.reload();
+    }
   }
 }

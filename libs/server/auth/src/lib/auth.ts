@@ -1,6 +1,7 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { symmetricDecrypt } from 'better-auth/crypto';
 import { emailOTP, haveIBeenPwned, twoFactor } from 'better-auth/plugins';
 import { asc, eq } from 'drizzle-orm';
 import {
@@ -18,9 +19,13 @@ import type { ServerEnv } from '@signatrak/server/core';
 import { formatDateTime, translate } from '@signatrak/shared/i18n';
 import type { AccountEmails } from './account-emails';
 import { recordSecurityEvent, type SecurityEventType } from './security-events';
+import { totpMatches } from './totp';
 
 /** Mounted by api-rest (FRD-01 "API surface"). */
 export const AUTH_BASE_PATH = '/v1/auth';
+
+/** FR-01-022: these also need a current authenticator code in `code`. */
+const NEEDS_CURRENT_CODE = new Set(['/two-factor/disable', '/two-factor/generate-backup-codes']);
 
 /** BR-01-01 */
 export const PASSWORD_MIN_LENGTH = 12;
@@ -110,7 +115,7 @@ export function createAuth({ db, env, emails }: AuthDeps) {
     return rows[0]?.organizationId ?? null;
   }
 
-  return betterAuth({
+  const auth = betterAuth({
     appName: 'SignaTrak',
     // No usage data leaves our servers (Ley 81 de 2019).
     telemetry: { enabled: false },
@@ -300,6 +305,24 @@ export function createAuth({ db, env, emails }: AuthDeps) {
             });
           }
         }
+        if (NEEDS_CURRENT_CODE.has(ctx.path)) {
+          // FR-01-022: the password alone is not enough to weaken the second factor.
+          const headers = ctx.request?.headers ?? ctx.headers;
+          const found = headers ? await auth.api.getSession({ headers }) : null;
+          const [row] = found
+            ? await db.select().from(twoFactors).where(eq(twoFactors.userId, found.user.id))
+            : [];
+          const code = String(bodyOf(ctx)['code'] ?? '').trim();
+          const secret = row
+            ? await symmetricDecrypt({ key: ctx.context.secretConfig, data: row.secret })
+            : null;
+          if (!secret || !totpMatches(secret, code)) {
+            throw new APIError('BAD_REQUEST', {
+              code: 'INVALID_CODE',
+              message: 'invalidCode',
+            });
+          }
+        }
         if (ctx.path === '/sign-in/email') {
           // BR-01-05: a locked account is refused even with the right password.
           const user = await userByEmail(normalizeEmail(bodyOf(ctx)['email']));
@@ -355,6 +378,7 @@ export function createAuth({ db, env, emails }: AuthDeps) {
       }),
     },
   });
+  return auth;
 
   async function mfaEmail(userId: string, cambio: string) {
     const [user] = await db.select().from(users).where(eq(users.id, userId));

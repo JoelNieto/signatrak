@@ -37,6 +37,10 @@ export const appRoutes: Route[] = [
     canActivate: [requireMember],
     children: [
       {
+        path: 'perfil',
+        loadChildren: () => import('@signatrak/web/feature-account').then((m) => m.accountRoutes),
+      },
+      {
         path: '',
         loadChildren: () =>
           import('@signatrak/web/feature-envelopes').then((m) => m.envelopeRoutes),

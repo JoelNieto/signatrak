@@ -294,7 +294,7 @@ describe('second factor (FR-01-020..022)', () => {
     expect(backupCodes).toHaveLength(10);
     const confirm = await call('/two-factor/verify-totp', { code: totp(secret) }, member.cookie);
     expect(confirm.status).toBe(200);
-    return { ...member, secret, backupCodes };
+    return { ...member, cookie: confirm.cookie, secret, backupCodes };
   }
 
   it('AC-01-06: with TOTP on, the password alone gives no session; the code does', async () => {
@@ -344,6 +344,25 @@ describe('second factor (FR-01-020..022)', () => {
     expect(account.password).not.toContain(PASSWORD);
     expect(account.password).toMatch(/^[0-9a-f]+:[0-9a-f]+$/);
   });
+
+  it('FR-01-022: turning the second factor off needs the password and a current code', async () => {
+    const { cookie, secret, user } = await withTotp();
+    const noCode = await call('/two-factor/disable', { password: PASSWORD }, cookie);
+    expect(noCode.status).toBe(400);
+    const wrong = await call('/two-factor/disable', { password: PASSWORD, code: '000000' }, cookie);
+    expect(wrong.json['code']).toBe('INVALID_CODE');
+    const codes = await call('/two-factor/generate-backup-codes', { password: PASSWORD }, cookie);
+    expect(codes.status).toBe(400);
+    const off = await call(
+      '/two-factor/disable',
+      { password: PASSWORD, code: totp(secret) },
+      cookie,
+    );
+    expect(off.json).toEqual({ status: true });
+    expect(off.status).toBe(200);
+    const [row] = await db.select().from(users).where(eq(users.id, user.id));
+    expect(row.twoFactorEnabled).toBe(false);
+  });
 });
 
 describe('password reset (FR-01-030..033)', () => {
@@ -387,5 +406,45 @@ describe('me (FRD-01 API surface)', () => {
     expect(me.activeOrganizationId).toBe(actor!.organizationId);
     expect(me.organizations).toHaveLength(2);
     expect(me.organizations.map((o) => o.role).sort()).toEqual(['admin', 'owner']);
+  });
+});
+
+describe('profile (FR-01-014, FR-01-032, FR-01-050)', () => {
+  it('FR-01-032: changing the password ends the other sessions and keeps this one', async () => {
+    const { email, cookie } = await newMember('cambio');
+    const other = await call('/sign-in/email', { email, password: PASSWORD });
+    const listed = await call('/list-sessions', undefined, cookie);
+    expect(Array.isArray(listed.json) ? listed.json : []).toHaveLength(2);
+    const changed = await call(
+      '/change-password',
+      {
+        currentPassword: PASSWORD,
+        newPassword: 'otra frase larga y segura',
+        revokeOtherSessions: true,
+      },
+      cookie,
+    );
+    expect(changed.status).toBe(200);
+    expect(await sessions.memberFrom({ cookie: other.cookie })).toBeNull();
+    expect(await sessions.memberFrom({ cookie: changed.cookie })).not.toBeNull();
+  });
+
+  it('FR-01-050: the name can change; events list only my own, newest first', async () => {
+    const { cookie } = await newMember('perfil');
+    const actor = (await sessions.memberFrom({ cookie }))!;
+    const account = new AccountService(db);
+    const me = await account.updateProfile(actor, { name: '  Ana   María ' });
+    expect(me.name).toBe('Ana María');
+    await expect(account.updateProfile(actor, { name: ' ' })).rejects.toMatchObject({
+      reason: 'nameLength',
+    });
+    await newMember('ajeno');
+    const events = await account.securityEvents(actor);
+    expect(events.map((e) => e.type)).toEqual(
+      expect.arrayContaining(['account.created', 'session.signed_in']),
+    );
+    const times = events.map((e) => e.occurredAt.getTime());
+    expect([...times].sort((a, b) => b - a)).toEqual(times);
+    expect(new Set(events.map((e) => e.userAgent))).toEqual(new Set(['Mozilla/5.0 (Prueba)']));
   });
 });

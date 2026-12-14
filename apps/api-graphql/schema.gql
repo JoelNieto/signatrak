@@ -234,6 +234,7 @@ type Mutation {
 
   """FR-03-007, FR-03-030..032"""
   updateEnvelope(id: ID!, input: UpdateEnvelopeInput!): Envelope!
+  updateProfile(input: UpdateProfileInput!): Me!
   updateRecipient(id: ID!, input: RecipientPatchInput!): Recipient!
 
   """Batch save from the editor"""
@@ -260,6 +261,7 @@ type Query {
   me: Me!
   pageImageUrl(documentId: ID!, page: Int!): String!
   recipientSuggestions(query: String!): [RecipientSuggestion!]!
+  securityEvents: [SecurityEvent!]!
 }
 
 type Recipient {
@@ -341,6 +343,14 @@ enum SealingStatus {
   sealing
 }
 
+type SecurityEvent {
+  id: ID!
+  ip: String
+  occurredAt: DateTime!
+  type: String!
+  userAgent: String
+}
+
 """Something that blocks sending (FR-03-040); code maps to send.<code>"""
 type SendIssue {
   code: String!
@@ -382,6 +392,10 @@ input UpdateEnvelopeInput {
   reminderIntervalDays: Int
   subject: String
   title: String
+}
+
+input UpdateProfileInput {
+  name: String!
 }
 
 enum VerificationMethod {
