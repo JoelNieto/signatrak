@@ -38,7 +38,10 @@ enforced by ESLint tags (`scope:*`, `type:*`, `lightweight`).
 
 ## Getting started
 
-Requirements: Node 22+, pnpm 10, Docker.
+Requirements: Node 22+, pnpm 10, Docker, and a PostgreSQL 17 server you run yourself
+(Docker Compose starts only storage and email). Create a `signatrak` role with password
+`signatrak`, the `CREATEDB` privilege (integration specs create and drop their own
+databases) and a `signatrak` database, or change `DATABASE_URL` in `.env` to match yours.
 
 ```bash
 pnpm install
