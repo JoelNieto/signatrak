@@ -47,7 +47,7 @@ const STEP_LABELS: Record<Step, MessageKey> = {
     ReviewStep,
   ],
   template: `
-    <div class="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6">
+    <div class="flex w-full flex-col gap-6 px-4 pt-8 sm:px-6">
       @if (workspace.isPending()) {
         <p class="text-ink-muted" role="status">{{ 'editor.loading' | t }}</p>
       } @else if (workspace.isError()) {
@@ -128,8 +128,9 @@ const STEP_LABELS: Record<Step, MessageKey> = {
             }
           </main>
 
+          <!-- Sticky, so Atrás and Continuar stay in reach on long pages. -->
           <footer
-            class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6"
+            class="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-4 py-4 sm:-mx-6 sm:px-6"
           >
             <button
               stButton
