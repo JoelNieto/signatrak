@@ -12,6 +12,7 @@ import {
   type TemplateRoleRow,
   type TemplateRow,
   type Transaction,
+  users,
 } from '@signatrak/server/db';
 import {
   DATABASE,
@@ -95,6 +96,8 @@ export interface TemplateSummary {
   /** FR-05-004: what is missing before it can be used; empty = usable. */
   gaps: ('noDocument' | 'noSignerRole')[];
   canEdit: boolean;
+  /** FR-05-040 */
+  ownerName: string;
 }
 
 export interface TemplateDetail extends TemplateSummary {
@@ -148,7 +151,7 @@ export class TemplatesService {
 
   async get(actor: Actor, templateId: string): Promise<TemplateDetail> {
     const template = await loadTemplate(this.db, actor, templateId, false);
-    const [docs, roles, fieldRows] = await Promise.all([
+    const [docs, roles, fieldRows, owners] = await Promise.all([
       this.documentsOf(this.db, template.id),
       this.rolesOf(this.db, template.id),
       this.db
@@ -156,8 +159,10 @@ export class TemplatesService {
         .from(templateFields)
         .where(eq(templateFields.templateId, template.id))
         .orderBy(asc(templateFields.createdAt)),
+      this.ownerNames([template.ownerId]),
     ]);
     return {
+      ownerName: owners.get(template.ownerId) ?? '',
       template,
       documentCount: docs.length,
       documents: docs,
@@ -272,6 +277,18 @@ export class TemplatesService {
         await this.assertNameFree(tx, actor, patch.name, template.id, template.shared);
       }
       if (Object.keys(patch).length === 0) return template;
+      // As FR-03-013 on envelopes: turning routing on numbers roles that all share one order.
+      if (patch.routingEnabled && !template.routingEnabled) {
+        const roles = await this.rolesOf(tx, template.id);
+        if (new Set(roles.map((r) => r.routingOrder)).size <= 1) {
+          for (const [i, r] of roles.entries()) {
+            await tx
+              .update(templateRoles)
+              .set({ routingOrder: i + 1 })
+              .where(eq(templateRoles.id, r.id));
+          }
+        }
+      }
       const [row] = await tx
         .update(templates)
         .set({ ...patch, updatedAt: sql`now()` })
@@ -706,7 +723,7 @@ export class TemplatesService {
   private async summaries(actor: Actor, rows: TemplateRow[]): Promise<TemplateSummary[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((r) => r.id);
-    const [docCounts, roles] = await Promise.all([
+    const [docCounts, roles, owners] = await Promise.all([
       this.db
         .select({ templateId: templateDocuments.templateId, n: count() })
         .from(templateDocuments)
@@ -723,6 +740,7 @@ export class TemplatesService {
         .from(templateRoles)
         .where(inArray(templateRoles.templateId, ids))
         .orderBy(asc(templateRoles.routingOrder), asc(templateRoles.createdAt)),
+      this.ownerNames([...new Set(rows.map((r) => r.ownerId))]),
     ]);
     const docsOf = new Map(docCounts.map((d) => [d.templateId, d.n]));
     return rows.map((template) => {
@@ -736,8 +754,18 @@ export class TemplatesService {
         roles: mine,
         gaps: templateGaps({ documentCount, roles: mine }),
         canEdit: canEditTemplate(actor, template),
+        ownerName: owners.get(template.ownerId) ?? '',
       };
     });
+  }
+
+  private async ownerNames(ids: string[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.db
+      .select({ id: users.id, name: users.name })
+      .from(users)
+      .where(inArray(users.id, ids));
+    return new Map(rows.map((u) => [u.id, u.name]));
   }
 
   private documentsOf(exec: Database | Transaction, templateId: string) {

@@ -371,6 +371,18 @@ describe('limits (BR-05-07, BR-05-08)', () => {
     ).rejects.toMatchObject({ reason: 'duplicateRoleName' });
   });
 
+  it('turning routing on numbers roles that share one order (as FR-03-013)', async () => {
+    const template = await service.create(ana(), { name: `Orden ${randomUUID()}` });
+    await service.addRole(ana(), template.id, { name: 'Uno', type: 'signer' });
+    await service.addRole(ana(), template.id, { name: 'Dos', type: 'signer' });
+    await service.update(ana(), template.id, { routingEnabled: true });
+    const roles = (await service.get(ana(), template.id)).roles;
+    expect(roles.map((r) => [r.name, r.routingOrder])).toEqual([
+      ['Uno', 1],
+      ['Dos', 2],
+    ]);
+  });
+
   it('names are unique among what the member sees', async () => {
     const template = await service.create(ana(), { name: `Único ${randomUUID()}` });
     await expect(

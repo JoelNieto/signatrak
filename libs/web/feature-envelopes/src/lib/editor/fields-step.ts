@@ -8,7 +8,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { describeError, EnvelopeCommands } from '@signatrak/web/data-access';
+import { describeError } from '@signatrak/web/data-access';
 import {
   ButtonDirective,
   IconComponent,
@@ -30,7 +30,8 @@ import {
   type PageSize,
 } from './field-editor-state';
 import { PageImage } from './page-image';
-import type { Workspace, WorkspaceDocument } from './workspace';
+import type { WorkspaceDocument } from './workspace';
+import { EditorBackend, type EditorModel } from './editor-backend';
 
 const ZOOMS = [50, 75, 100, 125, 150] as const;
 /** Page width in CSS pixels at 100% zoom. */
@@ -371,7 +372,9 @@ interface Gesture {
   `,
 })
 export class FieldsStep implements OnInit {
-  readonly envelope = input.required<Workspace>();
+  readonly envelope = input.required<EditorModel>();
+  /** What "saved" reads as: a draft, or a template. */
+  readonly savedLabel = input<MessageKey>('draft.saved');
 
   protected readonly fieldTypes = FIELD_TYPES;
   protected readonly typeIcons = TYPE_ICONS;
@@ -388,7 +391,7 @@ export class FieldsStep implements OnInit {
   protected readonly saveError = signal<string | null>(null);
   protected readonly dirty = signal(false);
 
-  private readonly commands = inject(EnvelopeCommands);
+  private readonly commands = inject(EditorBackend);
   private history = new FieldHistory([]);
   private saved: EditorField[] = [];
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -408,7 +411,7 @@ export class FieldsStep implements OnInit {
   protected readonly saveStatus = computed(() => {
     if (this.saveError()) return this.saveError();
     if (this.saving() || this.dirty()) return translate('editor.saving');
-    return translate('draft.saved');
+    return translate(this.savedLabel());
   });
 
   constructor() {

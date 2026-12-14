@@ -31,6 +31,7 @@ import { NotificationsCleanup } from './jobs/notifications-cleanup';
 import { NotificationsResolver } from './notifications/notifications.resolver';
 import { AccountResolver } from './account/account.resolver';
 import { OrganizationResolver } from './organization/organization.resolver';
+import { TemplatesResolver } from './templates/templates.resolver';
 
 const isProduction = process.env['NODE_ENV'] === 'production';
 
@@ -84,6 +85,7 @@ const MAX_QUERY_DEPTH = 8;
     ComplexityPlugin,
     AccountResolver,
     OrganizationResolver,
+    TemplatesResolver,
     EnvelopesResolver,
     RecipientResolver,
     EnvelopeMutationsResolver,

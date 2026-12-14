@@ -75,6 +75,9 @@ import { NotificationBell } from './notification-bell';
               {{ 'shell.newOrganization' | t }}
             </button>
             <st-notification-bell />
+            <a stButton variant="quiet" size="sm" routerLink="/plantillas" class="max-sm:hidden">
+              {{ 'shell.templates' | t }}
+            </a>
             <a stButton variant="quiet" size="sm" routerLink="/organizacion/miembros">
               {{ 'shell.organization' | t }}
             </a>

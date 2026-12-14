@@ -58,6 +58,23 @@ type Documents = {
     "\n  mutation CreateOrganization($name: String!) {\n    createOrganization(name: $name) {\n      id\n      name\n      role\n    }\n  }\n": typeof types.CreateOrganizationDocument,
     "\n  mutation UpdateOrganizationSettings($input: UpdateOrganizationSettingsInput!) {\n    updateOrganizationSettings(input: $input) {\n      id\n      name\n      brandColour\n      logoUrl\n      settings {\n        defaultExpiryDays\n        remindersEnabled\n        reminderIntervalDays\n        requireTwoFactor\n      }\n    }\n  }\n": typeof types.UpdateOrganizationSettingsDocument,
     "\n  mutation UpdateBranding($colour: String) {\n    updateBranding(colour: $colour) {\n      id\n      brandColour\n      logoUrl\n    }\n  }\n": typeof types.UpdateBrandingDocument,
+    "\n  query TemplateList($filter: TemplateFilterInput) {\n    templates(filter: $filter) {\n      id\n      name\n      description\n      shared\n      ownerId\n      ownerName\n      updatedAt\n      timesUsed\n      documentCount\n      gaps\n      canEdit\n      roleSummaries {\n        id\n        key\n        name\n        type\n      }\n    }\n  }\n": typeof types.TemplateListDocument,
+    "\n  query TemplateDetail($id: ID!) {\n    template(id: $id) {\n      id\n      name\n      description\n      shared\n      ownerId\n      ownerName\n      defaultSubject\n      defaultMessage\n      expiryDays\n      reminderEnabled\n      reminderIntervalDays\n      routingEnabled\n      timesUsed\n      updatedAt\n      documentCount\n      gaps\n      canEdit\n      documents {\n        id\n        name\n        order\n        pageCount\n        pages {\n          width\n          height\n        }\n        hasExistingSignatures\n      }\n      roles {\n        id\n        key\n        name\n        type\n        routingOrder\n        verificationMethod\n        fixedName\n        fixedEmail\n        fixedPhone\n        colour\n      }\n      fields {\n        id\n        documentId\n        roleId\n        type\n        page\n        x\n        y\n        width\n        height\n        required\n        label\n        placeholder\n        maxLength\n      }\n    }\n  }\n": typeof types.TemplateDetailDocument,
+    "\n  query TemplatePageImage($documentId: ID!, $page: Int!) {\n    templatePageImageUrl(documentId: $documentId, page: $page)\n  }\n": typeof types.TemplatePageImageDocument,
+    "\n  mutation CreateTemplate($input: CreateTemplateInput!) {\n    createTemplate(input: $input)\n  }\n": typeof types.CreateTemplateDocument,
+    "\n  mutation UpdateTemplate($id: ID!, $input: UpdateTemplateInput!) {\n    updateTemplate(id: $id, input: $input)\n  }\n": typeof types.UpdateTemplateDocument,
+    "\n  mutation RenameTemplateDocument($id: ID!, $name: String!) {\n    renameTemplateDocument(id: $id, name: $name)\n  }\n": typeof types.RenameTemplateDocumentDocument,
+    "\n  mutation RemoveTemplateDocument($id: ID!) {\n    removeTemplateDocument(id: $id)\n  }\n": typeof types.RemoveTemplateDocumentDocument,
+    "\n  mutation ReorderTemplateDocuments($templateId: ID!, $documentIds: [ID!]!) {\n    reorderTemplateDocuments(templateId: $templateId, documentIds: $documentIds)\n  }\n": typeof types.ReorderTemplateDocumentsDocument,
+    "\n  mutation AddTemplateRole($templateId: ID!, $input: TemplateRoleInput!) {\n    addTemplateRole(templateId: $templateId, input: $input)\n  }\n": typeof types.AddTemplateRoleDocument,
+    "\n  mutation UpdateTemplateRole($id: ID!, $input: TemplateRolePatchInput!) {\n    updateTemplateRole(id: $id, input: $input)\n  }\n": typeof types.UpdateTemplateRoleDocument,
+    "\n  mutation RemoveTemplateRole($id: ID!) {\n    removeTemplateRole(id: $id)\n  }\n": typeof types.RemoveTemplateRoleDocument,
+    "\n  mutation UpsertTemplateFields($templateId: ID!, $fields: [TemplateFieldInput!]!) {\n    upsertTemplateFields(templateId: $templateId, fields: $fields)\n  }\n": typeof types.UpsertTemplateFieldsDocument,
+    "\n  mutation DeleteTemplateFields($templateId: ID!, $ids: [ID!]!) {\n    deleteTemplateFields(templateId: $templateId, ids: $ids)\n  }\n": typeof types.DeleteTemplateFieldsDocument,
+    "\n  mutation SetTemplateShared($id: ID!, $shared: Boolean!) {\n    setTemplateShared(id: $id, shared: $shared)\n  }\n": typeof types.SetTemplateSharedDocument,
+    "\n  mutation DuplicateTemplate($id: ID!) {\n    duplicateTemplate(id: $id)\n  }\n": typeof types.DuplicateTemplateDocument,
+    "\n  mutation DeleteTemplate($id: ID!) {\n    deleteTemplate(id: $id)\n  }\n": typeof types.DeleteTemplateDocument,
+    "\n  mutation UseTemplate($id: ID!, $input: UseTemplateInput!) {\n    useTemplate(id: $id, input: $input) {\n      envelopeId\n      droppedRoles {\n        key\n        name\n        fieldCount\n      }\n    }\n  }\n": typeof types.UseTemplateDocument,
     "\n  query Me {\n    me {\n      id\n      name\n      email\n      twoFactorEnabled\n      twoFactorRequired\n      activeOrganizationId\n      organizations {\n        id\n        name\n        role\n      }\n      notificationPreferences {\n        recipientSigned\n        envelopeCompleted\n        expiringSoon\n      }\n      smsAvailable\n    }\n  }\n": typeof types.MeDocument,
 };
 const documents: Documents = {
@@ -105,6 +122,23 @@ const documents: Documents = {
     "\n  mutation CreateOrganization($name: String!) {\n    createOrganization(name: $name) {\n      id\n      name\n      role\n    }\n  }\n": types.CreateOrganizationDocument,
     "\n  mutation UpdateOrganizationSettings($input: UpdateOrganizationSettingsInput!) {\n    updateOrganizationSettings(input: $input) {\n      id\n      name\n      brandColour\n      logoUrl\n      settings {\n        defaultExpiryDays\n        remindersEnabled\n        reminderIntervalDays\n        requireTwoFactor\n      }\n    }\n  }\n": types.UpdateOrganizationSettingsDocument,
     "\n  mutation UpdateBranding($colour: String) {\n    updateBranding(colour: $colour) {\n      id\n      brandColour\n      logoUrl\n    }\n  }\n": types.UpdateBrandingDocument,
+    "\n  query TemplateList($filter: TemplateFilterInput) {\n    templates(filter: $filter) {\n      id\n      name\n      description\n      shared\n      ownerId\n      ownerName\n      updatedAt\n      timesUsed\n      documentCount\n      gaps\n      canEdit\n      roleSummaries {\n        id\n        key\n        name\n        type\n      }\n    }\n  }\n": types.TemplateListDocument,
+    "\n  query TemplateDetail($id: ID!) {\n    template(id: $id) {\n      id\n      name\n      description\n      shared\n      ownerId\n      ownerName\n      defaultSubject\n      defaultMessage\n      expiryDays\n      reminderEnabled\n      reminderIntervalDays\n      routingEnabled\n      timesUsed\n      updatedAt\n      documentCount\n      gaps\n      canEdit\n      documents {\n        id\n        name\n        order\n        pageCount\n        pages {\n          width\n          height\n        }\n        hasExistingSignatures\n      }\n      roles {\n        id\n        key\n        name\n        type\n        routingOrder\n        verificationMethod\n        fixedName\n        fixedEmail\n        fixedPhone\n        colour\n      }\n      fields {\n        id\n        documentId\n        roleId\n        type\n        page\n        x\n        y\n        width\n        height\n        required\n        label\n        placeholder\n        maxLength\n      }\n    }\n  }\n": types.TemplateDetailDocument,
+    "\n  query TemplatePageImage($documentId: ID!, $page: Int!) {\n    templatePageImageUrl(documentId: $documentId, page: $page)\n  }\n": types.TemplatePageImageDocument,
+    "\n  mutation CreateTemplate($input: CreateTemplateInput!) {\n    createTemplate(input: $input)\n  }\n": types.CreateTemplateDocument,
+    "\n  mutation UpdateTemplate($id: ID!, $input: UpdateTemplateInput!) {\n    updateTemplate(id: $id, input: $input)\n  }\n": types.UpdateTemplateDocument,
+    "\n  mutation RenameTemplateDocument($id: ID!, $name: String!) {\n    renameTemplateDocument(id: $id, name: $name)\n  }\n": types.RenameTemplateDocumentDocument,
+    "\n  mutation RemoveTemplateDocument($id: ID!) {\n    removeTemplateDocument(id: $id)\n  }\n": types.RemoveTemplateDocumentDocument,
+    "\n  mutation ReorderTemplateDocuments($templateId: ID!, $documentIds: [ID!]!) {\n    reorderTemplateDocuments(templateId: $templateId, documentIds: $documentIds)\n  }\n": types.ReorderTemplateDocumentsDocument,
+    "\n  mutation AddTemplateRole($templateId: ID!, $input: TemplateRoleInput!) {\n    addTemplateRole(templateId: $templateId, input: $input)\n  }\n": types.AddTemplateRoleDocument,
+    "\n  mutation UpdateTemplateRole($id: ID!, $input: TemplateRolePatchInput!) {\n    updateTemplateRole(id: $id, input: $input)\n  }\n": types.UpdateTemplateRoleDocument,
+    "\n  mutation RemoveTemplateRole($id: ID!) {\n    removeTemplateRole(id: $id)\n  }\n": types.RemoveTemplateRoleDocument,
+    "\n  mutation UpsertTemplateFields($templateId: ID!, $fields: [TemplateFieldInput!]!) {\n    upsertTemplateFields(templateId: $templateId, fields: $fields)\n  }\n": types.UpsertTemplateFieldsDocument,
+    "\n  mutation DeleteTemplateFields($templateId: ID!, $ids: [ID!]!) {\n    deleteTemplateFields(templateId: $templateId, ids: $ids)\n  }\n": types.DeleteTemplateFieldsDocument,
+    "\n  mutation SetTemplateShared($id: ID!, $shared: Boolean!) {\n    setTemplateShared(id: $id, shared: $shared)\n  }\n": types.SetTemplateSharedDocument,
+    "\n  mutation DuplicateTemplate($id: ID!) {\n    duplicateTemplate(id: $id)\n  }\n": types.DuplicateTemplateDocument,
+    "\n  mutation DeleteTemplate($id: ID!) {\n    deleteTemplate(id: $id)\n  }\n": types.DeleteTemplateDocument,
+    "\n  mutation UseTemplate($id: ID!, $input: UseTemplateInput!) {\n    useTemplate(id: $id, input: $input) {\n      envelopeId\n      droppedRoles {\n        key\n        name\n        fieldCount\n      }\n    }\n  }\n": types.UseTemplateDocument,
     "\n  query Me {\n    me {\n      id\n      name\n      email\n      twoFactorEnabled\n      twoFactorRequired\n      activeOrganizationId\n      organizations {\n        id\n        name\n        role\n      }\n      notificationPreferences {\n        recipientSigned\n        envelopeCompleted\n        expiringSoon\n      }\n      smsAvailable\n    }\n  }\n": types.MeDocument,
 };
 
@@ -298,6 +332,74 @@ export function graphql(source: "\n  mutation UpdateOrganizationSettings($input:
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation UpdateBranding($colour: String) {\n    updateBranding(colour: $colour) {\n      id\n      brandColour\n      logoUrl\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateBranding($colour: String) {\n    updateBranding(colour: $colour) {\n      id\n      brandColour\n      logoUrl\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query TemplateList($filter: TemplateFilterInput) {\n    templates(filter: $filter) {\n      id\n      name\n      description\n      shared\n      ownerId\n      ownerName\n      updatedAt\n      timesUsed\n      documentCount\n      gaps\n      canEdit\n      roleSummaries {\n        id\n        key\n        name\n        type\n      }\n    }\n  }\n"): (typeof documents)["\n  query TemplateList($filter: TemplateFilterInput) {\n    templates(filter: $filter) {\n      id\n      name\n      description\n      shared\n      ownerId\n      ownerName\n      updatedAt\n      timesUsed\n      documentCount\n      gaps\n      canEdit\n      roleSummaries {\n        id\n        key\n        name\n        type\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query TemplateDetail($id: ID!) {\n    template(id: $id) {\n      id\n      name\n      description\n      shared\n      ownerId\n      ownerName\n      defaultSubject\n      defaultMessage\n      expiryDays\n      reminderEnabled\n      reminderIntervalDays\n      routingEnabled\n      timesUsed\n      updatedAt\n      documentCount\n      gaps\n      canEdit\n      documents {\n        id\n        name\n        order\n        pageCount\n        pages {\n          width\n          height\n        }\n        hasExistingSignatures\n      }\n      roles {\n        id\n        key\n        name\n        type\n        routingOrder\n        verificationMethod\n        fixedName\n        fixedEmail\n        fixedPhone\n        colour\n      }\n      fields {\n        id\n        documentId\n        roleId\n        type\n        page\n        x\n        y\n        width\n        height\n        required\n        label\n        placeholder\n        maxLength\n      }\n    }\n  }\n"): (typeof documents)["\n  query TemplateDetail($id: ID!) {\n    template(id: $id) {\n      id\n      name\n      description\n      shared\n      ownerId\n      ownerName\n      defaultSubject\n      defaultMessage\n      expiryDays\n      reminderEnabled\n      reminderIntervalDays\n      routingEnabled\n      timesUsed\n      updatedAt\n      documentCount\n      gaps\n      canEdit\n      documents {\n        id\n        name\n        order\n        pageCount\n        pages {\n          width\n          height\n        }\n        hasExistingSignatures\n      }\n      roles {\n        id\n        key\n        name\n        type\n        routingOrder\n        verificationMethod\n        fixedName\n        fixedEmail\n        fixedPhone\n        colour\n      }\n      fields {\n        id\n        documentId\n        roleId\n        type\n        page\n        x\n        y\n        width\n        height\n        required\n        label\n        placeholder\n        maxLength\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query TemplatePageImage($documentId: ID!, $page: Int!) {\n    templatePageImageUrl(documentId: $documentId, page: $page)\n  }\n"): (typeof documents)["\n  query TemplatePageImage($documentId: ID!, $page: Int!) {\n    templatePageImageUrl(documentId: $documentId, page: $page)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CreateTemplate($input: CreateTemplateInput!) {\n    createTemplate(input: $input)\n  }\n"): (typeof documents)["\n  mutation CreateTemplate($input: CreateTemplateInput!) {\n    createTemplate(input: $input)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateTemplate($id: ID!, $input: UpdateTemplateInput!) {\n    updateTemplate(id: $id, input: $input)\n  }\n"): (typeof documents)["\n  mutation UpdateTemplate($id: ID!, $input: UpdateTemplateInput!) {\n    updateTemplate(id: $id, input: $input)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RenameTemplateDocument($id: ID!, $name: String!) {\n    renameTemplateDocument(id: $id, name: $name)\n  }\n"): (typeof documents)["\n  mutation RenameTemplateDocument($id: ID!, $name: String!) {\n    renameTemplateDocument(id: $id, name: $name)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RemoveTemplateDocument($id: ID!) {\n    removeTemplateDocument(id: $id)\n  }\n"): (typeof documents)["\n  mutation RemoveTemplateDocument($id: ID!) {\n    removeTemplateDocument(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ReorderTemplateDocuments($templateId: ID!, $documentIds: [ID!]!) {\n    reorderTemplateDocuments(templateId: $templateId, documentIds: $documentIds)\n  }\n"): (typeof documents)["\n  mutation ReorderTemplateDocuments($templateId: ID!, $documentIds: [ID!]!) {\n    reorderTemplateDocuments(templateId: $templateId, documentIds: $documentIds)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation AddTemplateRole($templateId: ID!, $input: TemplateRoleInput!) {\n    addTemplateRole(templateId: $templateId, input: $input)\n  }\n"): (typeof documents)["\n  mutation AddTemplateRole($templateId: ID!, $input: TemplateRoleInput!) {\n    addTemplateRole(templateId: $templateId, input: $input)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateTemplateRole($id: ID!, $input: TemplateRolePatchInput!) {\n    updateTemplateRole(id: $id, input: $input)\n  }\n"): (typeof documents)["\n  mutation UpdateTemplateRole($id: ID!, $input: TemplateRolePatchInput!) {\n    updateTemplateRole(id: $id, input: $input)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RemoveTemplateRole($id: ID!) {\n    removeTemplateRole(id: $id)\n  }\n"): (typeof documents)["\n  mutation RemoveTemplateRole($id: ID!) {\n    removeTemplateRole(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpsertTemplateFields($templateId: ID!, $fields: [TemplateFieldInput!]!) {\n    upsertTemplateFields(templateId: $templateId, fields: $fields)\n  }\n"): (typeof documents)["\n  mutation UpsertTemplateFields($templateId: ID!, $fields: [TemplateFieldInput!]!) {\n    upsertTemplateFields(templateId: $templateId, fields: $fields)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteTemplateFields($templateId: ID!, $ids: [ID!]!) {\n    deleteTemplateFields(templateId: $templateId, ids: $ids)\n  }\n"): (typeof documents)["\n  mutation DeleteTemplateFields($templateId: ID!, $ids: [ID!]!) {\n    deleteTemplateFields(templateId: $templateId, ids: $ids)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation SetTemplateShared($id: ID!, $shared: Boolean!) {\n    setTemplateShared(id: $id, shared: $shared)\n  }\n"): (typeof documents)["\n  mutation SetTemplateShared($id: ID!, $shared: Boolean!) {\n    setTemplateShared(id: $id, shared: $shared)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DuplicateTemplate($id: ID!) {\n    duplicateTemplate(id: $id)\n  }\n"): (typeof documents)["\n  mutation DuplicateTemplate($id: ID!) {\n    duplicateTemplate(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteTemplate($id: ID!) {\n    deleteTemplate(id: $id)\n  }\n"): (typeof documents)["\n  mutation DeleteTemplate($id: ID!) {\n    deleteTemplate(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UseTemplate($id: ID!, $input: UseTemplateInput!) {\n    useTemplate(id: $id, input: $input) {\n      envelopeId\n      droppedRoles {\n        key\n        name\n        fieldCount\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation UseTemplate($id: ID!, $input: UseTemplateInput!) {\n    useTemplate(id: $id, input: $input) {\n      envelopeId\n      droppedRoles {\n        key\n        name\n        fieldCount\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

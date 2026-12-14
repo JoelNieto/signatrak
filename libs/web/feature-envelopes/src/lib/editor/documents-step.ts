@@ -1,10 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import {
-  describeError,
-  DocumentUploads,
-  EnvelopeCommands,
-  PDF_MIME,
-} from '@signatrak/web/data-access';
+import { describeError, PDF_MIME } from '@signatrak/web/data-access';
 import {
   ButtonDirective,
   DialogComponent,
@@ -16,7 +11,8 @@ import { LIMITS } from '@signatrak/shared/domain';
 import { translate, type MessageKey } from '@signatrak/shared/i18n';
 import { Confirmation } from './confirm';
 import { PageImage } from './page-image';
-import type { Workspace, WorkspaceDocument } from './workspace';
+import type { WorkspaceDocument } from './workspace';
+import { EditorBackend, type EditorModel } from './editor-backend';
 
 interface UploadState {
   key: string;
@@ -216,7 +212,7 @@ interface UploadState {
   `,
 })
 export class DocumentsStep {
-  readonly envelope = input.required<Workspace>();
+  readonly envelope = input.required<EditorModel>();
 
   protected readonly uploads = signal<UploadState[]>([]);
   protected readonly dragging = signal(false);
@@ -227,13 +223,11 @@ export class DocumentsStep {
     () => this.envelope().documents.length >= LIMITS.maxDocumentsPerEnvelope,
   );
 
-  private readonly files = inject(DocumentUploads);
-
   protected thumbRatio(doc: WorkspaceDocument): string {
     const first = doc.pages?.[0];
     return first ? `${first.width} / ${first.height}` : '612 / 792';
   }
-  private readonly commands = inject(EnvelopeCommands);
+  private readonly commands = inject(EditorBackend);
 
   protected onDragOver(event: DragEvent): void {
     event.preventDefault();
@@ -267,7 +261,7 @@ export class DocumentsStep {
       }
       this.setUpload({ key, name: file.name, status: 'uploading' });
       try {
-        const result = await this.files.upload(this.envelope().id, file);
+        const result = await this.commands.upload(this.envelope().id, file);
         await this.commands.refresh(this.envelope().id);
         if (result.warnings.includes('hasSignatures')) {
           this.setUpload({

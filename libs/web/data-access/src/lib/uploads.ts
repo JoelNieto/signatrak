@@ -20,7 +20,16 @@ export class DocumentUploads {
   private readonly config = inject(DATA_ACCESS_CONFIG);
   private readonly session = inject(SessionState);
 
-  async upload(envelopeId: string, file: File): Promise<RegisteredDocument> {
+  upload(envelopeId: string, file: File): Promise<RegisteredDocument> {
+    return this.uploadTo(`/envelopes/${envelopeId}/documents`, file);
+  }
+
+  /** FR-05-001: the same flow, registering the file on a template. */
+  uploadToTemplate(templateId: string, file: File): Promise<RegisteredDocument> {
+    return this.uploadTo(`/templates/${templateId}/documents`, file);
+  }
+
+  private async uploadTo(registerPath: string, file: File): Promise<RegisteredDocument> {
     const ticket = await this.post<{ uploadId: string; url: string }>('/uploads', {
       fileName: file.name,
       contentType: PDF_MIME,
@@ -32,7 +41,7 @@ export class DocumentUploads {
       body: file,
     });
     if (!put.ok) throw new RestError(put.status, {});
-    return this.post<RegisteredDocument>(`/envelopes/${envelopeId}/documents`, {
+    return this.post<RegisteredDocument>(registerPath, {
       uploadId: ticket.uploadId,
       name: file.name,
     });
