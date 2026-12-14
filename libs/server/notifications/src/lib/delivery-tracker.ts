@@ -16,6 +16,7 @@ import {
   isSignerRequest,
   LIMITS,
   maskEmail,
+  maskPhone,
   nextNotificationStatus,
   suppresses,
   type DeliveryEvent,
@@ -64,6 +65,18 @@ export class DeliveryTracker {
       if (!next) return 'ignored';
       await this.move(tx, row, next, detail);
       return 'updated';
+    });
+  }
+
+  /** FRD-07 "Audit events": Twilio accepted an SMS code; the trail shows the masked phone. */
+  async smsSent(tx: Transaction, row: NotificationRow): Promise<void> {
+    if (!row.envelopeId) return;
+    await this.audit.record(tx, {
+      organizationId: row.organizationId,
+      envelopeId: row.envelopeId,
+      actor: { kind: 'system' },
+      type: 'recipient.sms_sent',
+      payload: { recipientId: row.recipientId, phone: maskPhone(row.toAddress) },
     });
   }
 

@@ -13,6 +13,13 @@ import type { Actor, StorageService } from '@signatrak/server/core';
 import { DraftEditorService, type FieldInput } from './draft-editor.service';
 import { EnvelopesService } from './envelopes.service';
 
+/** FR-07-041: Twilio is configured, so SMS verification can be chosen. */
+const SMS_CONFIGURED = {
+  TWILIO_ACCOUNT_SID: 'ACtest',
+  TWILIO_AUTH_TOKEN: 'token',
+  TWILIO_FROM: '+15005550006',
+};
+
 const handle = connectTestDatabase();
 const db: Database = handle.db;
 const deletedKeys: string[] = [];
@@ -21,7 +28,7 @@ const storage = {
 } as unknown as StorageService;
 
 const envelopesService = new EnvelopesService(db);
-const editor = new DraftEditorService(db, storage);
+const editor = new DraftEditorService(db, storage, SMS_CONFIGURED);
 
 let org: Tenant;
 let otherOrg: Tenant;
@@ -250,6 +257,20 @@ describe('recipients', () => {
         verificationMethod: 'sms',
       }),
     ).rejects.toMatchObject({ reason: 'phoneRequiredForSms' });
+  });
+
+  it('FR-07-041 / AC-07-13: SMS cannot be chosen without an SMS provider', async () => {
+    const noSms = new DraftEditorService(db, storage, {});
+    const draft = await envelopesService.createDraft(member(), { title: 'Sin SMS' });
+    await expect(
+      noSms.addRecipient(member(), draft.id, {
+        type: 'signer',
+        name: 'X',
+        email: 'x@y.com',
+        phone: '6123-4567',
+        verificationMethod: 'sms',
+      }),
+    ).rejects.toMatchObject({ reason: 'smsUnavailable' });
   });
 
   it('BR-03-05: no duplicate Firmante; Firmante + Copia only when confirmed', async () => {

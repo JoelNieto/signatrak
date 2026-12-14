@@ -7,7 +7,21 @@ import {
   type EnvelopeNotification,
   type ServerEnv,
 } from '@signatrak/server/core';
-import { envelopes, notifications, type Transaction } from '@signatrak/server/db';
+import {
+  envelopes,
+  inAppNotifications,
+  notifications,
+  notifyNotificationsUpdated,
+  users,
+  type Transaction,
+} from '@signatrak/server/db';
+import {
+  inAppKindOf,
+  notificationPreferencesOf,
+  preferenceFor,
+  wantsEmail,
+  type NotificationPreferences,
+} from '@signatrak/shared/domain';
 import { NotificationQueue } from './notification-queue';
 import { PayloadCipher } from './payload-crypto';
 
@@ -20,6 +34,17 @@ export function addressOf(n: EnvelopeNotification): {
     return { channel: 'sms', toAddress: n.to.phone };
   }
   return { channel: 'email', toAddress: n.to.email };
+}
+
+/** What a bell item shows (FR-07-050); never links, codes or reasons. */
+function bellParamsOf(n: EnvelopeNotification): Record<string, string> {
+  const params: Record<string, string> = { envelopeTitle: n.envelopeTitle };
+  if ('signerName' in n) params['signerName'] = n.signerName;
+  if (n.kind === 'delivery_bounced') params['recipientEmail'] = n.recipientEmail;
+  if ((n.kind === 'expiring_soon' || n.kind === 'expired') && n.expiresAt) {
+    params['expiresAt'] = n.expiresAt.toISOString();
+  }
+  return params;
 }
 
 function recipientIdOf(n: EnvelopeNotification): string | null {
@@ -46,30 +71,81 @@ export class QueuedNotifier extends Notifier {
     if (list.length === 0) return;
     const envelopeIds = [...new Set(list.map((n) => n.envelopeId))];
     const owners = await tx
-      .select({ id: envelopes.id, organizationId: envelopes.organizationId })
+      .select({
+        id: envelopes.id,
+        organizationId: envelopes.organizationId,
+        senderId: envelopes.senderId,
+      })
       .from(envelopes)
       .where(inArray(envelopes.id, envelopeIds));
-    const organizationOf = new Map(owners.map((e) => [e.id, e.organizationId]));
+    const ownerOf = new Map(owners.map((e) => [e.id, e]));
+    const preferencesOf = await this.preferencesOf(
+      tx,
+      list.some((n) => preferenceFor(n.kind, audienceOf(n)) !== null)
+        ? [...new Set(owners.map((e) => e.senderId))]
+        : [],
+    );
 
-    const rows = list.map((n) => {
+    const rows = [];
+    const bell = [];
+    for (const n of list) {
+      const owner = ownerOf.get(n.envelopeId);
+      if (!owner) throw new Error(`Notification for unknown envelope ${n.envelopeId}`);
+      const audience = audienceOf(n);
+      const inAppKind = inAppKindOf(n.kind, audience);
+      // FR-07-050: a notice to the sender is also a bell item, even when its email is off (FR-07-053).
+      if (inAppKind) {
+        bell.push({
+          organizationId: owner.organizationId,
+          userId: owner.senderId,
+          envelopeId: n.envelopeId,
+          kind: inAppKind,
+          params: bellParamsOf(n),
+        });
+      }
+      const preferences = preferencesOf.get(owner.senderId);
+      if (inAppKind && preferences && !wantsEmail(preferences, n.kind, audience)) continue;
       const id = randomUUID();
-      const organizationId = organizationOf.get(n.envelopeId);
-      if (!organizationId) throw new Error(`Notification for unknown envelope ${n.envelopeId}`);
-      return {
+      rows.push({
         id,
-        organizationId,
+        organizationId: owner.organizationId,
         envelopeId: n.envelopeId,
         recipientId: recipientIdOf(n),
+        userId: inAppKind ? owner.senderId : null,
         kind: n.kind,
-        audience: 'audience' in n ? n.audience : null,
+        audience,
         ...addressOf(n),
         payloadEncrypted: this.cipher.encrypt(id, n),
-      };
-    });
+      });
+    }
+    if (bell.length > 0) {
+      await tx.insert(inAppNotifications).values(bell);
+      const members = new Map(bell.map((b) => [`${b.organizationId}:${b.userId}`, b]));
+      for (const { organizationId, userId } of members.values()) {
+        await notifyNotificationsUpdated(tx, { organizationId, userId });
+      }
+    }
+    if (rows.length === 0) return;
     await tx.insert(notifications).values(rows);
     await this.queue.add(
       tx,
       rows.map((r) => r.id),
     );
   }
+
+  private async preferencesOf(
+    tx: Transaction,
+    userIds: readonly string[],
+  ): Promise<Map<string, NotificationPreferences>> {
+    if (userIds.length === 0) return new Map();
+    const found = await tx
+      .select({ id: users.id, preferences: users.notificationPreferences })
+      .from(users)
+      .where(inArray(users.id, [...userIds]));
+    return new Map(found.map((u) => [u.id, notificationPreferencesOf(u.preferences)]));
+  }
+}
+
+function audienceOf(n: EnvelopeNotification): string | null {
+  return 'audience' in n ? n.audience : null;
 }

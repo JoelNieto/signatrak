@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import {
   SigningLinks,
   StorageService,
+  type Actor,
   type EnvelopeNotification,
   type ServerEnv,
 } from '@signatrak/server/core';
@@ -11,9 +12,11 @@ import {
   completedArtifacts,
   emailSuppressions,
   envelopes,
+  inAppNotifications,
   notifications,
   organizations,
   recipients,
+  users,
   type Database,
   type EnvelopeRow,
   type RecipientRow,
@@ -21,7 +24,9 @@ import {
 import { connectTestDatabase, createTenant, type Tenant } from '@signatrak/server/db/testing';
 import { PermanentDeliveryError, type EmailTransport, type OutgoingEmail } from './email-transport';
 import { AuditService } from '@signatrak/server/audit';
+import { fitsOneSmsSegment } from '@signatrak/shared/domain';
 import { DeliveryTracker } from './delivery-tracker';
+import { InAppNotificationsService } from './in-app-notifications.service';
 import { NotificationDispatcher } from './notification-dispatcher';
 import { NOTIFICATIONS_QUEUE, NotificationQueue } from './notification-queue';
 import { QueuedNotifier } from './queued-notifier';
@@ -347,8 +352,8 @@ describe('NotificationDispatcher (FR-07-002)', () => {
     expect(mail.sent[1].text).toContain(links.linkFor(signer.id, signer.tokenVersion).url);
   });
 
-  it('FR-07-040: an SMS code goes to the phone with the code only', async () => {
-    const { envelope } = await sentEnvelope();
+  it('FR-07-040, AC-07-12: an SMS code goes to the phone with the code only', async () => {
+    const { envelope, signer } = await sentEnvelope();
     await dispatcher.deliver(
       await queueOne({
         kind: 'verification_code',
@@ -356,13 +361,23 @@ describe('NotificationDispatcher (FR-07-002)', () => {
         envelopeTitle: envelope.title,
         channel: 'sms',
         code: '482913',
-        to: { name: 'Luis Gómez', email: 'luis@cliente.pa', phone: '+50761234567' },
+        to: {
+          recipientId: signer.id,
+          name: 'Luis Gómez',
+          email: 'luis@cliente.pa',
+          phone: '+50761234567',
+        },
       }),
     );
     expect(mail.sent).toEqual([]);
+    // FR-07-042: the code only, never the link; one GSM segment.
     expect(sms.sent).toEqual([
-      { to: '+50761234567', text: 'SignaTrak: su código es 482913. No lo comparta.' },
+      { to: '+50761234567', text: 'SignaTrak: su clave para firmar es 482913. No la comparta.' },
     ]);
+    expect(fitsOneSmsSegment(sms.sent[0].text)).toBe(true);
+    // AC-07-12: the trail shows the masked phone.
+    const [sent] = await trail(envelope.id, 'recipient.sms_sent');
+    expect(sent.payload).toEqual({ recipientId: signer.id, phone: '+507 ••••-4567' });
   });
 });
 
@@ -463,6 +478,114 @@ describe('DeliveryTracker (FR-07-020, FR-07-021)', () => {
     );
     const code = (await rowsFor(envelope.id)).find((r) => r.kind === 'verification_code');
     expect(await dispatcher.deliver(code?.id ?? '')).toBe('sent');
+  });
+});
+
+describe('the bell and email preferences (FR-07-050..053)', () => {
+  const bell = new InAppNotificationsService(db);
+  const owner = (): Actor => ({
+    kind: 'member',
+    userId: t.owner.id,
+    organizationId: t.organizationId,
+    role: 'owner',
+  });
+  const colleague = (): Actor => ({
+    kind: 'member',
+    userId: t.member.id,
+    organizationId: t.organizationId,
+    role: 'member',
+  });
+  const signed = (envelope: EnvelopeRow): EnvelopeNotification => ({
+    kind: 'recipient_signed',
+    envelopeId: envelope.id,
+    envelopeTitle: envelope.title,
+    signerName: 'Luis Gómez',
+    to: { name: t.owner.name, email: t.owner.email },
+  });
+
+  beforeEach(async () => {
+    await db.update(users).set({ notificationPreferences: {} }).where(eq(users.id, t.owner.id));
+    await db.delete(inAppNotifications);
+  });
+
+  it('FR-07-050: a notice to the sender is a bell item; a signer request is not', async () => {
+    const { envelope, signer } = await sentEnvelope();
+    await db.transaction((tx) =>
+      notifier.enqueue(tx, [signed(envelope), request(envelope, signer)]),
+    );
+    const items = await bell.list(owner());
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      kind: 'recipient_signed',
+      envelopeId: envelope.id,
+      params: { envelopeTitle: 'Contrato de arriendo', signerName: 'Luis Gómez' },
+      readAt: null,
+    });
+    expect((await rowsFor(envelope.id)).map((r) => r.kind).sort()).toEqual([
+      'recipient_signed',
+      'signing_request',
+    ]);
+    // XR-03: another member does not see it.
+    expect(await bell.list(colleague())).toEqual([]);
+    expect(await bell.unreadCount(owner())).toBe(1);
+  });
+
+  it('AC-07-14 / FR-07-053: an email turned off is not queued, the bell item still appears', async () => {
+    await db
+      .update(users)
+      .set({ notificationPreferences: { recipientSigned: false } })
+      .where(eq(users.id, t.owner.id));
+    const { envelope } = await sentEnvelope();
+    await db.transaction((tx) => notifier.enqueue(tx, [signed(envelope)]));
+    expect(await rowsFor(envelope.id)).toEqual([]);
+    expect(await bell.unreadCount(owner())).toBe(1);
+  });
+
+  it('FR-07-052: bounces always email the sender', async () => {
+    await db
+      .update(users)
+      .set({
+        notificationPreferences: {
+          recipientSigned: false,
+          envelopeCompleted: false,
+          expiringSoon: false,
+        },
+      })
+      .where(eq(users.id, t.owner.id));
+    const { envelope } = await sentEnvelope();
+    await db.transaction((tx) =>
+      notifier.enqueue(tx, [
+        {
+          kind: 'delivery_bounced',
+          envelopeId: envelope.id,
+          envelopeTitle: envelope.title,
+          recipientEmail: 'b@noexiste.pa',
+          to: { name: t.owner.name, email: t.owner.email },
+          audience: 'sender',
+        },
+      ]),
+    );
+    expect((await rowsFor(envelope.id)).map((r) => r.kind)).toEqual(['delivery_bounced']);
+    expect((await bell.list(owner()))[0].params).toMatchObject({ recipientEmail: 'b@noexiste.pa' });
+  });
+
+  it("FR-07-051: reading marks only the member's own items; mark all clears the count", async () => {
+    const { envelope } = await sentEnvelope();
+    await db.transaction((tx) => notifier.enqueue(tx, [signed(envelope), signed(envelope)]));
+    const [first, second] = await bell.list(owner());
+    expect(await bell.markRead(colleague(), [first.id])).toBe(0);
+    expect(await bell.unreadCount(owner())).toBe(2);
+    expect(await bell.markRead(owner(), [first.id])).toBe(1);
+    expect(await bell.markAllRead(owner())).toBe(0);
+    expect((await bell.list(owner())).find((i) => i.id === second.id)?.readAt).not.toBeNull();
+  });
+
+  it('FR-07-051: items older than 90 days are removed', async () => {
+    const { envelope } = await sentEnvelope();
+    await db.transaction((tx) => notifier.enqueue(tx, [signed(envelope)]));
+    expect(await bell.purgeOld(new Date(Date.now() + 89 * 86_400_000))).toBe(0);
+    expect(await bell.purgeOld(new Date(Date.now() + 91 * 86_400_000))).toBe(1);
+    expect(await bell.list(owner())).toEqual([]);
   });
 });
 

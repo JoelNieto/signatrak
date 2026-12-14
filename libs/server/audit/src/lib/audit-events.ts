@@ -30,5 +30,6 @@ export const ENVELOPE_AUDIT_EVENTS = [
   // FRD-07 delivery
   'recipient.email_delivered',
   'recipient.email_bounced',
+  'recipient.sms_sent',
 ] as const;
 export type EnvelopeAuditEvent = (typeof ENVELOPE_AUDIT_EVENTS)[number];

@@ -85,7 +85,9 @@ export class SigningController {
   @HttpCode(200)
   @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @ApiOkResponse({ type: CodeSentDto })
-  @ApiUnprocessableEntityResponse({ description: 'codeTooSoon, codeHourlyLimit, locked' })
+  @ApiUnprocessableEntityResponse({
+    description: 'codeTooSoon, codeHourlyLimit, smsDailyLimit, locked',
+  })
   @ApiGoneResponse({ description: GONE })
   @ApiNotFoundResponse({ description: 'link.invalid' })
   sendCode(@Param('token') token: string, @Req() req: HttpRequestLike): Promise<CodeSentDto> {

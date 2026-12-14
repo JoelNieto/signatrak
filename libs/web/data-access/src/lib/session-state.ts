@@ -11,6 +11,14 @@ export interface SignedInMember {
   organizations: { id: string; name: string; role: string }[];
   /** FR-02-022: the active organization requires two-step verification. */
   twoFactorRequired?: boolean;
+  /** FR-07-052: the member emails that are on. */
+  notificationPreferences?: {
+    recipientSigned: boolean;
+    envelopeCompleted: boolean;
+    expiringSoon: boolean;
+  };
+  /** FR-07-041: the editor offers SMS verification only when the server can send SMS. */
+  smsAvailable?: boolean;
 }
 
 /**

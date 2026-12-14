@@ -2,17 +2,19 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TranslatePipe } from '@signatrak/web/ui';
 import { EventsSection } from './events-section';
 import { NameSection } from './name-section';
+import { NotificationsSection } from './notifications-section';
 import { PasswordSection } from './password-section';
 import { SessionsSection } from './sessions-section';
 import { TwoFactorSection } from './two-factor-section';
 
-/** Mi perfil (FRD-01 "Screens"): name, password, second factor, sessions, activity. */
+/** Mi perfil (FRD-01 "Screens"): name, password, second factor, sessions, activity, emails (FR-07-052). */
 @Component({
   selector: 'st-profile-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     EventsSection,
     NameSection,
+    NotificationsSection,
     PasswordSection,
     SessionsSection,
     TranslatePipe,
@@ -24,6 +26,7 @@ import { TwoFactorSection } from './two-factor-section';
       <st-name-section />
       <st-password-section />
       <st-two-factor-section />
+      <st-notifications-section />
       <st-sessions-section />
       <st-events-section />
     </div>

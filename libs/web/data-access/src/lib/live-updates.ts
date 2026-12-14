@@ -41,4 +41,22 @@ export class EnvelopeLiveUpdates {
     );
     destroyRef.onDestroy(dispose);
   }
+
+  /** FR-07-050: the bell's unread count, pushed when it changes. */
+  watchUnreadNotifications(
+    onCount: (count: number) => void,
+    destroyRef: DestroyRef = inject(DestroyRef),
+  ): void {
+    const dispose = this.ws().subscribe<{ unreadNotificationCountChanged: number }>(
+      { query: 'subscription UnreadNotificationCount { unreadNotificationCountChanged }' },
+      {
+        next: ({ data }) => {
+          if (data) onCount(data.unreadNotificationCountChanged);
+        },
+        error: () => undefined,
+        complete: () => undefined,
+      },
+    );
+    destroyRef.onDestroy(dispose);
+  }
 }

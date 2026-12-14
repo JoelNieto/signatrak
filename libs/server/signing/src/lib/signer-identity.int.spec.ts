@@ -288,6 +288,36 @@ describe('codes and verification (FR-04-010..012, BR-04-01..04)', () => {
     expect(notifier.sent.at(-1)).toMatchObject({ channel: 'sms', to: { phone: '+50761234567' } });
   });
 
+  it('FR-07-041: without an SMS provider the code goes by email', async () => {
+    const noSms = new SignerIdentityService(
+      db,
+      { SIGNING_TOKEN_SECRET: env.SIGNING_TOKEN_SECRET },
+      access,
+      new AuditService(db),
+      notifier,
+      links,
+      fakeLogoStorage,
+    );
+    const e = await sentEnvelope(db, org, [
+      { name: 'Maria', verification: 'sms', phone: '+50761234567' },
+    ]);
+    const sent = await noSms.sendCode({ token: e.tokens['Maria'] });
+    expect(sent.channel).toBe('email');
+    expect(notifier.sent.at(-1)).toMatchObject({ kind: 'verification_code', channel: 'email' });
+  });
+
+  it('BR-07-07: at most 3 SMS codes per recipient per hour', async () => {
+    const e = await sentEnvelope(db, org, [
+      { name: 'Maria', verification: 'sms', phone: '+50761234567' },
+    ]);
+    const token = e.tokens['Maria'];
+    const t0 = new Date();
+    for (let i = 0; i < 3; i++) await identity.sendCode({ token }, at(t0, i * 61_000));
+    const blocked = await rejection(identity.sendCode({ token }, at(t0, 3 * 61_000)));
+    expect(blocked.reason).toBe('codeHourlyLimit');
+    expect(notifier.sent).toHaveLength(3);
+  });
+
   it('FR-04-013: pasted codes with spaces are accepted', async () => {
     const e = await sentEnvelope(db, org, [{ name: 'Maria' }]);
     const token = e.tokens['Maria'];

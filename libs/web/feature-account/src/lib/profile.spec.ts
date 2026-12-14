@@ -8,6 +8,7 @@ import {
   MemberSession,
 } from '@signatrak/web/data-access';
 import { describeDevice } from './device';
+import { NotificationsSection } from './notifications-section';
 import { problemOf } from './profile-errors';
 import { SessionsSection } from './sessions-section';
 import { TwoFactorSection } from './two-factor-section';
@@ -53,6 +54,11 @@ describe('profile sections', () => {
     twoFactorEnabled: false,
     activeOrganizationId: 'o1',
     organizations: [{ id: 'o1', name: 'Notaría', role: 'owner' }],
+    notificationPreferences: {
+      recipientSigned: true,
+      envelopeCompleted: true,
+      expiringSoon: true,
+    },
   });
   const security = {
     enableTwoFactor: vi.fn(),
@@ -67,6 +73,12 @@ describe('profile sections', () => {
   const profile = {
     setTwoFactor: vi.fn((enabled: boolean) =>
       member.update((m) => ({ ...m, twoFactorEnabled: enabled })),
+    ),
+    setNotificationPreference: vi.fn(async (key: string, on: boolean) =>
+      member.update((m) => ({
+        ...m,
+        notificationPreferences: { ...m.notificationPreferences, [key]: on },
+      })),
     ),
   };
 
@@ -190,5 +202,23 @@ describe('profile sections', () => {
     click(root, 'Cerrar las demás sesiones');
     await render(fixture);
     expect(security.revokeOtherSessions).toHaveBeenCalled();
+  });
+
+  it('FR-07-052: Notificaciones turns one member email off', async () => {
+    const fixture = TestBed.createComponent(NotificationsSection);
+    await render(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    const boxes = root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    expect([...boxes].map((b) => b.checked)).toEqual([true, true, true]);
+    expect(root.textContent).toContain('siempre se envían');
+
+    const signed = root.querySelector<HTMLInputElement>('[data-preference="recipientSigned"]');
+    if (!signed) throw new Error('no checkbox');
+    signed.checked = false;
+    signed.dispatchEvent(new Event('change'));
+    await render(fixture);
+    expect(profile.setNotificationPreference).toHaveBeenCalledWith('recipientSigned', false);
+    expect(member().notificationPreferences.recipientSigned).toBe(false);
+    expect(root.textContent).toContain('Guardado.');
   });
 });

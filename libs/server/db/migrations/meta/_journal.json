@@ -57,6 +57,13 @@
       "when": 1797223700600,
       "tag": "0007_email-suppressions",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797224591183,
+      "tag": "0008_in-app-notifications",
+      "breakpoints": true
     }
   ]
 }

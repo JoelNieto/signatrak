@@ -73,6 +73,12 @@ export const LIMITS = {
   notificationRetryDelayMaxSeconds: 2 * 60 * 60,
   /** BR-07-05 */
   bounceSuppressionDays: 30,
+  /** BR-07-07: SMS codes, on top of BR-04-02. */
+  smsCodesPerRecipientPerHour: 3,
+  smsCodesPerOrganizationPerDay: 50,
+  /** FR-07-051 */
+  inAppNotificationRetentionDays: 90,
+  inAppNotificationListSize: 30,
 } as const;
 
 /** Display and business time zone (XR-02). Panama has no DST: always UTC-05:00. */

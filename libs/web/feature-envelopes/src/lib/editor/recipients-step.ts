@@ -7,6 +7,7 @@ import {
   EnvelopeWorkspaceQueries,
   type RecipientInput,
   type RecipientPatchInput,
+  SessionState,
 } from '@signatrak/web/data-access';
 import {
   ButtonDirective,
@@ -112,7 +113,10 @@ import type { Workspace, WorkspaceRecipient } from './workspace';
                   (change)="patch(r, { verificationMethod: $any($event.target).value })"
                 >
                   <option value="email">{{ 'recipients.verification.email' | t }}</option>
-                  <option value="sms">{{ 'recipients.verification.sms' | t }}</option>
+                  <!-- FR-07-041: SMS only when the server can send it. -->
+                  @if (smsAvailable() || r.verificationMethod === 'sms') {
+                    <option value="sms">{{ 'recipients.verification.sms' | t }}</option>
+                  }
                 </select>
               </label>
             }
@@ -244,6 +248,10 @@ export class RecipientsStep {
   protected readonly draftEmail = signal('');
   protected readonly confirmation = new Confirmation();
 
+  /** FR-07-041 / AC-07-13: the SMS option shows only when an SMS provider is configured. */
+  protected readonly smsAvailable = computed(() => !!this.session.member()?.smsAvailable);
+
+  private readonly session = inject(SessionState);
   private readonly commands = inject(EnvelopeCommands);
   private readonly queries = inject(EnvelopeWorkspaceQueries);
 

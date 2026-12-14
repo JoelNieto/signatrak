@@ -29,7 +29,13 @@ export const links = new SigningLinks({
   WEB_ORIGIN: 'https://app.test',
 });
 
-export const env = { SIGNING_TOKEN_SECRET: 's'.repeat(32) };
+/** SMS is available (FR-07-041): Twilio is "configured". */
+export const env = {
+  SIGNING_TOKEN_SECRET: 's'.repeat(32),
+  TWILIO_ACCOUNT_SID: 'ACtest',
+  TWILIO_AUTH_TOKEN: 'token',
+  TWILIO_FROM: '+15005550006',
+};
 
 export function recordingNotifier(): Notifier & { sent: EnvelopeNotification[] } {
   const sent: EnvelopeNotification[] = [];

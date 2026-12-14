@@ -9,3 +9,4 @@ export * from './lib/notification-dispatcher';
 export * from './lib/notifications.module';
 export * from './lib/delivery-tracker';
 export * from './lib/resend-webhook';
+export * from './lib/in-app-notifications.service';

@@ -22,6 +22,13 @@ import { DraftEditorService } from './draft-editor.service';
 import { EnvelopeLifecycleService } from './envelope-lifecycle.service';
 import { EnvelopesService } from './envelopes.service';
 
+/** FR-07-041: Twilio is configured, so SMS verification can be chosen. */
+const SMS_CONFIGURED = {
+  TWILIO_ACCOUNT_SID: 'ACtest',
+  TWILIO_AUTH_TOKEN: 'token',
+  TWILIO_FROM: '+15005550006',
+};
+
 const handle = connectTestDatabase();
 const db: Database = handle.db;
 
@@ -41,7 +48,7 @@ const links = new SigningLinks({
 
 const audit = new AuditService(db);
 const envelopesService = new EnvelopesService(db);
-const editor = new DraftEditorService(db, storage);
+const editor = new DraftEditorService(db, storage, SMS_CONFIGURED);
 const lifecycle = new EnvelopeLifecycleService(db, audit, notifier, links, storage);
 
 let org: Tenant;
