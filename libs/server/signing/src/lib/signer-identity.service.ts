@@ -18,6 +18,7 @@ import {
   RuleViolation,
   SERVER_ENV,
   SigningLinks,
+  smsAvailable,
   StorageService,
   type Actor,
   type ServerEnv,
@@ -33,6 +34,7 @@ import {
   maskEmail,
   maskPhone,
   normalizeVerificationCode,
+  smsCodeBlock,
   type SigningLinkProblem,
   type VerificationMethod,
 } from '@signatrak/shared/domain';
@@ -97,7 +99,11 @@ export class SignerIdentityService {
 
   constructor(
     @Inject(DATABASE) private readonly db: Database,
-    @Inject(SERVER_ENV) private readonly env: Pick<ServerEnv, 'SIGNING_TOKEN_SECRET'>,
+    @Inject(SERVER_ENV)
+    private readonly env: Pick<
+      ServerEnv,
+      'SIGNING_TOKEN_SECRET' | 'TWILIO_ACCOUNT_SID' | 'TWILIO_AUTH_TOKEN' | 'TWILIO_FROM'
+    >,
     private readonly access: SignerAccess,
     private readonly audit: AuditService,
     private readonly notifier: Notifier,
@@ -132,8 +138,8 @@ export class SignerIdentityService {
           logoUrl: logoStorageKey ? await this.storage.presignDownload(logoStorageKey) : null,
         },
         envelopeTitle: link.envelope.title,
-        channel: link.recipient.verificationMethod,
-        destination: destinationOf(link.recipient),
+        channel: this.channelOf(link.recipient),
+        destination: destinationOf(link.recipient, this.channelOf(link.recipient)),
         verified: session !== null,
         lockedForSeconds:
           locked && isLockedOut(locked, now) ? seconds(locked.getTime() - now.getTime()) : 0,
@@ -168,6 +174,15 @@ export class SignerIdentityService {
           retryAfterSeconds: seconds(block.retryAfterMs),
         });
       }
+      const channel = this.channelOf(recipient);
+      if (channel === 'sms') {
+        const smsBlock = await this.smsBlock(tx, recipient, now);
+        if (smsBlock) {
+          throw new RuleViolation(smsBlock.reason, {
+            retryAfterSeconds: seconds(smsBlock.retryAfterMs),
+          });
+        }
+      }
 
       await tx
         .update(verificationCodes)
@@ -189,12 +204,12 @@ export class SignerIdentityService {
         organizationId: recipient.organizationId,
         envelopeId: envelope.id,
         recipientId: recipient.id,
-        channel: recipient.verificationMethod,
+        channel,
         codeHash: this.hashCode(id, code),
         expiresAt: new Date(now.getTime() + LIMITS.verificationCodeTtlMs),
         createdAt: now,
       });
-      const destination = destinationOf(recipient);
+      const destination = destinationOf(recipient, channel);
       // BR-04-04: the trail records where it went, never the code.
       await this.audit.record(tx, {
         organizationId: recipient.organizationId,
@@ -203,20 +218,25 @@ export class SignerIdentityService {
         actor: signerAuditActor(recipient),
         ip: request.ip,
         userAgent: request.userAgent,
-        payload: { recipientId: recipient.id, channel: recipient.verificationMethod, destination },
+        payload: { recipientId: recipient.id, channel, destination },
       });
       await this.notifier.enqueue(tx, [
         {
           kind: 'verification_code',
           envelopeId: envelope.id,
           envelopeTitle: envelope.title,
-          channel: recipient.verificationMethod,
+          channel,
           code,
-          to: { name: recipient.name, email: recipient.email, phone: recipient.phone },
+          to: {
+            recipientId: recipient.id,
+            name: recipient.name,
+            email: recipient.email,
+            phone: recipient.phone,
+          },
         },
       ]);
       return {
-        channel: recipient.verificationMethod,
+        channel,
         destination,
         resendInSeconds: seconds(LIMITS.verificationCodeResendMs),
       };
@@ -309,7 +329,7 @@ export class SignerIdentityService {
       if (!recipient) throw new NotFoundException();
       const { token } = this.links.linkFor(recipient.id, recipient.tokenVersion);
       const link = await this.access.usable(tx, token, now);
-      if (link.recipient.verificationMethod === 'sms') return { token, sessionSecret: null };
+      if (this.channelOf(link.recipient) === 'sms') return { token, sessionSecret: null };
       const { sessionSecret } = await this.startSession(
         tx,
         link,
@@ -429,6 +449,35 @@ export class SignerIdentityService {
     return { sessionSecret };
   }
 
+  /** FR-07-041: without an SMS provider, a signer set to SMS verifies by email. */
+  private channelOf(recipient: RecipientRow): 'email' | 'sms' {
+    return recipient.verificationMethod === 'sms' && recipient.phone && smsAvailable(this.env)
+      ? 'sms'
+      : 'email';
+  }
+
+  /** BR-07-07: 3 SMS codes per recipient per hour, 50 per organization per day. */
+  private async smsBlock(tx: Transaction, recipient: RecipientRow, now: Date) {
+    const sent = await tx
+      .select({
+        recipientId: verificationCodes.recipientId,
+        createdAt: verificationCodes.createdAt,
+      })
+      .from(verificationCodes)
+      .where(
+        and(
+          eq(verificationCodes.organizationId, recipient.organizationId),
+          eq(verificationCodes.channel, 'sms'),
+          gt(verificationCodes.createdAt, new Date(now.getTime() - 24 * 60 * 60 * 1000)),
+        ),
+      );
+    return smsCodeBlock(
+      sent.filter((c) => c.recipientId === recipient.id).map((c) => c.createdAt),
+      sent.map((c) => c.createdAt),
+      now,
+    );
+  }
+
   private hashCode(codeId: string, code: string): string {
     return createHmac('sha256', this.env.SIGNING_TOKEN_SECRET)
       .update(`verification-code:${codeId}:${code}`)
@@ -442,8 +491,8 @@ export class SignerIdentityService {
   }
 }
 
-function destinationOf(recipient: RecipientRow): string {
-  return recipient.verificationMethod === 'sms' && recipient.phone
+function destinationOf(recipient: RecipientRow, channel: 'email' | 'sms'): string {
+  return channel === 'sms' && recipient.phone
     ? maskPhone(recipient.phone)
     : maskEmail(recipient.email);
 }

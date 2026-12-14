@@ -21,3 +21,21 @@ export async function notifyEnvelopeUpdated(
     sql`select pg_notify(${ENVELOPE_UPDATED_CHANNEL}, ${JSON.stringify(payload)})`,
   );
 }
+
+/** Postgres channel carrying `{ organizationId, userId }` when a member's bell changes (FR-07-050). */
+export const NOTIFICATIONS_UPDATED_CHANNEL = 'notifications_updated';
+
+export interface NotificationsUpdatedPayload {
+  organizationId: string;
+  userId: string;
+}
+
+/** Announces a bell change, heard only if the surrounding transaction commits. */
+export async function notifyNotificationsUpdated(
+  exec: DatabaseExecutor,
+  payload: NotificationsUpdatedPayload,
+): Promise<void> {
+  await exec.execute(
+    sql`select pg_notify(${NOTIFICATIONS_UPDATED_CHANNEL}, ${JSON.stringify(payload)})`,
+  );
+}

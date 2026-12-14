@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadServerEnv } from './config';
+import { loadServerEnv, smsAvailable } from './config';
 
 describe('loadServerEnv', () => {
   it('applies defaults', () => {
@@ -67,5 +67,20 @@ describe('FRD-07 webhook secret', () => {
         SEAL_PRIVATE_KEY_PEM: 'pem',
       }),
     ).toThrow(/RESEND_WEBHOOK_SECRET/);
+  });
+
+  it('FR-07-041: Twilio settings go together and turn SMS on', () => {
+    const base = { DATABASE_URL: 'postgres://u:p@localhost:5432/db' };
+    expect(smsAvailable(loadServerEnv(base))).toBe(false);
+    expect(() => loadServerEnv({ ...base, TWILIO_ACCOUNT_SID: 'AC123' })).toThrow(
+      /TWILIO_ACCOUNT_SID/,
+    );
+    const env = loadServerEnv({
+      ...base,
+      TWILIO_ACCOUNT_SID: 'AC123',
+      TWILIO_AUTH_TOKEN: 'token',
+      TWILIO_FROM: '+15005550006',
+    });
+    expect(smsAvailable(env)).toBe(true);
   });
 });

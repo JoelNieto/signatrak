@@ -14,7 +14,15 @@ import {
   type RecipientRow,
   type Transaction,
 } from '@signatrak/server/db';
-import { DATABASE, RuleViolation, StorageService, type Actor } from '@signatrak/server/core';
+import {
+  DATABASE,
+  RuleViolation,
+  SERVER_ENV,
+  smsAvailable,
+  StorageService,
+  type Actor,
+  type ServerEnv,
+} from '@signatrak/server/core';
 import {
   isUuid,
   LIMITS,
@@ -83,7 +91,17 @@ export class DraftEditorService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     private readonly storage: StorageService,
+    @Inject(SERVER_ENV)
+    private readonly env: Pick<
+      ServerEnv,
+      'TWILIO_ACCOUNT_SID' | 'TWILIO_AUTH_TOKEN' | 'TWILIO_FROM'
+    >,
   ) {}
+
+  /** FR-07-041: SMS verification can be chosen only when an SMS provider is configured. */
+  private checkSmsChoice(method: VerificationMethod | undefined): void {
+    if (method === 'sms' && !smsAvailable(this.env)) throw new RuleViolation('smsUnavailable');
+  }
 
   /* ───────────── Envelope settings ───────────── */
 
@@ -269,6 +287,7 @@ export class DraftEditorService {
     envelopeId: string,
     input: RecipientInput,
   ): Promise<RecipientRow> {
+    this.checkSmsChoice(input.verificationMethod);
     const clean = normalizeRecipient(input);
     return this.db.transaction(async (tx) => {
       const envelope = await lockEnvelopeFor(tx, actor, envelopeId, 'edit');
@@ -312,6 +331,7 @@ export class DraftEditorService {
     recipientId: string,
     patch: RecipientPatch,
   ): Promise<RecipientRow> {
+    this.checkSmsChoice(patch.verificationMethod ?? undefined);
     return this.db.transaction(async (tx) => {
       const current = await this.recipientInTenant(tx, actor, recipientId);
       await lockEnvelopeFor(tx, actor, current.envelopeId, 'edit');

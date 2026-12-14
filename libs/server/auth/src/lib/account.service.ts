@@ -8,7 +8,12 @@ import {
   users,
   type Database,
 } from '@signatrak/server/db';
-import { readOrganizationSettings, type MemberRole } from '@signatrak/shared/domain';
+import {
+  notificationPreferencesOf,
+  readOrganizationSettings,
+  type MemberRole,
+  type NotificationPreferences,
+} from '@signatrak/shared/domain';
 
 export interface MyOrganization {
   id: string;
@@ -26,6 +31,8 @@ export interface Me {
   activeOrganizationId: string;
   /** FR-02-022: the active organization requires two-step verification. */
   twoFactorRequired: boolean;
+  /** FR-07-052: the member emails that are on. */
+  notificationPreferences: NotificationPreferences;
 }
 
 export interface MySecurityEvent {
@@ -54,6 +61,7 @@ export class AccountService {
         email: users.email,
         emailVerified: users.emailVerified,
         twoFactorEnabled: users.twoFactorEnabled,
+        notificationPreferences: users.notificationPreferences,
       })
       .from(users)
       .where(eq(users.id, actor.userId));
@@ -71,6 +79,7 @@ export class AccountService {
       .where(eq(organizations.id, actor.organizationId));
     return {
       ...user,
+      notificationPreferences: notificationPreferencesOf(user.notificationPreferences),
       organizations: orgs,
       activeOrganizationId: actor.organizationId,
       twoFactorRequired: readOrganizationSettings(active?.settings).requireTwoFactor,
@@ -87,6 +96,28 @@ export class AccountService {
     await this.db
       .update(users)
       .set({ name, updatedAt: new Date() })
+      .where(eq(users.id, actor.userId));
+    return this.me(actor);
+  }
+
+  /** FR-07-052: turn member emails on or off; bell items stay either way (FR-07-053). */
+  async updateNotificationPreferences(
+    actor: Actor,
+    input: Partial<NotificationPreferences>,
+  ): Promise<Me> {
+    if (actor.kind !== 'member') throw new NotFoundException();
+    const [user] = await this.db
+      .select({ preferences: users.notificationPreferences })
+      .from(users)
+      .where(eq(users.id, actor.userId));
+    if (!user) throw new NotFoundException();
+    const next = notificationPreferencesOf({
+      ...notificationPreferencesOf(user.preferences),
+      ...input,
+    });
+    await this.db
+      .update(users)
+      .set({ notificationPreferences: next, updatedAt: new Date() })
       .where(eq(users.id, actor.userId));
     return this.me(actor);
   }

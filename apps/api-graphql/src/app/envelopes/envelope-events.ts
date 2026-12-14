@@ -8,9 +8,17 @@ import {
 import { PubSub } from 'graphql-subscriptions';
 import { Client } from 'pg';
 import { SERVER_ENV, type ServerEnv } from '@signatrak/server/core';
-import { ENVELOPE_UPDATED_CHANNEL, type EnvelopeUpdatedPayload } from '@signatrak/server/db';
+import {
+  ENVELOPE_UPDATED_CHANNEL,
+  NOTIFICATIONS_UPDATED_CHANNEL,
+  type EnvelopeUpdatedPayload,
+  type NotificationsUpdatedPayload,
+} from '@signatrak/server/db';
 
 export const ENVELOPE_UPDATED = 'envelopeUpdated';
+/** FR-07-050: a member's bell changed (new item, items read). */
+export const NOTIFICATIONS_UPDATED = 'notificationsUpdated';
+export type NotificationsUpdatedEvent = NotificationsUpdatedPayload;
 
 export type EnvelopeUpdatedEvent = EnvelopeUpdatedPayload;
 
@@ -20,6 +28,7 @@ const RECONNECT_MS = 5_000;
  * Live status (FR-03-051). Mutations in this process publish directly; changes
  * made elsewhere (the signer ceremony in the REST API, FRD-04) arrive through
  * Postgres LISTEN on `envelope_updated`, which also works across instances.
+ * The bell's count (FR-07-050) arrives the same way on `notifications_updated`.
  */
 @Injectable()
 export class EnvelopeEvents implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -47,6 +56,17 @@ export class EnvelopeEvents implements OnApplicationBootstrap, OnApplicationShut
     if (this.stopped) return;
     const client = new Client({ connectionString: this.env.DATABASE_URL });
     client.on('notification', (msg) => {
+      if (msg.channel === NOTIFICATIONS_UPDATED_CHANNEL && msg.payload) {
+        try {
+          const { organizationId, userId } = JSON.parse(msg.payload) as NotificationsUpdatedPayload;
+          if (organizationId && userId) {
+            void this.pubSub.publish(NOTIFICATIONS_UPDATED, { organizationId, userId });
+          }
+        } catch {
+          this.logger.warn('Ignored a malformed notifications_updated notification');
+        }
+        return;
+      }
       if (msg.channel !== ENVELOPE_UPDATED_CHANNEL || !msg.payload) return;
       try {
         const { organizationId, envelopeId } = JSON.parse(msg.payload) as EnvelopeUpdatedPayload;
@@ -62,6 +82,7 @@ export class EnvelopeEvents implements OnApplicationBootstrap, OnApplicationShut
     try {
       await client.connect();
       await client.query(`LISTEN ${ENVELOPE_UPDATED_CHANNEL}`);
+      await client.query(`LISTEN ${NOTIFICATIONS_UPDATED_CHANNEL}`);
       this.client = client;
     } catch (error) {
       this.logger.warn(`Live status listener could not connect: ${String(error)}`);

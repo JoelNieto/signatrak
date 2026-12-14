@@ -9,6 +9,7 @@ import {
 } from '@signatrak/web/data-access';
 import { ButtonDirective, DialogComponent, InputDirective, TranslatePipe } from '@signatrak/web/ui';
 import { LIMITS } from '@signatrak/shared/domain';
+import { NotificationBell } from './notification-bell';
 
 /** App bar for members (tú). The signer ceremony has its own layout. */
 @Component({
@@ -18,6 +19,7 @@ import { LIMITS } from '@signatrak/shared/domain';
     ButtonDirective,
     DialogComponent,
     InputDirective,
+    NotificationBell,
     RouterLink,
     RouterOutlet,
     TranslatePipe,
@@ -66,12 +68,13 @@ import { LIMITS } from '@signatrak/shared/domain';
               variant="quiet"
               size="sm"
               type="button"
-              class="hidden sm:inline-flex"
+              class="max-sm:hidden"
               (click)="creating.set(true)"
               data-new-organization
             >
               {{ 'shell.newOrganization' | t }}
             </button>
+            <st-notification-bell />
             <a stButton variant="quiet" size="sm" routerLink="/organizacion/miembros">
               {{ 'shell.organization' | t }}
             </a>

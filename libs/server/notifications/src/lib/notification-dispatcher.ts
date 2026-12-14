@@ -16,6 +16,7 @@ import {
   recipients,
   users,
   type Database,
+  type DatabaseExecutor,
   type EnvelopeRow,
   type NotificationRow,
 } from '@signatrak/server/db';
@@ -93,10 +94,13 @@ export class NotificationDispatcher {
         await this.finish(row, { status: 'dropped' });
         return 'dropped';
       }
-      await this.finish(row, {
-        status: 'sent',
-        sentAt: new Date(),
-        providerMessageId: sent.providerMessageId,
+      await this.db.transaction(async (tx) => {
+        await this.finish(
+          row,
+          { status: 'sent', sentAt: new Date(), providerMessageId: sent.providerMessageId },
+          tx,
+        );
+        if (row.channel === 'sms') await this.tracker.smsSent(tx, row);
       });
       return 'sent';
     } catch (error) {
@@ -141,8 +145,9 @@ export class NotificationDispatcher {
   private async finish(
     row: NotificationRow,
     change: Partial<Pick<NotificationRow, 'status' | 'sentAt' | 'providerMessageId' | 'lastError'>>,
+    exec: DatabaseExecutor = this.db,
   ): Promise<void> {
-    await this.db
+    await exec
       .update(notifications)
       .set({
         lastError: null,

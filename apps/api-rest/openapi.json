@@ -188,7 +188,7 @@
             "description": "The link no longer works; reason is link.<problem> (FR-04-003)"
           },
           "422": {
-            "description": "codeTooSoon, codeHourlyLimit, locked"
+            "description": "codeTooSoon, codeHourlyLimit, smsDailyLimit, locked"
           }
         },
         "tags": [

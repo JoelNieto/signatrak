@@ -36,6 +36,11 @@ export const users = pgTable(
     lastOrganizationId: uuid('last_organization_id'),
     /** Saved signature: { method, image | text + font } as adopted in the SigningPad. */
     savedSignature: jsonb('saved_signature'),
+    /** FR-07-052: member emails turned off; missing keys count as on. */
+    notificationPreferences: jsonb('notification_preferences')
+      .$type<Record<string, boolean>>()
+      .notNull()
+      .default({}),
     ...timestamps,
   },
   (t) => [uniqueIndex('users_email_uq').on(t.email)],

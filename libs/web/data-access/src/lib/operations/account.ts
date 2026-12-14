@@ -17,6 +17,25 @@ const UpdateProfileMutation = graphql(`
         name
         role
       }
+      notificationPreferences {
+        recipientSigned
+        envelopeCompleted
+        expiringSoon
+      }
+      smsAvailable
+    }
+  }
+`);
+
+const UpdateNotificationPreferencesMutation = graphql(`
+  mutation UpdateNotificationPreferences($input: NotificationPreferencesInput!) {
+    updateNotificationPreferences(input: $input) {
+      id
+      notificationPreferences {
+        recipientSigned
+        envelopeCompleted
+        expiringSoon
+      }
     }
   }
 `);
@@ -42,6 +61,24 @@ export class AccountProfile {
   async updateName(name: string): Promise<void> {
     const { updateProfile } = await this.gql.request(UpdateProfileMutation, { input: { name } });
     this.session.member.set(updateProfile);
+  }
+
+  /** FR-07-052: turn one member email on or off. */
+  async setNotificationPreference(
+    key: 'recipientSigned' | 'envelopeCompleted' | 'expiringSoon',
+    on: boolean,
+  ): Promise<void> {
+    const { updateNotificationPreferences } = await this.gql.request(
+      UpdateNotificationPreferencesMutation,
+      { input: { [key]: on } },
+    );
+    const m = this.session.member();
+    if (m) {
+      this.session.member.set({
+        ...m,
+        notificationPreferences: updateNotificationPreferences.notificationPreferences,
+      });
+    }
   }
 
   async securityEvents() {

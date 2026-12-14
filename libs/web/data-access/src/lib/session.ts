@@ -19,6 +19,12 @@ const MeQuery = graphql(`
         name
         role
       }
+      notificationPreferences {
+        recipientSigned
+        envelopeCompleted
+        expiringSoon
+      }
+      smsAvailable
     }
   }
 `);

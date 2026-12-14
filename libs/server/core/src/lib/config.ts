@@ -57,6 +57,14 @@ export const serverEnvSchema = z
       .string()
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64')
       .default(DEV_NOTIFICATIONS_KEY),
+    /**
+     * FR-07-040, FR-07-041: SMS codes through Twilio. Optional: without all
+     * three, the SMS option is hidden and signers verify by email.
+     */
+    TWILIO_ACCOUNT_SID: z.string().startsWith('AC').optional(),
+    TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
+    /** E.164 number or alphanumeric sender ID (open item: alphanumeric senders in Panama). */
+    TWILIO_FROM: z.string().min(1).optional(),
     /** Development only: Mailpit's web address; emails land there (docker-compose). */
     MAILPIT_URL: z.string().url().optional(),
     /** BR-01-01: check new passwords against Have I Been Pwned. Off only in tests without network. */
@@ -93,6 +101,15 @@ export const serverEnvSchema = z
   })
   .refine(
     (env) =>
+      [env.TWILIO_ACCOUNT_SID, env.TWILIO_AUTH_TOKEN, env.TWILIO_FROM].every((v) => !v) ||
+      [env.TWILIO_ACCOUNT_SID, env.TWILIO_AUTH_TOKEN, env.TWILIO_FROM].every((v) => !!v),
+    {
+      path: ['TWILIO_ACCOUNT_SID'],
+      message: 'TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM go together',
+    },
+  )
+  .refine(
+    (env) =>
       env.NODE_ENV !== 'production' || (!!env.SEAL_CERTIFICATE_PEM && !!env.SEAL_PRIVATE_KEY_PEM),
     {
       path: ['SEAL_CERTIFICATE_PEM'],
@@ -101,6 +118,13 @@ export const serverEnvSchema = z
   );
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
+
+/** FR-07-041: SMS codes are offered only when Twilio is configured. */
+export function smsAvailable(
+  env: Pick<ServerEnv, 'TWILIO_ACCOUNT_SID' | 'TWILIO_AUTH_TOKEN' | 'TWILIO_FROM'>,
+): boolean {
+  return !!(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM);
+}
 
 export function loadServerEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
   const parsed = serverEnvSchema.safeParse(source);

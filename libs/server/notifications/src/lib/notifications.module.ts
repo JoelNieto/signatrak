@@ -3,6 +3,7 @@ import { AuditModule } from '@signatrak/server/audit';
 import { Notifier, SERVER_ENV, type ServerEnv } from '@signatrak/server/core';
 import { rasterizeSvg } from '@signatrak/server/pdf';
 import { DeliveryTracker } from './delivery-tracker';
+import { InAppNotificationsService } from './in-app-notifications.service';
 import { emailTransportFor } from './email-transport';
 import {
   EMAIL_TRANSPORT,
@@ -13,7 +14,7 @@ import {
 } from './notification-dispatcher';
 import { NotificationQueue } from './notification-queue';
 import { QueuedNotifier } from './queued-notifier';
-import { LogSmsTransport } from './sms-transport';
+import { smsTransportFor } from './sms-transport';
 
 /**
  * FR-07-002: the worker that sends what is queued. The app that runs it calls
@@ -59,6 +60,7 @@ export class NotificationsModule {
       imports: [AuditModule],
       providers: [
         DeliveryTracker,
+        InAppNotificationsService,
         NotificationQueue,
         { provide: Notifier, useClass: QueuedNotifier },
         {
@@ -66,7 +68,11 @@ export class NotificationsModule {
           inject: [SERVER_ENV],
           useFactory: (env: ServerEnv) => emailTransportFor(env),
         },
-        { provide: SMS_TRANSPORT, useFactory: () => new LogSmsTransport() },
+        {
+          provide: SMS_TRANSPORT,
+          inject: [SERVER_ENV],
+          useFactory: (env: ServerEnv) => smsTransportFor(env),
+        },
         {
           provide: SIGNATRAK_EMAIL_LOGO,
           useValue: () =>
@@ -82,7 +88,9 @@ export class NotificationsModule {
         NotificationQueue,
         NotificationDispatcher,
         DeliveryTracker,
+        InAppNotificationsService,
         EMAIL_TRANSPORT,
+        SMS_TRANSPORT,
       ],
     };
   }

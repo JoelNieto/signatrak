@@ -14,6 +14,14 @@ export class MyOrganizationModel {
   @Field(() => MemberRoleEnum) role!: MemberRole;
 }
 
+/** FR-07-052: member emails that can be turned off; all on by default. */
+@ObjectType('NotificationPreferences')
+export class NotificationPreferencesModel {
+  @Field() recipientSigned!: boolean;
+  @Field() envelopeCompleted!: boolean;
+  @Field() expiringSoon!: boolean;
+}
+
 /** FRD-01: the signed-in member, for the shell, header and organization switcher. */
 @ObjectType('Me')
 export class MeModel {
@@ -26,6 +34,8 @@ export class MeModel {
   @Field(() => ID) activeOrganizationId!: string;
   /** FR-02-022: the active organization requires two-step verification. */
   @Field() twoFactorRequired!: boolean;
+  /** FR-07-052 */
+  @Field(() => NotificationPreferencesModel) notificationPreferences!: NotificationPreferencesModel;
 }
 
 /** FRD-01 "Events and audit": one of the member's own account events. */
@@ -42,4 +52,12 @@ export class SecurityEventModel {
 @InputType()
 export class UpdateProfileInput {
   @Field() name!: string;
+}
+
+/** FR-07-052: only the fields given change. */
+@InputType()
+export class NotificationPreferencesInput {
+  @Field(() => Boolean, { nullable: true }) recipientSigned?: boolean;
+  @Field(() => Boolean, { nullable: true }) envelopeCompleted?: boolean;
+  @Field(() => Boolean, { nullable: true }) expiringSoon?: boolean;
 }

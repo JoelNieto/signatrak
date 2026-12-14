@@ -38,6 +38,8 @@ export function errorMessage(error: unknown): Message {
         key: 'sign.codeHourlyLimit',
         params: { min: Math.max(1, Math.ceil(Number(p['retryAfterSeconds'] ?? 60) / 60)) },
       };
+    case 'smsDailyLimit':
+      return { key: 'sign.smsDailyLimit' };
     case 'sessionRequired':
       return { key: 'sign.sessionExpired' };
     case 'consentRequired':

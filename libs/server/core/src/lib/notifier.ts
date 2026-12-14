@@ -39,7 +39,7 @@ export type EnvelopeNotification =
       envelopeTitle: string;
       channel: 'email' | 'sms';
       code: string;
-      to: { name: string; email: string; phone: string | null };
+      to: { recipientId?: string; name: string; email: string; phone: string | null };
     }
   | {
       /** FRD-04 "Audit events": notice to the sender that a signer finished. */

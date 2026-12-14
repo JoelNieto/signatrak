@@ -27,6 +27,8 @@ import { EnvelopeScheduler } from './jobs/envelope-scheduler';
 import { SealingModule } from '@signatrak/server/sealing';
 import { NotificationsModule } from '@signatrak/server/notifications';
 import { SealingScheduler } from './jobs/sealing-scheduler';
+import { NotificationsCleanup } from './jobs/notifications-cleanup';
+import { NotificationsResolver } from './notifications/notifications.resolver';
 import { AccountResolver } from './account/account.resolver';
 import { OrganizationResolver } from './organization/organization.resolver';
 
@@ -85,9 +87,11 @@ const MAX_QUERY_DEPTH = 8;
     EnvelopesResolver,
     RecipientResolver,
     EnvelopeMutationsResolver,
+    NotificationsResolver,
     EnvelopeEvents,
     EnvelopeScheduler,
     SealingScheduler,
+    NotificationsCleanup,
   ],
 })
 export class AppModule {}

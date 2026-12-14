@@ -34,6 +34,7 @@ describe('schema', () => {
       'envelopes',
       'fields',
       'idempotency_keys',
+      'in_app_notifications',
       'invitations',
       'member_sessions',
       'memberships',
