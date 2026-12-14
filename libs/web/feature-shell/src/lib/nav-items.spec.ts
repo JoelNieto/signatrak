@@ -23,12 +23,11 @@ describe('navSections', () => {
     expect(envelopes.items[1].urgent).toBe(true);
   });
 
-  it('FR-02: Configuración and Marca only for the Owner and Admins', () => {
+  it('FR-02: Configuración y marca only for the Owner and Admins', () => {
     expect(ids('member')).toContain('members');
     expect(ids('member')).not.toContain('settings');
-    expect(ids('member')).not.toContain('brand');
-    expect(ids('admin')).toEqual(expect.arrayContaining(['members', 'settings', 'brand']));
-    expect(ids('owner')).toEqual(expect.arrayContaining(['settings', 'brand']));
+    expect(ids('admin')).toEqual(expect.arrayContaining(['members', 'settings']));
+    expect(ids('owner')).toContain('settings');
     expect(ids(null)).not.toContain('settings');
   });
 });
@@ -39,7 +38,7 @@ describe('currentNavId', () => {
     expect(currentNavId('/', 'borradores')).toBe('drafts');
     expect(currentNavId('/', 'no-existe')).toBe('all');
     expect(currentNavId('/plantillas', null)).toBe('templates');
-    expect(currentNavId('/organizacion/marca', null)).toBe('brand');
+    expect(currentNavId('/organizacion/marca', null)).toBe('settings');
     expect(currentNavId('/sobres/abc', null)).toBeNull();
     expect(currentNavId('/perfil', null)).toBeNull();
   });

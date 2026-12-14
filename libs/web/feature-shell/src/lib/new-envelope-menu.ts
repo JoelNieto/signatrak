@@ -47,11 +47,11 @@ import {
           <st-icon name="plus" />
         </button>
       } @else {
-        <div class="flex">
+        <div stMenuAnchor class="flex">
           <button
             stButton
             type="button"
-            class="flex-1 rounded-r-none"
+            class="flex-1 rounded-r-none!"
             [loading]="creating()"
             (click)="upload()"
             data-new-envelope
@@ -63,7 +63,7 @@ import {
             stMenuTrigger
             stButton
             type="button"
-            class="rounded-l-none border-l border-on-brand/30 px-2!"
+            class="rounded-l-none! border-l border-on-brand/30 px-2!"
             [attr.aria-label]="'shell.newEnvelope.menu' | t"
           >
             <st-icon name="chevron-down" />

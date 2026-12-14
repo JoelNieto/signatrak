@@ -23,7 +23,11 @@ import {
 import {
   ButtonDirective,
   DialogComponent,
+  IconComponent,
   InputDirective,
+  MenuComponent,
+  MenuItemDirective,
+  MenuTriggerDirective,
   StatusBadge,
   TranslatePipe,
 } from '@signatrak/web/ui';
@@ -48,7 +52,11 @@ type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | 'template' | null;
     RouterLink,
     ButtonDirective,
     DialogComponent,
+    IconComponent,
     InputDirective,
+    MenuComponent,
+    MenuItemDirective,
+    MenuTriggerDirective,
     StatusBadge,
     TranslatePipe,
   ],
@@ -104,43 +112,69 @@ type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | 'template' | null;
               @if (can('edit')) {
                 <a stButton [routerLink]="['/sobres', env.id, 'editar']">{{ 'action.edit' | t }}</a>
               }
-              @if (can('extendExpiry')) {
-                <button stButton variant="secondary" type="button" (click)="open('extend')">
-                  {{ 'action.extendExpiry' | t }}
-                </button>
-              }
-              @if (can('duplicate')) {
-                <button
-                  stButton
-                  variant="secondary"
-                  type="button"
-                  [loading]="busy()"
-                  (click)="duplicate()"
+              <!-- Audit: the occasional actions go in one "Más acciones" menu. -->
+              @if (
+                can('extendExpiry') || can('duplicate') || can('void') || can('delete')
+              ) {
+                <st-menu
+                  [label]="'envelopes.moreActions' | t"
+                  placement="below-end"
+                  panelClass="w-64"
                 >
-                  {{ 'action.duplicate' | t }}
-                </button>
-              }
-              @if (can('duplicate')) {
-                <!-- FR-05-002 -->
-                <button
-                  stButton
-                  variant="secondary"
-                  type="button"
-                  (click)="open('template')"
-                  data-save-template
-                >
-                  {{ 'templates.saveFromEnvelope' | t }}
-                </button>
-              }
-              @if (can('void')) {
-                <button stButton variant="danger" type="button" (click)="open('void')">
-                  {{ 'action.voidEnvelope' | t }}
-                </button>
-              }
-              @if (can('delete')) {
-                <button stButton variant="danger" type="button" (click)="open('delete')">
-                  {{ 'action.deleteDraft' | t }}
-                </button>
+                  <button
+                    stMenuTrigger
+                    stButton
+                    variant="secondary"
+                    type="button"
+                    [loading]="busy()"
+                    data-more-actions
+                  >
+                    {{ 'envelopes.moreActions' | t }}
+                    <st-icon name="chevron-down" />
+                  </button>
+                  @if (can('extendExpiry')) {
+                    <button stMenuItem type="button" (click)="open('extend')">
+                      <st-icon name="calendar" />
+                      {{ 'action.extendExpiry' | t }}
+                    </button>
+                  }
+                  @if (can('duplicate')) {
+                    <button stMenuItem type="button" (click)="duplicate()">
+                      <st-icon name="file" />
+                      {{ 'action.duplicate' | t }}
+                    </button>
+                    <!-- FR-05-002 -->
+                    <button
+                      stMenuItem
+                      type="button"
+                      (click)="open('template')"
+                      data-save-template
+                    >
+                      <st-icon name="layout" />
+                      {{ 'templates.saveFromEnvelope' | t }}
+                    </button>
+                  }
+                  @if (can('void') || can('delete')) {
+                    <hr class="my-1 border-line" />
+                  }
+                  @if (can('void')) {
+                    <button stMenuItem tone="danger" type="button" (click)="open('void')">
+                      <st-icon name="x" />
+                      {{ 'action.voidEnvelope' | t }}
+                    </button>
+                  }
+                  @if (can('delete')) {
+                    <button
+                      stMenuItem
+                      tone="danger"
+                      type="button"
+                      (click)="open('delete')"
+                    >
+                      <st-icon name="x" />
+                      {{ 'action.deleteDraft' | t }}
+                    </button>
+                  }
+                </st-menu>
               }
             </div>
           </div>

@@ -20,6 +20,8 @@ import {
  *   <a stMenuItem routerLink="/perfil">Mi perfil</a>
  * </st-menu>
  * ```
+ * A trigger inside a wrapper (a split button) goes in an element marked
+ * `stMenuAnchor`, so it is projected outside the panel.
  */
 @Component({
   selector: 'st-menu',
@@ -30,7 +32,7 @@ import {
     '(keydown)': 'onKeydown($event)',
   },
   template: `
-    <ng-content select="[stMenuTrigger]" />
+    <ng-content select="[stMenuTrigger], [stMenuAnchor]" />
     <div
       [id]="panelId"
       role="menu"
@@ -173,10 +175,14 @@ export class MenuTriggerDirective {
     role: 'menuitem',
     tabindex: '-1',
     class:
-      'flex min-h-10 w-full items-center gap-3 rounded-md px-3 text-left text-body-sm text-ink hover:bg-surface-sunken focus-ring focus:bg-surface-sunken',
+      'flex min-h-10 w-full items-center gap-3 rounded-md px-3 text-left text-body-sm hover:bg-surface-sunken focus-ring focus:bg-surface-sunken',
+    '[class.text-ink]': "tone() !== 'danger'",
+    '[class.text-danger]': "tone() === 'danger'",
     '(click)': 'menu.close(false)',
   },
 })
 export class MenuItemDirective {
   protected readonly menu = inject(MenuComponent);
+  /** `danger` for destructive actions (Anular, Quitar). */
+  readonly tone = input<'default' | 'danger'>('default');
 }

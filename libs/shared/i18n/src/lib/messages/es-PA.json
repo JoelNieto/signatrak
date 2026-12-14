@@ -911,5 +911,10 @@
   "title.invitation": "Invitación",
   "title.signing": "Firmar documento",
   "title.terms": "Términos de la firma electrónica",
-  "title.verify": "Verificar documento"
+  "title.verify": "Verificar documento",
+  "org.nav.settingsAndBrand": "Configuración y marca",
+  "org.members.actions": "Acciones para {nombre}",
+  "profile.index": "En esta página",
+  "action.clearSearch": "Borrar búsqueda",
+  "envelopes.moreActions": "Más acciones"
 }

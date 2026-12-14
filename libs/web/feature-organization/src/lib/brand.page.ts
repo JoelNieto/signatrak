@@ -39,8 +39,8 @@ function brandTokenHex(): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ButtonDirective, InputDirective, TranslatePipe],
   template: `
-    <div class="mx-auto flex max-w-3xl flex-col gap-5 p-4 sm:p-6">
-      <h1 class="text-heading-lg">{{ 'org.brand.title' | t }}</h1>
+    <div class="flex max-w-3xl flex-col gap-5">
+      <h2 class="text-heading-md" id="st-org-brand">{{ 'org.brand.title' | t }}</h2>
       @if (!manager()) {
         <p class="text-body text-ink-muted" role="status">{{ 'org.settings.adminsOnly' | t }}</p>
       } @else {

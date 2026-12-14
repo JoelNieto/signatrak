@@ -31,8 +31,8 @@ const VIEW_ITEMS: Record<(typeof ENVELOPE_VIEWS)[number]['quick'], Omit<NavItem,
 };
 
 /**
- * The sidebar, rail and command palette destinations, by role. Configuración and
- * Marca are for the Owner and Admins (FRD-02); Desarrolladores waits for FRD-08.
+ * The sidebar, rail and command palette destinations, by role. Configuración y
+ * marca is for the Owner and Admins (FRD-02); Desarrolladores waits for FRD-08.
  */
 export function navSections(role: MemberRole | null): NavSection[] {
   const envelopes: NavItem[] = [
@@ -50,10 +50,12 @@ export function navSections(role: MemberRole | null): NavSection[] {
     { id: 'members', label: 'org.nav.members', icon: 'users', path: '/organizacion/miembros' },
   ];
   if (role && canManageMembers(role)) {
-    organization.push(
-      { id: 'settings', label: 'org.nav.settings', icon: 'sliders', path: '/organizacion/configuracion' },
-      { id: 'brand', label: 'org.nav.brand', icon: 'palette', path: '/organizacion/marca' },
-    );
+    organization.push({
+      id: 'settings',
+      label: 'org.nav.settingsAndBrand',
+      icon: 'sliders',
+      path: '/organizacion/configuracion',
+    });
   }
   return [
     { id: 'envelopes', label: 'shell.nav.envelopes', items: envelopes },
@@ -70,6 +72,6 @@ export function currentNavId(path: string, vista: string | null): string | null 
   if (path.startsWith('/plantillas')) return 'templates';
   if (path.startsWith('/organizacion/miembros')) return 'members';
   if (path.startsWith('/organizacion/configuracion')) return 'settings';
-  if (path.startsWith('/organizacion/marca')) return 'brand';
+  if (path.startsWith('/organizacion/marca')) return 'settings';
   return null;
 }

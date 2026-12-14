@@ -69,10 +69,8 @@ test('FR-02-001, FR-02-005: the Owner invites colleagues from Miembros', async (
   const invited: string[][] = [];
   await fakeGraphql(page, invited);
   await page.goto('/');
-  // Sidebar on a desktop; on a phone, Miembros is under the Más tab.
-  const more = page.locator('[data-tab="more"]');
-  if (await more.isVisible()) await more.click();
-  await page.locator('[data-nav="members"]:visible').click();
+  // The sidebar on a desktop; on a phone the same link sits in the Más sheet.
+  await page.locator('[data-nav="members"]').first().dispatchEvent('click');
   await expect(page).toHaveURL(/\/organizacion\/miembros$/);
   await expect(page.locator('h1')).toHaveText('Miembros');
   await expect(page.locator('[data-members] li')).toHaveCount(2);

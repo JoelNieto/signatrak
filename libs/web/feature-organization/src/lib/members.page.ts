@@ -15,7 +15,16 @@ import {
   type MemberRole,
   type MembersQuery,
 } from '@signatrak/web/data-access';
-import { ButtonDirective, DialogComponent, InputDirective, TranslatePipe } from '@signatrak/web/ui';
+import {
+  ButtonDirective,
+  DialogComponent,
+  IconComponent,
+  InputDirective,
+  MenuComponent,
+  MenuItemDirective,
+  MenuTriggerDirective,
+  TranslatePipe,
+} from '@signatrak/web/ui';
 import {
   canChangeRole,
   canLeave,
@@ -45,9 +54,18 @@ type Dialog =
 @Component({
   selector: 'st-members-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonDirective, DialogComponent, InputDirective, TranslatePipe],
+  imports: [
+    ButtonDirective,
+    DialogComponent,
+    IconComponent,
+    InputDirective,
+    MenuComponent,
+    MenuItemDirective,
+    MenuTriggerDirective,
+    TranslatePipe,
+  ],
   template: `
-    <div class="mx-auto flex max-w-5xl flex-col gap-5 p-4 sm:p-6">
+    <div class="page flex flex-col gap-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-heading-lg">{{ 'org.members.title' | t }}</h1>
         <div class="flex gap-2">
@@ -95,79 +113,97 @@ type Dialog =
       }
 
       @if (tab() === 'members') {
-        <div>
-          <label for="st-mb-search" class="sr-only">{{ 'org.members.search' | t }}</label>
+        <!-- Audit A3: a visible label, not a placeholder. -->
+        <label class="flex flex-col gap-1 sm:max-w-sm" for="st-mb-search">
+          <span class="text-label">{{ 'org.members.search' | t }}</span>
           <input
             stInput
             id="st-mb-search"
             type="search"
-            class="w-full sm:max-w-sm"
-            [placeholder]="'org.members.search' | t"
+            class="w-full"
             [attr.maxlength]="searchMax"
             (input)="search($event)"
           />
-        </div>
+        </label>
         <ul class="divide-y divide-line rounded-lg border border-line bg-surface" data-members>
           @for (m of members(); track m.userId) {
-            <li class="flex flex-wrap items-center justify-between gap-3 p-4">
+            <!-- Audit L4: one compact row per member; Transferir and Quitar sit in the row's menu. -->
+            <li
+              class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_10rem_2.5rem]"
+            >
               <div class="min-w-0">
-                <p class="text-label">
+                <p class="truncate text-label">
                   {{ m.name }}
                   @if (m.userId === self()?.id) {
                     <span class="text-caption text-ink-muted">{{ 'org.members.you' | t }}</span>
                   }
                 </p>
                 <p class="truncate text-body-sm text-ink-muted">{{ m.email }}</p>
-                <p class="text-caption text-ink-muted">
-                  {{ (m.twoFactorEnabled ? 'org.members.mfaOn' : 'org.members.mfaOff') | t }}
-                  ·
-                  @if (m.lastSignInAt) {
-                    {{ 'org.members.lastSignIn' | t: { fecha: when(m.lastSignInAt) } }}
-                  } @else {
-                    {{ 'org.members.neverSignedIn' | t }}
-                  }
-                </p>
               </div>
-              <div class="flex flex-wrap items-center gap-2">
-                @if (roleEditable(m)) {
-                  <label class="sr-only" [for]="'st-role-' + m.userId">{{
-                    'org.members.changeRole' | t
-                  }}</label>
-                  <select
-                    stInput
-                    [id]="'st-role-' + m.userId"
-                    [disabled]="busy()"
-                    (change)="changeRole(m, $event)"
-                  >
-                    @for (r of assignable; track r) {
-                      <option [value]="r" [selected]="r === m.role">{{ roleLabel(r) }}</option>
-                    }
-                  </select>
+              <p class="col-span-2 row-start-2 text-caption text-ink-muted md:col-span-1 md:row-start-auto">
+                {{ (m.twoFactorEnabled ? 'org.members.mfaOn' : 'org.members.mfaOff') | t }}
+                ·
+                @if (m.lastSignInAt) {
+                  {{ 'org.members.lastSignIn' | t: { fecha: when(m.lastSignInAt) } }}
                 } @else {
-                  <span class="text-body-sm" data-role>{{ roleLabel(m.role) }}</span>
+                  {{ 'org.members.neverSignedIn' | t }}
                 }
-                @if (transferable(m)) {
-                  <button
-                    stButton
-                    variant="quiet"
-                    size="sm"
-                    type="button"
-                    (click)="open({ kind: 'transfer', member: m })"
-                  >
-                    {{ 'org.members.transfer' | t }}
-                  </button>
-                }
-                @if (removable(m)) {
-                  <button
-                    stButton
-                    variant="quiet"
-                    size="sm"
-                    type="button"
-                    (click)="open({ kind: 'remove', member: m })"
-                  >
-                    {{ 'org.members.remove' | t }}
-                  </button>
-                }
+              </p>
+              <div class="flex items-center justify-end gap-1 md:contents">
+                <div class="md:justify-self-start">
+                  @if (roleEditable(m)) {
+                    <label class="sr-only" [for]="'st-role-' + m.userId">{{
+                      'org.members.changeRole' | t
+                    }}</label>
+                    <select
+                      stInput
+                      class="h-9 w-36 text-body-sm"
+                      [id]="'st-role-' + m.userId"
+                      [disabled]="busy()"
+                      (change)="changeRole(m, $event)"
+                    >
+                      @for (r of assignable; track r) {
+                        <option [value]="r" [selected]="r === m.role">{{ roleLabel(r) }}</option>
+                      }
+                    </select>
+                  } @else {
+                    <span class="text-body-sm" data-role>{{ roleLabel(m.role) }}</span>
+                  }
+                </div>
+                <div class="justify-self-end">
+                  @if (transferable(m) || removable(m)) {
+                    <st-menu
+                      [label]="'org.members.actions' | t: { nombre: m.name }"
+                      placement="below-end"
+                      panelClass="w-56"
+                    >
+                      <button
+                        stMenuTrigger
+                        type="button"
+                        class="grid size-9 place-items-center rounded-md text-ink-muted focus-ring hover:bg-surface-sunken hover:text-ink"
+                        [attr.aria-label]="'org.members.actions' | t: { nombre: m.name }"
+                        data-member-actions
+                      >
+                        <st-icon name="more" />
+                      </button>
+                      @if (transferable(m)) {
+                        <button stMenuItem type="button" (click)="open({ kind: 'transfer', member: m })">
+                          {{ 'org.members.transfer' | t }}
+                        </button>
+                      }
+                      @if (removable(m)) {
+                        <button
+                          stMenuItem
+                          tone="danger"
+                          type="button"
+                          (click)="open({ kind: 'remove', member: m })"
+                        >
+                          {{ 'org.members.remove' | t }}
+                        </button>
+                      }
+                    </st-menu>
+                  }
+                </div>
               </div>
             </li>
           } @empty {
