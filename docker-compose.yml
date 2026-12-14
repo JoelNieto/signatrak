@@ -1,22 +1,8 @@
 # Local development services. Start with: docker compose up -d
+# PostgreSQL is not here: run your own and point DATABASE_URL in .env at it (README).
 name: signatrak
 
 services:
-  postgres:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_USER: signatrak
-      POSTGRES_PASSWORD: signatrak
-      POSTGRES_DB: signatrak
-    ports:
-      - '5432:5432'
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U signatrak']
-      interval: 5s
-      retries: 10
-
   # S3-compatible object storage for documents (FR-03-002). SeaweedFS replaced MinIO,
   # whose project was archived and whose images are no longer published.
   # Credentials: tools/seaweedfs/s3.json. SSE-S3 (AES256) needs a key; this one is dev only.
@@ -55,5 +41,4 @@ services:
       - '8025:8025'
 
 volumes:
-  postgres-data:
   seaweedfs-data:
