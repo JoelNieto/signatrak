@@ -53,7 +53,7 @@ type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | 'template' | null;
     TranslatePipe,
   ],
   template: `
-    <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-8 sm:px-6">
+    <div class="page flex flex-col gap-8">
       @if (workspace.isPending()) {
         <p class="text-ink-muted" role="status">{{ 'editor.loading' | t }}</p>
       } @else if (workspace.isError()) {

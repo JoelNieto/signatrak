@@ -30,7 +30,7 @@ type TemplateRow = TemplateListQuery['templates'][number];
     UseTemplateDialog,
   ],
   template: `
-    <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6">
+    <div class="page flex flex-col gap-8">
       <header class="flex flex-wrap items-center justify-between gap-4">
         <h1 class="text-heading-lg">{{ 'templates.title' | t }}</h1>
         <button stButton type="button" (click)="creating.set(true)" data-new-template>

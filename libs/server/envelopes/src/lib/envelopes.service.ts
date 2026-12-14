@@ -23,7 +23,13 @@ import {
   type NotificationStatus,
 } from '@signatrak/shared/domain';
 import { translate } from '@signatrak/shared/i18n';
-import { filterConditions, visibleTo, type EnvelopeListFilter } from './envelope-filters';
+import {
+  filterConditions,
+  QUICK_FILTERS,
+  visibleTo,
+  type EnvelopeListFilter,
+  type QuickFilter,
+} from './envelope-filters';
 
 export interface Page {
   page: number;
@@ -36,6 +42,9 @@ export interface EnvelopePage {
   page: number;
   pageSize: number;
 }
+
+/** How many envelopes each sidebar view holds (FR-03-061 quick filters, plus all). */
+export type EnvelopeCounts = Record<QuickFilter | 'all', number>;
 
 export interface CreateDraftInput {
   /** Blank: "Sobre sin título" until the first document names it (FR-03-007). */
@@ -71,6 +80,31 @@ export class EnvelopesService {
       this.db.select({ total: count() }).from(envelopes).where(where),
     ]);
     return { items, total, page: pageNumber, pageSize };
+  }
+
+  /**
+   * Counts for the sidebar's envelope views. Each count uses the same rules as
+   * the list's quick filter, so a count always matches the list it opens (XR-03).
+   */
+  async counts(actor: Actor): Promise<EnvelopeCounts> {
+    const views: (QuickFilter | undefined)[] = [undefined, ...QUICK_FILTERS];
+    const totals = await Promise.all(
+      views.map(async (quick) => {
+        const [{ total }] = await this.db
+          .select({ total: count() })
+          .from(envelopes)
+          .where(and(...filterConditions(actor, { quick })));
+        return total;
+      }),
+    );
+    const [all, ...rest] = totals;
+    return {
+      all,
+      ...(Object.fromEntries(QUICK_FILTERS.map((q, i) => [q, rest[i]])) as Record<
+        QuickFilter,
+        number
+      >),
+    };
   }
 
   async get(actor: Actor, id: string): Promise<EnvelopeRow> {

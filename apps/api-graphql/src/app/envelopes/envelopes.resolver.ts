@@ -27,6 +27,7 @@ import {
   DocumentModel,
   EnvelopeFilterInput,
   EnvelopeModel,
+  EnvelopeCountsModel,
   EnvelopePageModel,
   FieldModel,
   EnvelopeListChangeModel,
@@ -79,6 +80,12 @@ export class EnvelopesResolver {
     @Args('pageSize', { type: () => Int, defaultValue: 25 }) pageSize = 25,
   ) {
     return this.service.list(actor, filter ?? {}, { page, pageSize });
+  }
+
+  /** Counts for the sidebar's envelope views (FR-03-061). */
+  @Query(() => EnvelopeCountsModel)
+  envelopeCounts(@CurrentActor() actor: Actor) {
+    return this.service.counts(actor);
   }
 
   @Query(() => EnvelopeModel)

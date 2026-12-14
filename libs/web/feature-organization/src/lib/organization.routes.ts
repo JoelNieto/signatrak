@@ -10,9 +10,9 @@ export const organizationRoutes: Routes = [
     path: '',
     component: OrganizationLayout,
     children: [
-      { path: 'miembros', component: MembersPage },
-      { path: 'configuracion', component: OrganizationSettingsPage },
-      { path: 'marca', component: BrandPage },
+      { path: 'miembros', component: MembersPage, title: 'org.nav.members' },
+      { path: 'configuracion', component: OrganizationSettingsPage, title: 'org.nav.settings' },
+      { path: 'marca', component: BrandPage, title: 'org.nav.brand' },
       { path: '', pathMatch: 'full', redirectTo: 'miembros' },
     ],
   },

@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { injectQuery } from '@tanstack/angular-query';
 import {
@@ -7,6 +15,8 @@ import {
   EnvelopeQueries,
   ENVELOPE_LIST_PAGE_SIZE,
   MemberSigning,
+  quickFilterForView,
+  viewForQuickFilter,
   type EnvelopeQuickFilter,
 } from '@signatrak/web/data-access';
 import { ButtonDirective, StatusBadge, TranslatePipe } from '@signatrak/web/ui';
@@ -26,9 +36,9 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, ButtonDirective, StatusBadge, TranslatePipe],
   template: `
-    <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6">
+    <div class="page flex flex-col gap-8">
       <header class="flex flex-wrap items-center justify-between gap-4">
-        <h1 class="text-heading-lg">{{ 'envelopes.title' | t }}</h1>
+        <h1 class="text-heading-lg" data-list-heading>{{ heading() | t }}</h1>
         <div class="flex flex-wrap items-center gap-2">
           <!-- FR-05-034: start from a template instead of uploading. -->
           <a
@@ -71,7 +81,12 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
           />
         </label>
 
-        <div class="flex flex-wrap gap-2" role="group" [attr.aria-label]="'envelopes.title' | t">
+        <!-- From 768 px the sidebar lists the views; the chips stay for phones. -->
+        <div
+          class="flex flex-wrap gap-2 md:hidden"
+          role="group"
+          [attr.aria-label]="'envelopes.title' | t"
+        >
           @for (f of quickFilters; track f.value) {
             <button
               type="button"
@@ -205,9 +220,15 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
 export class EnvelopeListPage {
   protected readonly quickFilters = QUICK_FILTERS;
   protected readonly skeletonRows = [1, 2, 3];
-  protected readonly quick = signal<EnvelopeQuickFilter | null>(null);
+  /** `?vista=`: the sidebar's envelope views (FR-03-061). */
+  readonly vista = input<string | undefined>();
+  protected readonly quick = computed(() => quickFilterForView(this.vista()));
+  protected readonly heading = computed<MessageKey>(
+    () => QUICK_FILTERS.find((f) => f.value === this.quick())?.label ?? 'envelopes.title',
+  );
+  /** Back to the first page whenever the view changes. */
+  protected readonly page = linkedSignal({ source: this.quick, computation: () => 1 });
   protected readonly search = signal('');
-  protected readonly page = signal(1);
 
   private readonly filter = computed(() => ({
     quick: this.quick() ?? undefined,
@@ -268,8 +289,12 @@ export class EnvelopeListPage {
   }
 
   protected toggleQuick(value: EnvelopeQuickFilter): void {
-    this.quick.set(this.quick() === value ? null : value);
+    const next = this.quick() === value ? null : value;
     this.page.set(1);
+    void this.router.navigate([], {
+      queryParams: { vista: viewForQuickFilter(next) },
+      queryParamsHandling: 'merge',
+    });
   }
 
   protected onSearch(event: Event): void {

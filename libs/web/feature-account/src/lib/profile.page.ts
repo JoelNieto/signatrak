@@ -25,8 +25,8 @@ import { TwoFactorSection } from './two-factor-section';
       <h1 class="text-heading-lg">{{ 'profile.title' | t }}</h1>
       <st-name-section />
       <st-password-section />
-      <st-two-factor-section />
-      <st-notifications-section />
+      <st-two-factor-section id="seguridad" class="scroll-mt-6" />
+      <st-notifications-section id="avisos" class="scroll-mt-6" />
       <st-sessions-section />
       <st-events-section />
     </div>
