@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { appRoutes } from './app.routes';
+import { UrlSegment, UrlSegmentGroup } from '@angular/router';
+import { appRoutes, AUTH_PATHS } from './app.routes';
 import { SenderShell } from './sender-shell';
 
 describe('appRoutes', () => {
@@ -9,7 +10,23 @@ describe('appRoutes', () => {
     expect(signing?.component).toBeUndefined();
   });
 
-  it('wraps member pages in the sender shell', () => {
-    expect(appRoutes.find((r) => r.path === '')?.component).toBe(SenderShell);
+  it('wraps member pages in the sender shell, behind the member guard (FR-01-012)', () => {
+    const shell = appRoutes.find((r) => r.path === '');
+    expect(shell?.component).toBe(SenderShell);
+    expect(shell?.canActivate).toHaveLength(1);
+  });
+
+  it('keeps the account screens lazy and outside the shell (FRD-01)', () => {
+    const auth = appRoutes.find((r) => r.matcher);
+    expect(auth?.loadChildren).toBeTypeOf('function');
+    const match = (path: string) =>
+      auth?.matcher?.(
+        path.split('/').map((p) => new UrlSegment(p, {})),
+        new UrlSegmentGroup([], {}),
+        auth,
+      );
+    expect(match('iniciar-sesion/codigo')).toEqual({ consumed: [] });
+    expect(match('sobres')).toBeNull();
+    expect(AUTH_PATHS).toContain('crear-cuenta');
   });
 });

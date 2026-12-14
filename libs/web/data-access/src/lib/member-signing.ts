@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { DATA_ACCESS_CONFIG, devActorHeaders } from './config';
+import { DATA_ACCESS_CONFIG } from './config';
 import { RestError } from './errors';
+import { SessionState } from './session-state';
 
 export interface MemberSigningStart {
   /** The member's own link token: the ceremony runs at /firmar/{token}. */
@@ -16,6 +17,7 @@ export interface MemberSigningStart {
 @Injectable({ providedIn: 'root' })
 export class MemberSigning {
   private readonly config = inject(DATA_ACCESS_CONFIG);
+  private readonly session = inject(SessionState);
 
   async start(envelopeId: string): Promise<MemberSigningStart> {
     const res = await fetch(
@@ -23,11 +25,12 @@ export class MemberSigning {
       {
         method: 'POST',
         credentials: 'include',
-        headers: { 'content-type': 'application/json', ...devActorHeaders(this.config.devActor) },
+        headers: { 'content-type': 'application/json' },
         body: '{}',
       },
     );
     const json = await res.json().catch(() => ({}));
+    if (res.status === 401) this.session.expired(); // AC-01-11
     if (!res.ok) throw new RestError(res.status, json);
     return json as MemberSigningStart;
   }

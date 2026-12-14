@@ -65,9 +65,12 @@ pnpm dev
 - REST docs (OpenAPI): http://localhost:3001/docs
 - MinIO console: http://localhost:9001 · Mailpit: http://localhost:8025
 
-Until authentication (FRD-01) is built, the APIs accept a development actor through
-`x-dev-user-id`, `x-dev-org-id` and `x-dev-role` headers. The web app sends the seeded
-owner in development. **The APIs reject every request in production until real auth lands.**
+Sign in at http://localhost:4200/iniciar-sesion as `duena@ejemplo.com` (owner) or
+`miembro@ejemplo.com` (member), password `contraseña de desarrollo` (seed only), or create
+an account at `/crear-cuenta`. Without `RESEND_API_KEY` the verification code is printed in
+the REST API's log. Outside production the APIs still accept `x-dev-user-id`, `x-dev-org-id`
+and `x-dev-role` headers when no session comes with the request (scripts and integration
+tests); production ignores them.
 
 ## Everyday commands
 

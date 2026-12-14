@@ -8,3 +8,5 @@ export * from './lib/operations/envelope-editor';
 export * from './lib/uploads';
 export * from './lib/errors';
 export * from './lib/member-signing';
+export * from './lib/session-state';
+export * from './lib/session';
