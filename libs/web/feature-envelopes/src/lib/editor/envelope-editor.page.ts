@@ -19,6 +19,18 @@ import { RecipientsStep } from './recipients-step';
 import { FieldsStep } from './fields-step';
 import { ReviewStep } from './review-step';
 import { STEPS, type Step } from './workspace';
+import { EditorBackend, EnvelopeEditorBackend } from './editor-backend';
+import type { DroppedRolesState } from '../templates/template-model';
+
+function droppedNotesFrom(state: DroppedRolesState | undefined): string[] {
+  return (state?.droppedRoles ?? [])
+    .filter((r) => r.fieldCount > 0)
+    .map((r) =>
+      r.fieldCount === 1
+        ? translate('templates.use.droppedOne', { rol: r.name })
+        : translate('templates.use.dropped', { n: r.fieldCount, rol: r.name }),
+    );
+}
 
 const STEP_LABELS: Record<Step, MessageKey> = {
   documentos: 'stepper.documents',
@@ -33,6 +45,7 @@ const STEP_LABELS: Record<Step, MessageKey> = {
  */
 @Component({
   selector: 'st-envelope-editor-page',
+  providers: [{ provide: EditorBackend, useClass: EnvelopeEditorBackend }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
@@ -109,6 +122,15 @@ const STEP_LABELS: Record<Step, MessageKey> = {
             @if (saveError()) {
               <p class="text-body-sm text-danger" role="alert">{{ saveError() }}</p>
             }
+            <!-- FR-05-033: fields removed because a template role was left empty. -->
+            @for (note of droppedNotes; track note) {
+              <p
+                class="rounded-md border border-warning bg-warning-subtle px-4 py-3 text-body-sm"
+                role="status"
+              >
+                {{ note }}
+              </p>
+            }
           </header>
 
           <main>
@@ -171,6 +193,9 @@ export class EnvelopeEditorPage {
   protected readonly saveError = signal<string | null>(null);
 
   private readonly router = inject(Router);
+  protected readonly droppedNotes = droppedNotesFrom(
+    this.router.getCurrentNavigation()?.extras.state as DroppedRolesState | undefined,
+  );
   private readonly queries = inject(EnvelopeWorkspaceQueries);
   private readonly commands = inject(EnvelopeCommands);
 

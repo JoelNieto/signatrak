@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { injectQuery } from '@tanstack/angular-query';
-import { EnvelopeWorkspaceQueries } from '@signatrak/web/data-access';
+import { EditorBackend } from './editor-backend';
 
 /** A page rendered by the server (FR-03-003), loaded only when its page is on screen. */
 @Component({
@@ -26,7 +26,7 @@ export class PageImage {
   readonly documentId = input.required<string>();
   readonly page = input.required<number>();
 
-  private readonly queries = inject(EnvelopeWorkspaceQueries);
+  private readonly queries = inject(EditorBackend);
   protected readonly url = injectQuery(() =>
     this.queries.pageImage(this.documentId(), this.page()),
   );

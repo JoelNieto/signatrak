@@ -1,4 +1,4 @@
-import type { EnvelopeFilterInput } from './gql/graphql';
+import type { EnvelopeFilterInput, TemplateFilterInput } from './gql/graphql';
 
 /**
  * Single source of TanStack Query keys (tech-stack guardrail). Invalidate by
@@ -18,7 +18,13 @@ export const queryKeys = {
   },
   recipientSuggestions: (query: string) =>
     ['recipientSuggestions', query.trim().toLowerCase()] as const,
+  organization: ['organization'] as const,
   templates: {
     all: ['templates'] as const,
+    lists: () => [...queryKeys.templates.all, 'list'] as const,
+    list: (filter: TemplateFilterInput) => [...queryKeys.templates.lists(), filter] as const,
+    detail: (id: string) => [...queryKeys.templates.all, 'detail', id] as const,
+    page: (documentId: string, page: number) =>
+      [...queryKeys.templates.all, 'page', documentId, page] as const,
   },
 };

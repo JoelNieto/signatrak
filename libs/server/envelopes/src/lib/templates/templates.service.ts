@@ -277,6 +277,18 @@ export class TemplatesService {
         await this.assertNameFree(tx, actor, patch.name, template.id, template.shared);
       }
       if (Object.keys(patch).length === 0) return template;
+      // As FR-03-013 on envelopes: turning routing on numbers roles that all share one order.
+      if (patch.routingEnabled && !template.routingEnabled) {
+        const roles = await this.rolesOf(tx, template.id);
+        if (new Set(roles.map((r) => r.routingOrder)).size <= 1) {
+          for (const [i, r] of roles.entries()) {
+            await tx
+              .update(templateRoles)
+              .set({ routingOrder: i + 1 })
+              .where(eq(templateRoles.id, r.id));
+          }
+        }
+      }
       const [row] = await tx
         .update(templates)
         .set({ ...patch, updatedAt: sql`now()` })

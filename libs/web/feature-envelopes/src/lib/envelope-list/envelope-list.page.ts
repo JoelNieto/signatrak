@@ -29,15 +29,27 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
     <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6">
       <header class="flex flex-wrap items-center justify-between gap-4">
         <h1 class="text-heading-lg">{{ 'envelopes.title' | t }}</h1>
-        <button
-          stButton
-          variant="primary"
-          type="button"
-          [loading]="creating()"
-          (click)="newEnvelope()"
-        >
-          {{ 'envelopes.new' | t }}
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- FR-05-034: start from a template instead of uploading. -->
+          <a
+            stButton
+            variant="secondary"
+            routerLink="/plantillas"
+            [queryParams]="{ elegir: 1 }"
+            data-from-template
+          >
+            {{ 'templates.newEnvelope.fromTemplate' | t }}
+          </a>
+          <button
+            stButton
+            variant="primary"
+            type="button"
+            [loading]="creating()"
+            (click)="newEnvelope()"
+          >
+            {{ 'envelopes.new' | t }}
+          </button>
+        </div>
       </header>
       @if (createError()) {
         <p
