@@ -4,6 +4,7 @@ import {
   documents,
   envelopes,
   fields,
+  notifications,
   organizations,
   recipients,
   users,
@@ -19,6 +20,7 @@ import {
   isUuid,
   LIMITS,
   readOrganizationSettings,
+  type NotificationStatus,
 } from '@signatrak/shared/domain';
 import { translate } from '@signatrak/shared/i18n';
 import { filterConditions, visibleTo, type EnvelopeListFilter } from './envelope-filters';
@@ -195,6 +197,33 @@ export class EnvelopesService {
         ),
       )
       .orderBy(asc(recipients.routingOrder), asc(recipients.createdAt));
+  }
+
+  /**
+   * FR-07-021, FR-07-022: the status of each recipient's latest signing request
+   * or reminder email, scoped to the organization (XR-03).
+   */
+  async deliveryFor(
+    organizationId: string,
+    recipientIds: readonly string[],
+  ): Promise<Map<string, NotificationStatus>> {
+    if (recipientIds.length === 0) return new Map();
+    const rows = await this.db
+      .selectDistinctOn([notifications.recipientId], {
+        recipientId: notifications.recipientId,
+        status: notifications.status,
+      })
+      .from(notifications)
+      .where(
+        and(
+          eq(notifications.organizationId, organizationId),
+          inArray(notifications.recipientId, [...recipientIds]),
+          inArray(notifications.kind, ['signing_request', 'reminder']),
+          eq(notifications.channel, 'email'),
+        ),
+      )
+      .orderBy(notifications.recipientId, desc(notifications.createdAt));
+    return new Map(rows.map((r) => [r.recipientId ?? '', r.status]));
   }
 
   fieldsFor(organizationId: string, envelopeIds: readonly string[]): Promise<FieldRow[]> {

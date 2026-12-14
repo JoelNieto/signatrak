@@ -71,6 +71,7 @@ const EnvelopeWorkspaceQuery = graphql(`
         declinedAt
         declineReason
         lastReminderAt
+        deliveryStatus
       }
       fields {
         id

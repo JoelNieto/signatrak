@@ -182,6 +182,15 @@ export function envelopeEmail(n: EnvelopeNotification, ctx: EnvelopeEmailContext
             button: signerButton(t('email.envelope.signingRequest.button'), ctx.recipientLink),
           });
     }
+    case 'delivery_bounced': {
+      const p = { ...params, correo: n.recipientEmail };
+      return member({
+        subject: t('email.envelope.bounced.subject', p),
+        preheader: t('email.envelope.bounced.preheader'),
+        paragraphs: [t('email.envelope.bounced.lead', p)],
+        button: memberButton(t('email.envelope.bounced.button')),
+      });
+    }
     case 'expired':
       return n.audience === 'sender'
         ? member({

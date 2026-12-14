@@ -19,6 +19,7 @@ import { ComplexityPlugin } from './common/complexity.plugin';
 import { createGqlContext } from './common/gql-context';
 import { formatGraphqlError } from './common/format-error';
 import { EnvelopesResolver } from './envelopes/envelopes.resolver';
+import { RecipientResolver } from './envelopes/recipient.resolver';
 import { EnvelopeMutationsResolver } from './envelopes/envelope-mutations.resolver';
 import { AuditModule } from '@signatrak/server/audit';
 import { EnvelopeEvents } from './envelopes/envelope-events';
@@ -82,6 +83,7 @@ const MAX_QUERY_DEPTH = 8;
     AccountResolver,
     OrganizationResolver,
     EnvelopesResolver,
+    RecipientResolver,
     EnvelopeMutationsResolver,
     EnvelopeEvents,
     EnvelopeScheduler,

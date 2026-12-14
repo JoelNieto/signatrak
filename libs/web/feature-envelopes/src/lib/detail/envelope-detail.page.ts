@@ -166,7 +166,17 @@ type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | null;
                       </span>
                     }
                   </span>
-                  <span class="text-body-sm text-ink-muted">{{ r.email }}</span>
+                  <span class="text-body-sm text-ink-muted">
+                    {{ r.email }}
+                    @if (r.deliveryStatus === 'bounced') {
+                      <!-- FR-07-021: the request never arrived; "Corregir" fixes the address. -->
+                      <span class="font-medium text-danger"
+                        >· {{ 'detail.delivery.bounced' | t }}</span
+                      >
+                    } @else if (deliveryLabel(r); as delivery) {
+                      <span>· {{ delivery }}</span>
+                    }
+                  </span>
                   <span class="text-body-sm">{{ timeline(r) }}</span>
                   @if (r.declineReason) {
                     <span class="text-body-sm text-danger">
@@ -404,6 +414,11 @@ export class EnvelopeDetailPage {
   protected readonly limits = LIMITS;
   protected readonly dialog = signal<DialogKind>(null);
   protected readonly correcting = signal<WorkspaceRecipient | null>(null);
+
+  /** FR-07-022: Enviando, Enviado or Entregado for the recipient's last request. */
+  protected deliveryLabel(r: WorkspaceRecipient): string | null {
+    return r.deliveryStatus ? translate(`detail.delivery.${r.deliveryStatus}`) : null;
+  }
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(

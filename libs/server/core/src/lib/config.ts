@@ -45,6 +45,8 @@ export const serverEnvSchema = z
     /** FRD-01 Decisions: account emails go through Resend. Without a key they are logged (development only). */
     RESEND_API_KEY: z.string().optional(),
     EMAIL_FROM: z.string().default('SignaTrak <no-reply@signatrak.app>'),
+    /** FR-07-020: verifies Resend's delivery webhooks (whsec_…). Required in production. */
+    RESEND_WEBHOOK_SECRET: z.string().startsWith('whsec_').optional(),
     /** FR-07-017: the address envelope emails come from, shown as "{Remitente} vía SignaTrak". */
     EMAIL_FROM_NOTIFICATIONS: z.string().email().default('notificaciones@signatrak.app'),
     /**
@@ -81,6 +83,10 @@ export const serverEnvSchema = z
       message: 'must be set in production',
     },
   )
+  .refine((env) => env.NODE_ENV !== 'production' || !!env.RESEND_WEBHOOK_SECRET, {
+    path: ['RESEND_WEBHOOK_SECRET'],
+    message: 'must be set in production',
+  })
   .refine((env) => env.NODE_ENV !== 'production' || !!env.RESEND_API_KEY, {
     path: ['RESEND_API_KEY'],
     message: 'must be set in production',

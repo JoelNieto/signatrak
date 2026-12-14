@@ -120,6 +120,17 @@ const catalogue: [EnvelopeNotification, string, boolean][] = [
     'Ya no necesita firmar “Contrato de arriendo”',
     true,
   ],
+  [
+    {
+      ...base,
+      kind: 'delivery_bounced',
+      recipientEmail: 'luis@cliente.pa',
+      to: ana,
+      audience: 'sender',
+    },
+    'No pudimos entregar “Contrato de arriendo” a luis@cliente.pa',
+    false,
+  ],
 ];
 
 describe('envelopeEmail (FR-07-010)', () => {

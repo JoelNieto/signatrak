@@ -35,6 +35,7 @@ describe('FRD-07 configuration', () => {
     SIGNING_TOKEN_SECRET: 'x'.repeat(40),
     BETTER_AUTH_SECRET: 'y'.repeat(40),
     RESEND_API_KEY: 're_test',
+    RESEND_WEBHOOK_SECRET: 'whsec_dGVzdA==',
     SEAL_CERTIFICATE_PEM: 'pem',
     SEAL_PRIVATE_KEY_PEM: 'pem',
   };
@@ -49,5 +50,22 @@ describe('FRD-07 configuration', () => {
     expect(() =>
       loadServerEnv({ ...production, NOTIFICATIONS_KEY: Buffer.alloc(16).toString('base64') }),
     ).toThrow(/32 bytes/);
+  });
+});
+
+describe('FRD-07 webhook secret', () => {
+  it('FR-07-020: production needs the Resend webhook secret', () => {
+    expect(() =>
+      loadServerEnv({
+        NODE_ENV: 'production',
+        DATABASE_URL: 'postgres://u:p@localhost:5432/db',
+        SIGNING_TOKEN_SECRET: 'x'.repeat(40),
+        BETTER_AUTH_SECRET: 'y'.repeat(40),
+        RESEND_API_KEY: 're_test',
+        NOTIFICATIONS_KEY: Buffer.alloc(32, 7).toString('base64'),
+        SEAL_CERTIFICATE_PEM: 'pem',
+        SEAL_PRIVATE_KEY_PEM: 'pem',
+      }),
+    ).toThrow(/RESEND_WEBHOOK_SECRET/);
   });
 });

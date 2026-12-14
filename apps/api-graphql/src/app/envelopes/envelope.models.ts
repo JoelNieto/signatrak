@@ -2,6 +2,7 @@ import { Field, Float, ID, InputType, Int, ObjectType, registerEnumType } from '
 import {
   ENVELOPE_STATUSES,
   FIELD_TYPES,
+  RECIPIENT_DELIVERY_STATUSES,
   RECIPIENT_STATUSES,
   RECIPIENT_TYPES,
   VERIFICATION_METHODS,
@@ -25,6 +26,7 @@ const asEnum = <T extends string>(values: readonly T[]) =>
 
 export const EnvelopeStatusEnum = asEnum(ENVELOPE_STATUSES);
 export const RecipientStatusEnum = asEnum(RECIPIENT_STATUSES);
+export const RecipientDeliveryStatusEnum = asEnum(RECIPIENT_DELIVERY_STATUSES);
 export const RecipientTypeEnum = asEnum(RECIPIENT_TYPES);
 export const VerificationMethodEnum = asEnum(VERIFICATION_METHODS);
 export const FieldTypeEnum = asEnum(FIELD_TYPES);
@@ -35,6 +37,10 @@ export const SealedPartEnum = asEnum(SEALED_PARTS);
 
 registerEnumType(EnvelopeStatusEnum, { name: 'EnvelopeStatus' });
 registerEnumType(RecipientStatusEnum, { name: 'RecipientStatus' });
+registerEnumType(RecipientDeliveryStatusEnum, {
+  name: 'RecipientDeliveryStatus',
+  description: "FR-07-022: the latest signing request or reminder email's delivery",
+});
 registerEnumType(RecipientTypeEnum, { name: 'RecipientType' });
 registerEnumType(VerificationMethodEnum, { name: 'VerificationMethod' });
 registerEnumType(FieldTypeEnum, { name: 'FieldType' });

@@ -328,6 +328,7 @@ type Recipient {
   colour: String
   declineReason: String
   declinedAt: DateTime
+  deliveryStatus: RecipientDeliveryStatus
   email: String!
   id: ID!
   lastReminderAt: DateTime
@@ -340,6 +341,14 @@ type Recipient {
   type: RecipientType!
   verificationMethod: VerificationMethod!
   viewedAt: DateTime
+}
+
+"""FR-07-022: the latest signing request or reminder email's delivery"""
+enum RecipientDeliveryStatus {
+  bounced
+  delivered
+  sending
+  sent
 }
 
 input RecipientInput {

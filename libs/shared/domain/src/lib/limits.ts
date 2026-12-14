@@ -71,6 +71,8 @@ export const LIMITS = {
   notificationRetries: 6,
   notificationRetryDelaySeconds: 60,
   notificationRetryDelayMaxSeconds: 2 * 60 * 60,
+  /** BR-07-05 */
+  bounceSuppressionDays: 30,
 } as const;
 
 /** Display and business time zone (XR-02). Panama has no DST: always UTC-05:00. */

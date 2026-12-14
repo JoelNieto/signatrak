@@ -4,8 +4,11 @@ import { PgTable, getTableConfig } from 'drizzle-orm/pg-core';
 import * as schema from './index';
 
 const tables = Object.values(schema).filter((v): v is PgTable => is(v, PgTable));
-/** Global tables: users exist across organizations; organizations are the tenant itself. */
-const GLOBAL = new Set(['users', 'organizations']);
+/**
+ * Global tables: users exist across organizations; organizations are the tenant
+ * itself; a bounced address is suppressed for every organization (BR-07-05).
+ */
+const GLOBAL = new Set(['users', 'organizations', 'email_suppressions']);
 /** FRD-01: a user's own sign-in records, which belong to the user rather than to an organization. */
 const USER_SCOPED = new Set([
   'accounts',
@@ -27,6 +30,7 @@ describe('schema', () => {
       'completed_artifacts',
       'consents',
       'documents',
+      'email_suppressions',
       'envelopes',
       'fields',
       'idempotency_keys',

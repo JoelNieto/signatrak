@@ -26,6 +26,8 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
     bodyParser: false,
+    // FR-07-020: the Resend webhook signature covers the raw body.
+    rawBody: true,
   });
   const env = app.get<ServerEnv>(SERVER_ENV);
   app.enableCors({ origin: env.WEB_ORIGIN, credentials: true });

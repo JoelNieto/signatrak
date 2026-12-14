@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   SigningLinks,
   StorageService,
@@ -7,7 +7,9 @@ import {
   type ServerEnv,
 } from '@signatrak/server/core';
 import {
+  auditEvents,
   completedArtifacts,
+  emailSuppressions,
   envelopes,
   notifications,
   organizations,
@@ -18,6 +20,8 @@ import {
 } from '@signatrak/server/db';
 import { connectTestDatabase, createTenant, type Tenant } from '@signatrak/server/db/testing';
 import { PermanentDeliveryError, type EmailTransport, type OutgoingEmail } from './email-transport';
+import { AuditService } from '@signatrak/server/audit';
+import { DeliveryTracker } from './delivery-tracker';
 import { NotificationDispatcher } from './notification-dispatcher';
 import { NOTIFICATIONS_QUEUE, NotificationQueue } from './notification-queue';
 import { QueuedNotifier } from './queued-notifier';
@@ -53,7 +57,17 @@ const storage = {
   getObject: async (key: string) => objects.get(key) ?? null,
 } as unknown as StorageService;
 const signatrakLogo = async () => ({ png: tinyPng(320, 64), width: 320, height: 64 });
-const dispatcher = new NotificationDispatcher(db, env, storage, links, mail, sms, signatrakLogo);
+const tracker = new DeliveryTracker(db, new AuditService(db), notifier);
+const dispatcher = new NotificationDispatcher(
+  db,
+  env,
+  storage,
+  links,
+  mail,
+  sms,
+  signatrakLogo,
+  tracker,
+);
 
 let t: Tenant;
 beforeAll(async () => {
@@ -80,7 +94,9 @@ function tinyPng(width: number, height: number): Uint8Array {
   return b;
 }
 
-async function sentEnvelope(): Promise<{ envelope: EnvelopeRow; signer: RecipientRow }> {
+async function sentEnvelope(
+  email = 'luis@cliente.pa',
+): Promise<{ envelope: EnvelopeRow; signer: RecipientRow }> {
   const [envelope] = await db
     .insert(envelopes)
     .values({
@@ -98,7 +114,7 @@ async function sentEnvelope(): Promise<{ envelope: EnvelopeRow; signer: Recipien
       envelopeId: envelope.id,
       type: 'signer',
       name: 'Luis Gómez',
-      email: 'luis@cliente.pa',
+      email,
       status: 'sent',
     })
     .returning();
@@ -281,8 +297,8 @@ describe('NotificationDispatcher (FR-07-002)', () => {
     const refused = await queueOne(request(other.envelope, other.signer));
     mail.failWith = new PermanentDeliveryError('validation_error: invalid to');
     expect(await dispatcher.deliver(refused)).toBe('failed');
-    const [failed] = await rowsFor(other.envelope.id);
-    expect(failed).toMatchObject({ status: 'failed', payloadEncrypted: null });
+    const failed = (await rowsFor(other.envelope.id)).find((r) => r.kind === 'signing_request');
+    expect(failed).toMatchObject({ status: 'failed', payloadEncrypted: null, attempts: 1 });
   });
 
   it('FR-07-003: after the last retry the notification is marked failed', async () => {
@@ -347,6 +363,106 @@ describe('NotificationDispatcher (FR-07-002)', () => {
     expect(sms.sent).toEqual([
       { to: '+50761234567', text: 'SignaTrak: su código es 482913. No lo comparta.' },
     ]);
+  });
+});
+
+async function trail(envelopeId: string, type: string) {
+  return db
+    .select()
+    .from(auditEvents)
+    .where(and(eq(auditEvents.envelopeId, envelopeId), eq(auditEvents.type, type)));
+}
+
+describe('DeliveryTracker (FR-07-020, FR-07-021)', () => {
+  it('AC-07-06: a bounced request suppresses the address, goes on the trail and tells the sender', async () => {
+    const address = `rebota-${Date.now()}@noexiste.pa`;
+    const { envelope, signer } = await sentEnvelope(address);
+    await dispatcher.deliver(await queueOne(request(envelope, signer)));
+    const [sent] = await rowsFor(envelope.id);
+
+    expect(
+      await tracker.record(sent.providerMessageId ?? '', 'bounced', { reason: 'Permanent' }),
+    ).toBe('updated');
+    const rows = await rowsFor(envelope.id);
+    expect(rows.find((r) => r.id === sent.id)).toMatchObject({
+      status: 'bounced',
+      lastError: 'Permanent',
+    });
+    const notice = rows.find((r) => r.kind === 'delivery_bounced');
+    expect(notice).toMatchObject({
+      status: 'queued',
+      toAddress: t.owner.email,
+      audience: 'sender',
+    });
+    const [suppressed] = await db
+      .select()
+      .from(emailSuppressions)
+      .where(eq(emailSuppressions.email, address));
+    expect(suppressed.reason).toBe('bounced');
+
+    const [bounced] = await trail(envelope.id, 'recipient.email_bounced');
+    expect(bounced.payload).toMatchObject({
+      recipientId: signer.id,
+      kind: 'signing_request',
+      email: 're•••@noexiste.pa',
+      status: 'bounced',
+    });
+
+    await dispatcher.deliver(notice?.id ?? '');
+    expect(mail.sent.at(-1)).toMatchObject({
+      to: t.owner.email,
+      subject: `No pudimos entregar “Contrato de arriendo” a ${address}`,
+    });
+
+    // AC-07-07: the same event again changes nothing.
+    expect(await tracker.record(sent.providerMessageId ?? '', 'bounced')).toBe('ignored');
+    expect(await trail(envelope.id, 'recipient.email_bounced')).toHaveLength(1);
+  });
+
+  it('records delivery of a signing request on the trail', async () => {
+    const { envelope, signer } = await sentEnvelope();
+    await dispatcher.deliver(await queueOne(request(envelope, signer)));
+    const [sent] = await rowsFor(envelope.id);
+    const at = new Date('2026-12-14T15:00:00Z');
+    expect(await tracker.record(sent.providerMessageId ?? '', 'delivered', { at })).toBe('updated');
+    const [row] = await rowsFor(envelope.id);
+    expect(row).toMatchObject({ status: 'delivered', deliveredAt: at });
+    const [delivered] = await trail(envelope.id, 'recipient.email_delivered');
+    expect(delivered.payload).toMatchObject({ kind: 'signing_request', email: 'lu•••@cliente.pa' });
+    expect(await tracker.record('no-such-message', 'delivered')).toBe('unknown');
+  });
+
+  it('BR-07-05: a suppressed address gets no request, but still gets the codes it asks for', async () => {
+    const address = `suprimida-${Date.now()}@noexiste.pa`;
+    await db.insert(emailSuppressions).values({
+      email: address,
+      reason: 'bounced',
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    const { envelope, signer } = await sentEnvelope(address);
+    expect(await dispatcher.deliver(await queueOne(request(envelope, signer)))).toBe('failed');
+    expect(mail.sent).toEqual([]);
+    const rows = await rowsFor(envelope.id);
+    expect(rows.find((r) => r.kind === 'signing_request')).toMatchObject({
+      status: 'failed',
+      lastError: 'suppressed',
+    });
+    expect(rows.some((r) => r.kind === 'delivery_bounced')).toBe(true);
+
+    await db.transaction((tx) =>
+      notifier.enqueue(tx, [
+        {
+          kind: 'verification_code',
+          envelopeId: envelope.id,
+          envelopeTitle: envelope.title,
+          channel: 'email',
+          code: '482913',
+          to: { name: signer.name, email: address, phone: null },
+        },
+      ]),
+    );
+    const code = (await rowsFor(envelope.id)).find((r) => r.kind === 'verification_code');
+    expect(await dispatcher.deliver(code?.id ?? '')).toBe('sent');
   });
 });
 

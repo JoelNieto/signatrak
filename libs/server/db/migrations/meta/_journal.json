@@ -50,6 +50,13 @@
       "when": 1797222660332,
       "tag": "0006_notifications-outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797223700600,
+      "tag": "0007_email-suppressions",
+      "breakpoints": true
     }
   ]
 }

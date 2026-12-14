@@ -1,6 +1,8 @@
 import { Global, Injectable, Logger, Module, type DynamicModule } from '@nestjs/common';
+import { AuditModule } from '@signatrak/server/audit';
 import { Notifier, SERVER_ENV, type ServerEnv } from '@signatrak/server/core';
 import { rasterizeSvg } from '@signatrak/server/pdf';
+import { DeliveryTracker } from './delivery-tracker';
 import { emailTransportFor } from './email-transport';
 import {
   EMAIL_TRANSPORT,
@@ -54,7 +56,9 @@ export class NotificationsModule {
     let logo: Promise<EmailLogo | null> | null = null;
     return {
       module: NotificationsModule,
+      imports: [AuditModule],
       providers: [
+        DeliveryTracker,
         NotificationQueue,
         { provide: Notifier, useClass: QueuedNotifier },
         {
@@ -77,7 +81,7 @@ export class NotificationsModule {
         Notifier,
         NotificationQueue,
         NotificationDispatcher,
-        NotificationWorker,
+        DeliveryTracker,
         EMAIL_TRANSPORT,
       ],
     };
