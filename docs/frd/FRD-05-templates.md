@@ -2,7 +2,7 @@
 
 Dec 14, 2026 · Joel Nieto
 
-> Exported from the SignaTrak MVP spec docs on 2026-12-14 (doc revision 11). The doc on claude.ai (https://claude.ai/artifact/Th9Y2cSWon3zUasAM7HviQ) is where it is edited; re-export here when it changes. Approved 2026-12-14.
+> Exported from the SignaTrak MVP spec docs on 2026-12-14 (doc revision 16). The doc on claude.ai (https://claude.ai/artifact/Th9Y2cSWon3zUasAM7HviQ) is where it is edited; re-export here when it changes. Approved 2026-12-14.
 
 ## Purpose and scope
 
@@ -85,7 +85,7 @@ Templates serve the office administrator who sends the same lease, consent form 
 | BR-05-03 | Using a template copies everything into the envelope at that moment. An envelope never reads its template again, so edits and deletion never change a draft or sent envelope. |
 | BR-05-04 | Document copies are made in object storage, not by reference, so deleting a template frees only its own files. |
 | BR-05-05 | Each document keeps its SHA-256 from upload. The envelope's copy carries the same hash, which the sealing certificate lists (FR-06). |
-| BR-05-06 | Settings outside the organization's current limits (for example expiry above the new maximum) are clamped to the limit when the template is used, and the sender is told. |
+| BR-05-06 | Template settings follow the envelope ranges (expiry 1 to 120 days, reminders every 1 to 30 days). A setting left empty takes the organization's default (FR-02-021) when the template is used, not when it was saved. |
 | BR-05-07 | An organization can hold up to 500 templates; each template follows the envelope limits for documents (10), roles (20) and fields (2,000). |
 | BR-05-08 | Role keys are unique within a template, lower case, letters, digits and hyphens. Renaming a role keeps its key; deleting it frees the key. |
 
@@ -113,7 +113,7 @@ Member copy uses tú (XR-01). Keys go under `templates.*` in `es-PA.json`.
 | `templates.share.confirm` | Todos en {organización} podrán usar esta plantilla. Solo tú y los administradores podrán cambiarla. |
 | `templates.delete.confirm` | Se eliminará "{nombre}". Los sobres creados con ella no cambian. |
 | `templates.saveFromEnvelope` | Guardar como plantilla |
-| `templates.clamped` | Ajustamos el vencimiento a {días} días, el máximo de tu organización. |
+| `templates.settings.orgDefault` | Usar el valor de tu organización ({valor}) |
 
 ## Data model, API and events
 
@@ -155,7 +155,7 @@ The envelope's own `envelope.created` event (written at send, FRD-06) gains `sou
 | AC-05-06 | A shared template | an Admin edits it | the change is saved and `template.updated` names the Admin |
 | AC-05-07 | Role Arrendador fixed to gerente@inmobiliaria.pa | Ana uses the template | that row arrives filled in, and she can change it |
 | AC-05-08 | Ana leaves Copia empty when using a template | she confirms | the draft has no Copia recipient and nothing else is dropped |
-| AC-05-09 | Template expiry is 90 days and the organization maximum is now 60 | Ana uses it | the draft expires in 60 days and she is told |
+| AC-05-09 | A template with expiry left empty, and the organization default changed from 30 to 45 days after it was saved | Ana uses it | the draft's expiry is 45 days |
 | AC-05-10 | An envelope with 2 signers and 1 Copia | Ana picks "Guardar como plantilla" | a private template exists with roles Firmante 1, Firmante 2, Copia 1 and the same fields and message |
 | AC-05-11 | Ana is removed from the organization and Carla takes her work | Carla opens Plantillas | Ana's private templates are now Carla's |
 | AC-05-12 | A template with no signer role | Ana tries to use it | "Usar" is disabled with the Incompleta message |
