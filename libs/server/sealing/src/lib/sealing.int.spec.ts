@@ -221,8 +221,12 @@ async function jobOf(envelopeId: string) {
   return job;
 }
 
-/** Runs the scheduler until this envelope's job has been tried (other files' jobs may be due too). */
-async function runFor(envelopeId: string, now = new Date()) {
+/**
+ * Runs the scheduler until this envelope's job has been tried (other files' jobs may be due too).
+ * A second ahead by default: PostgreSQL stores microseconds and Date milliseconds, so a job
+ * enqueued in the same millisecond would otherwise not be due yet.
+ */
+async function runFor(envelopeId: string, now = new Date(Date.now() + 1000)) {
   for (let i = 0; i < 5; i++) {
     await sealing.runDue(now, 20);
     const job = await jobOf(envelopeId);
