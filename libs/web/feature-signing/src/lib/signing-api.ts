@@ -16,6 +16,8 @@ export type LinkSummary =
       state: 'ready';
       senderName: string;
       organizationName: string;
+      /** FR-02-030, FR-02-031: the organization's logo and colour for the header. */
+      branding?: { colour: string | null; logoUrl: string | null };
       envelopeTitle: string;
       channel: 'email' | 'sms';
       destination: string;

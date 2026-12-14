@@ -48,3 +48,21 @@ export class NoOrganization extends ForbiddenException {
     });
   }
 }
+
+/**
+ * FR-02-022, BR-02-10: the organization requires two-step verification and
+ * this member has not turned it on. HTTP 403 with reason `twoFactorRequired`.
+ */
+export class TwoFactorRequired extends ForbiddenException {
+  readonly reason = 'twoFactorRequired';
+  readonly params = {};
+  constructor() {
+    super({
+      statusCode: 403,
+      error: 'Forbidden',
+      message: 'twoFactorRequired',
+      reason: 'twoFactorRequired',
+      params: {},
+    });
+  }
+}

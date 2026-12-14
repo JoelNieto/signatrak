@@ -8,8 +8,14 @@ import {
   type MemberActor,
   type RequestHeaders,
 } from '@signatrak/server/core';
-import { memberSessions, memberships, users, type Database } from '@signatrak/server/db';
-import { isUuid } from '@signatrak/shared/domain';
+import {
+  memberSessions,
+  memberships,
+  organizations,
+  users,
+  type Database,
+} from '@signatrak/server/db';
+import { isUuid, readOrganizationSettings } from '@signatrak/shared/domain';
 import { BETTER_AUTH } from './tokens';
 import { SESSION_ABSOLUTE_MS, SESSION_IDLE_MS, type Auth } from './auth';
 import { recordSecurityEvent } from './security-events';
@@ -121,9 +127,21 @@ export class BetterAuthSessions extends SessionAuthenticator {
 
   private async membership(userId: string, organizationId: string): Promise<MemberActor | null> {
     const [row] = await this.db
-      .select({ role: memberships.role })
+      .select({
+        role: memberships.role,
+        settings: organizations.settings,
+        twoFactorEnabled: users.twoFactorEnabled,
+      })
       .from(memberships)
+      .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
+      .innerJoin(users, eq(users.id, memberships.userId))
       .where(and(eq(memberships.userId, userId), eq(memberships.organizationId, organizationId)));
-    return row ? { kind: 'member', userId, organizationId, role: row.role } : null;
+    if (!row) return null;
+    const actor: MemberActor = { kind: 'member', userId, organizationId, role: row.role };
+    // FR-02-022: checked per request, so turning the setting on applies at once.
+    if (readOrganizationSettings(row.settings).requireTwoFactor && !row.twoFactorEnabled) {
+      actor.twoFactorPending = true;
+    }
+    return actor;
   }
 }

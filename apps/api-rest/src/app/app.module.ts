@@ -14,6 +14,7 @@ import { SealedFilesController } from './sealed/sealed-files.controller';
 import { VerifyController } from './verify/verify.controller';
 import { SessionController } from './session/session.controller';
 import { InvitationsController } from './invitations/invitations.controller';
+import { OrganizationController } from './organization/organization.controller';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { InvitationsController } from './invitations/invitations.controller';
     VerifyController,
     SessionController,
     InvitationsController,
+    OrganizationController,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

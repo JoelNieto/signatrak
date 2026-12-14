@@ -936,6 +936,65 @@
           "invitations"
         ]
       }
+    },
+    "/v1/organization/logo": {
+      "post": {
+        "operationId": "OrganizationController_upload_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadLogoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session"
+          },
+          "422": {
+            "description": "logoType, logoTooSmall, logoTooLarge, notAllowed"
+          }
+        },
+        "tags": [
+          "organization"
+        ]
+      },
+      "delete": {
+        "operationId": "OrganizationController_remove_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "notAllowed"
+          }
+        },
+        "tags": [
+          "organization"
+        ]
+      }
     }
   },
   "info": {
@@ -1116,6 +1175,24 @@
           "warnings"
         ]
       },
+      "SignerBrandingDto": {
+        "type": "object",
+        "properties": {
+          "colour": {
+            "type": "string",
+            "nullable": true,
+            "description": "#rrggbb with 3:1 contrast on white"
+          },
+          "logoUrl": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "colour",
+          "logoUrl"
+        ]
+      },
       "LinkSummaryDto": {
         "type": "object",
         "properties": {
@@ -1150,6 +1227,14 @@
           },
           "organizationName": {
             "type": "string"
+          },
+          "branding": {
+            "description": "FR-02-030, FR-02-031: logo (short-lived URL) and colour for the header",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SignerBrandingDto"
+              }
+            ]
           },
           "envelopeTitle": {
             "type": "string"
@@ -1838,6 +1923,30 @@
         },
         "required": [
           "organizationId"
+        ]
+      },
+      "UploadLogoDto": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string",
+            "description": "Base64 of a PNG or JPEG, up to 1 MB, at least 200 px wide"
+          }
+        },
+        "required": [
+          "image"
+        ]
+      },
+      "LogoDto": {
+        "type": "object",
+        "properties": {
+          "logoUrl": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "logoUrl"
         ]
       }
     }

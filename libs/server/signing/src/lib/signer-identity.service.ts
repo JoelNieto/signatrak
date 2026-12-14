@@ -18,6 +18,7 @@ import {
   RuleViolation,
   SERVER_ENV,
   SigningLinks,
+  StorageService,
   type Actor,
   type EnvelopeNotification,
   type ServerEnv,
@@ -50,6 +51,8 @@ export type LinkSummary =
       state: 'ready';
       senderName: string;
       organizationName: string;
+      /** FR-02-030, FR-02-031: the organization's logo and colour for the ceremony header. */
+      branding: { colour: string | null; logoUrl: string | null };
       envelopeTitle: string;
       channel: VerificationMethod;
       /** Masked email or phone the code goes to. */
@@ -100,6 +103,7 @@ export class SignerIdentityService {
     private readonly audit: AuditService,
     private readonly notifier: Notifier,
     private readonly links: SigningLinks,
+    private readonly storage: StorageService,
   ) {}
 
   /** GET /v1/signing/{token}: FR-04-002 before verification, FR-04-003 when unavailable (AC-04-01). */
@@ -115,16 +119,19 @@ export class SignerIdentityService {
           params: await this.access.problemParams(tx, link, problem),
         };
       }
-      const { senderName, organizationName } = await this.access.senderAndOrganization(
-        tx,
-        link.envelope,
-      );
+      const { senderName, organizationName, brandColour, logoStorageKey } =
+        await this.access.senderAndOrganization(tx, link.envelope);
       const session = await this.access.activeSession(tx, link, request.sessionSecret, now);
       const locked = link.recipient.verificationLockedUntil;
       return {
         state: 'ready',
         senderName,
         organizationName,
+        branding: {
+          colour: brandColour,
+          // BR-02-09: a short-lived signed URL.
+          logoUrl: logoStorageKey ? await this.storage.presignDownload(logoStorageKey) : null,
+        },
         envelopeTitle: link.envelope.title,
         channel: link.recipient.verificationMethod,
         destination: destinationOf(link.recipient),

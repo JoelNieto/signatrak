@@ -161,4 +161,14 @@ export class OrganizationResolver {
       requestInfo(ctx),
     );
   }
+
+  /** FR-02-031: null or empty goes back to the SignaTrak colour. */
+  @Mutation(() => OrganizationModel)
+  updateBranding(
+    @CurrentActor() actor: Actor,
+    @Args('colour', { type: () => String, nullable: true }) colour: string | null,
+    @Context() ctx: GqlContext,
+  ) {
+    return this.organizations.updateBranding(actor, colour, requestInfo(ctx));
+  }
 }

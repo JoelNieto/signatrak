@@ -10,6 +10,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { normalizeHexColour } from '@signatrak/shared/domain';
 import { ButtonDirective, TranslatePipe } from '@signatrak/web/ui';
 import {
   SigningApi,
@@ -68,9 +69,26 @@ const STEP_OF: Partial<Record<View['kind'], CeremonyStep>> = {
   providers: [SigningApi],
   template: `
     <div class="flex min-h-dvh flex-col bg-surface-sunken">
-      <header class="border-b border-line bg-surface">
+      <header
+        class="border-b border-line bg-surface"
+        [class.border-t-4]="brandColour()"
+        [style.border-top-color]="brandColour()"
+        data-ceremony-header
+      >
         <div class="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4">
-          <span class="truncate text-label">{{ organizationName() }}</span>
+          <span class="flex min-w-0 items-center gap-2">
+            @if (logoUrl(); as logo) {
+              <!-- FR-02-030: the organization's logo next to the SignaTrak mark. -->
+              <img
+                [src]="logo"
+                [alt]="'org.brand.logoAlt' | t: { organizacion: organizationName() }"
+                height="28"
+                class="h-7 w-auto max-w-32 object-contain"
+                data-org-logo
+              />
+            }
+            <span class="truncate text-label">{{ organizationName() }}</span>
+          </span>
           <!-- Final artwork only (design system: never retype the wordmark). -->
           <img
             src="/logos/signatrak-mark-color.svg"
@@ -188,6 +206,12 @@ export class SigningPage {
   protected readonly organizationName = computed(
     () => this.envelope()?.organizationName ?? this.ready()?.organizationName ?? '',
   );
+  /** FR-02-031: the accent only when it is a colour the server accepted (3:1 on white). */
+  protected readonly brandColour = computed(() => {
+    const colour = this.ready()?.branding?.colour;
+    return colour ? normalizeHexColour(colour) : null;
+  });
+  protected readonly logoUrl = computed(() => this.ready()?.branding?.logoUrl ?? null);
   protected readonly step = computed<CeremonyStep | null>(() => {
     const kind = this.view().kind;
     if (kind === 'document' && this.envelope()?.progress.canFinish) return 'sign';

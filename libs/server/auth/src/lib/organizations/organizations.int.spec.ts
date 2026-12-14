@@ -2,7 +2,12 @@ import { NotFoundException } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { AuditService } from '@signatrak/server/audit';
-import { RuleViolation, type MemberActor, type ServerEnv } from '@signatrak/server/core';
+import {
+  RuleViolation,
+  type MemberActor,
+  type ServerEnv,
+  type StorageService,
+} from '@signatrak/server/core';
 import {
   auditEvents,
   envelopes,
@@ -24,6 +29,13 @@ const WEB = 'http://app.test';
 const handle = connectTestDatabase();
 const db: Database = handle.db;
 const mail = new LogTransport();
+/** In-memory object storage for logos (XR-06 is covered by the storage specs). */
+const stored = new Map<string, Uint8Array>();
+const storage = {
+  putObject: async (key: string, bytes: Uint8Array) => void stored.set(key, bytes),
+  deleteObjects: async (keys: readonly string[]) => keys.forEach((k) => stored.delete(k)),
+  presignDownload: async (key: string) => `https://storage.test/${key}`,
+} as unknown as StorageService;
 let auth: Auth;
 let sessions: BetterAuthSessions;
 let orgs: OrganizationService;
@@ -40,7 +52,7 @@ beforeAll(() => {
   const emails = new AccountEmails(mail);
   auth = createAuth({ db, env, emails });
   sessions = new BetterAuthSessions(auth, db);
-  orgs = new OrganizationService(db, env, emails, new AuditService(db));
+  orgs = new OrganizationService(db, env, emails, new AuditService(db), storage);
   acceptance = new InvitationAcceptance(db, auth, sessions, emails);
 });
 afterAll(() => handle.pool.end());
@@ -545,5 +557,63 @@ describe('organizations and settings (FR-02-020..022)', () => {
     await expect(orgs.inviteMembers(api, [uniqueEmail('x')], 'member')).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+});
+
+describe('branding (FR-02-030, FR-02-031)', () => {
+  it('AC-02-11: a colour below 3:1 or Seal Gold cannot be saved; a dark one can', async () => {
+    const t = await createTenant(db);
+    await expect(orgs.updateBranding(actorOf(t, 'owner'), '#ffd400')).rejects.toMatchObject({
+      reason: 'brandLowContrast',
+    });
+    await expect(orgs.updateBranding(actorOf(t, 'owner'), '#B7871A')).rejects.toMatchObject({
+      reason: 'brandSealGold',
+    });
+    await expect(orgs.updateBranding(actorOf(t, 'member'), '#0b3d91')).rejects.toMatchObject({
+      reason: 'notAllowed',
+    });
+    expect((await orgs.updateBranding(actorOf(t, 'owner'), '#0B3D91')).brandColour).toBe('#0b3d91');
+    expect((await orgs.updateBranding(actorOf(t, 'owner'), null)).brandColour).toBeNull();
+  });
+
+  it('FR-02-030, BR-02-09: a logo is re-encoded as PNG, stored, and replaced cleanly', async () => {
+    const { createCanvas } = await import('@napi-rs/canvas');
+    const canvas = createCanvas(400, 120);
+    canvas.getContext('2d').fillRect(0, 0, 200, 60);
+    const t = await createTenant(db);
+    const first = await orgs.setLogo(actorOf(t, 'owner'), await canvas.encode('jpeg'));
+    expect(first.logoUrl).toMatch(/^https:\/\/storage\.test\/organizations\/.+\.png$/);
+    const firstKey = first.logoUrl?.replace('https://storage.test/', '') ?? '';
+    expect([...(stored.get(firstKey) ?? []).subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+    const second = await orgs.setLogo(actorOf(t, 'owner'), await canvas.encode('png'));
+    expect(stored.has(firstKey)).toBe(false);
+    await expect(
+      orgs.setLogo(actorOf(t, 'owner'), new TextEncoder().encode('<svg></svg>')),
+    ).rejects.toMatchObject({ reason: 'logoType' });
+    const removed = await orgs.removeLogo(actorOf(t, 'owner'));
+    expect(removed.logoUrl).toBeNull();
+    expect(stored.has(second.logoUrl?.replace('https://storage.test/', '') ?? '')).toBe(false);
+  });
+});
+
+describe('required two-step verification (FR-02-022, BR-02-10)', () => {
+  it('AC-02-10: a member without it is marked pending on every request until they turn it on', async () => {
+    const t = await createTenant(db);
+    const ana = uniqueEmail('ana');
+    await orgs.inviteMembers(actorOf(t, 'owner'), [ana], 'member');
+    const accepted = await acceptance.acceptWithNewAccount(
+      invitationToken(ana),
+      { name: 'Ana Pérez', password: PASSWORD },
+      browser,
+    );
+    const cookie = accepted.setCookies.map((c) => c.split(';')[0]).join('; ');
+    expect((await sessions.memberFrom({ cookie }))?.twoFactorPending).toBeUndefined();
+
+    await db.update(users).set({ twoFactorEnabled: true }).where(eq(users.id, t.owner.id));
+    await orgs.updateSettings(actorOf(t, 'owner'), { requireTwoFactor: true });
+    expect((await sessions.memberFrom({ cookie }))?.twoFactorPending).toBe(true);
+
+    await db.update(users).set({ twoFactorEnabled: true }).where(eq(users.email, ana));
+    expect((await sessions.memberFrom({ cookie }))?.twoFactorPending).toBeUndefined();
   });
 });

@@ -17,6 +17,8 @@ export class OrganizationModel {
   @Field() name!: string;
   @Field(() => OrganizationSettingsModel) settings!: OrganizationSettingsModel;
   @Field(() => String, { nullable: true }) brandColour!: string | null;
+  /** FR-02-030: short-lived signed URL (BR-02-09). */
+  @Field(() => String, { nullable: true }) logoUrl!: string | null;
 }
 
 /** FR-02-010 */

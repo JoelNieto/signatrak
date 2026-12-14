@@ -194,14 +194,24 @@ export class SignerAccess {
   async senderAndOrganization(
     exec: DatabaseExecutor,
     envelope: EnvelopeRow,
-  ): Promise<{ senderName: string; organizationName: string }> {
+  ): Promise<{
+    senderName: string;
+    organizationName: string;
+    brandColour: string | null;
+    logoStorageKey: string | null;
+  }> {
     const [row] = await exec
-      .select({ senderName: users.name, organizationName: organizations.name })
+      .select({
+        senderName: users.name,
+        organizationName: organizations.name,
+        brandColour: organizations.brandColour,
+        logoStorageKey: organizations.logoStorageKey,
+      })
       .from(envelopes)
       .innerJoin(users, eq(users.id, envelopes.senderId))
       .innerJoin(organizations, eq(organizations.id, envelopes.organizationId))
       .where(eq(envelopes.id, envelope.id));
-    return row ?? { senderName: '', organizationName: '' };
+    return row ?? { senderName: '', organizationName: '', brandColour: null, logoStorageKey: null };
   }
 
   /** The values the `sign.link.*` messages need (FR-04-003). Never document content. */

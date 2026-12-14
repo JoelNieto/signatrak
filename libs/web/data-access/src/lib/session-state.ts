@@ -9,6 +9,8 @@ export interface SignedInMember {
   twoFactorEnabled: boolean;
   activeOrganizationId: string;
   organizations: { id: string; name: string; role: string }[];
+  /** FR-02-022: the active organization requires two-step verification. */
+  twoFactorRequired?: boolean;
 }
 
 /**

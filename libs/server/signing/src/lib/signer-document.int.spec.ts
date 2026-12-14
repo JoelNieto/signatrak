@@ -3,7 +3,11 @@ import { and, eq } from 'drizzle-orm';
 import { createCanvas } from '@napi-rs/canvas';
 import { auditEvents, consents, fields, recipients, type Database } from '@signatrak/server/db';
 import { connectTestDatabase, createTenant, type Tenant } from '@signatrak/server/db/testing';
-import { pageImageKey, type EnvelopeNotification } from '@signatrak/server/core';
+import {
+  pageImageKey,
+  type EnvelopeNotification,
+  type StorageService,
+} from '@signatrak/server/core';
 import { AuditService } from '@signatrak/server/audit';
 import {
   env,
@@ -18,13 +22,25 @@ import { SignerIdentityService } from './signer-identity.service';
 import { SignerDocumentService } from './signer-document.service';
 import { SignerSessionRequired } from './signing-errors';
 
+/** FR-02-030: only presigned logo URLs are needed here. */
+const fakeLogoStorage = {
+  presignDownload: async (key: string) => `https://storage.test/${key}`,
+} as unknown as StorageService;
 const handle = connectTestDatabase();
 const db: Database = handle.db;
 const notifier = recordingNotifier();
 const { storage, objects } = memoryStorage();
 const audit = new AuditService(db);
 const access = new SignerAccess(db, links);
-const identity = new SignerIdentityService(db, env, access, audit, notifier, links);
+const identity = new SignerIdentityService(
+  db,
+  env,
+  access,
+  audit,
+  notifier,
+  links,
+  fakeLogoStorage,
+);
 const service = new SignerDocumentService(db, access, audit, storage);
 
 let org: Tenant;

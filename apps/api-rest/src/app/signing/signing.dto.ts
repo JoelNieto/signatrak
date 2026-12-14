@@ -10,6 +10,13 @@ import {
   type SignatureMethod,
 } from '@signatrak/shared/domain';
 
+/** FR-02-030, FR-02-031 */
+export class SignerBrandingDto {
+  @ApiProperty({ type: String, nullable: true, description: '#rrggbb with 3:1 contrast on white' })
+  colour!: string | null;
+  @ApiProperty({ type: String, nullable: true }) logoUrl!: string | null;
+}
+
 export class LinkSummaryDto {
   @ApiProperty({ enum: ['ready', 'unavailable'] }) state!: 'ready' | 'unavailable';
 
@@ -28,6 +35,11 @@ export class LinkSummaryDto {
 
   @ApiPropertyOptional() senderName?: string;
   @ApiPropertyOptional() organizationName?: string;
+  @ApiPropertyOptional({
+    type: () => SignerBrandingDto,
+    description: 'FR-02-030, FR-02-031: logo (short-lived URL) and colour for the header',
+  })
+  branding?: SignerBrandingDto;
   @ApiPropertyOptional() envelopeTitle?: string;
   @ApiPropertyOptional({ enum: VERIFICATION_METHODS }) channel?: string;
 

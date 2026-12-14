@@ -5,12 +5,15 @@ import {
   Inject,
   Injectable,
   Optional,
+  SetMetadata,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { GqlExecutionContext } from '@nestjs/graphql';
 import { isUuid, MEMBER_ROLES, type MemberRole } from '@signatrak/shared/domain';
 import type { Actor } from './actor';
 import type { ServerEnv } from './config';
+import { TwoFactorRequired } from './errors';
 import { SessionAuthenticator } from './session-authenticator';
 import { SERVER_ENV } from './tokens';
 
@@ -31,6 +34,15 @@ function header(req: RequestLike, name: string): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
+const ALLOW_PENDING_TWO_FACTOR = 'st:allowPendingTwoFactor';
+
+/**
+ * FR-02-022, BR-02-10: lets a member whose organization requires two-step
+ * verification, and who has not turned it on yet, reach this handler (the
+ * shell's `me`). Every other handler answers 403 `twoFactorRequired`.
+ */
+export const AllowPendingTwoFactor = () => SetMetadata(ALLOW_PENDING_TWO_FACTOR, true);
+
 /**
  * Resolves the Actor for the request (FR-01-012).
  *
@@ -45,12 +57,18 @@ export class ActorGuard implements CanActivate {
   constructor(
     @Inject(SERVER_ENV) private readonly env: ServerEnv,
     @Optional() private readonly sessions?: SessionAuthenticator,
+    @Optional() private readonly reflector?: Reflector,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = getRequest(context);
     const member = this.sessions ? await this.sessions.memberFrom(req.headers) : null;
     if (member) {
+      const allowed = this.reflector?.getAllAndOverride<boolean>(ALLOW_PENDING_TWO_FACTOR, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+      if (member.twoFactorPending && !allowed) throw new TwoFactorRequired();
       req.actor = member;
       return true;
     }

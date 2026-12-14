@@ -14,7 +14,7 @@ import {
   type Database,
 } from '@signatrak/server/db';
 import { connectTestDatabase, createTenant, type Tenant } from '@signatrak/server/db/testing';
-import type { EnvelopeNotification } from '@signatrak/server/core';
+import type { EnvelopeNotification, StorageService } from '@signatrak/server/core';
 import { AuditService } from '@signatrak/server/audit';
 import { formatSigningDate } from '@signatrak/shared/domain';
 import {
@@ -33,6 +33,10 @@ import { SignerIdentityService } from './signer-identity.service';
 import { SignerDocumentService } from './signer-document.service';
 import { SignerCompletionService } from './signer-completion.service';
 
+/** FR-02-030: only presigned logo URLs are needed here. */
+const fakeLogoStorage = {
+  presignDownload: async (key: string) => `https://storage.test/${key}`,
+} as unknown as StorageService;
 const handle = connectTestDatabase();
 const db: Database = handle.db;
 const notifier = recordingNotifier();
@@ -41,7 +45,15 @@ const { routing, notified } = recordingRouting(db);
 const { sealing, queued } = recordingSealing();
 const audit = new AuditService(db);
 const access = new SignerAccess(db, links);
-const identity = new SignerIdentityService(db, env, access, audit, notifier, links);
+const identity = new SignerIdentityService(
+  db,
+  env,
+  access,
+  audit,
+  notifier,
+  links,
+  fakeLogoStorage,
+);
 const documentsService = new SignerDocumentService(db, access, audit, storage);
 const completion = new SignerCompletionService(
   db,

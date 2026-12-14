@@ -14,6 +14,8 @@ describe('appRoutes', () => {
     const shell = appRoutes.find((r) => r.path === '');
     expect(shell?.component).toBe(SenderShell);
     expect(shell?.canActivate).toHaveLength(1);
+    // FR-02-022: checked again on every navigation inside the shell.
+    expect(shell?.canActivateChild).toHaveLength(1);
   });
 
   it('keeps the account screens lazy and outside the shell (FRD-01)', () => {
@@ -28,5 +30,6 @@ describe('appRoutes', () => {
     expect(match('iniciar-sesion/codigo')).toEqual({ consumed: [] });
     expect(match('sobres')).toBeNull();
     expect(AUTH_PATHS).toContain('crear-cuenta');
+    expect(match('invitacion/abc')).toEqual({ consumed: [] });
   });
 });

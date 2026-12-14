@@ -10,6 +10,7 @@ const UpdateProfileMutation = graphql(`
       name
       email
       twoFactorEnabled
+      twoFactorRequired
       activeOrganizationId
       organizations {
         id
