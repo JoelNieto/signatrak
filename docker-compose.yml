@@ -41,7 +41,8 @@ services:
       mc encrypt set sse-s3 local/signatrak-documents || true;
       "
 
-  # Catches outgoing email (FRD-07) at http://localhost:8025
+  # Catches outgoing email in development at http://localhost:8025: account emails (FRD-01)
+  # through its send API (MAILPIT_URL), notifications (FRD-07) later.
   mailpit:
     image: axllent/mailpit:latest
     ports:
