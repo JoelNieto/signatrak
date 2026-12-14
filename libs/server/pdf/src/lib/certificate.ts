@@ -16,6 +16,7 @@ import {
   translate,
   type MessageKey,
 } from '@signatrak/shared/i18n';
+import { formatVerificationCode } from '@signatrak/shared/domain';
 
 /** Everything the certificate of completion shows (FR-06-030..033). */
 export interface CertificateData {
@@ -84,14 +85,6 @@ const COLOR = {
 
 const PAGE = { width: 612, height: 792, margin: 50 };
 const FOOTER_SPACE = 36;
-
-/** BR-06-04 display form. */
-export function formatVerificationCode(code: string): string {
-  return code
-    .toUpperCase()
-    .replace(/[^0-9A-Z]/g, '')
-    .replace(/(.{4})(?=.)/g, '$1-');
-}
 
 /**
  * FR-06-030..034: renders the certificate of completion as its own PDF, in

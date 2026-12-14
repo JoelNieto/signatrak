@@ -9,6 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { injectQuery } from '@tanstack/angular-query';
 import {
@@ -35,6 +36,7 @@ import {
 } from '@signatrak/shared/i18n';
 import type { WorkspaceRecipient } from '../editor/workspace';
 
+type SealedPart = 'documents' | 'certificate' | 'all';
 type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | null;
 
 /** Detalle del sobre (FR-03-050..058). */
@@ -209,6 +211,45 @@ type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | null;
           </ul>
         </section>
 
+        @if (env.status === 'completed' && env.sealing.status !== 'notApplicable') {
+          <section class="flex flex-col gap-3" aria-labelledby="sealed-heading">
+            <h2 id="sealed-heading" class="text-heading-md">{{ 'detail.sealedFiles' | t }}</h2>
+            @switch (env.sealing.status) {
+              @case ('sealed') {
+                <!-- FR-06-050, AC-06-11: sealed files and the verification code. -->
+                <p class="text-body-sm text-seal-text" data-sealed>
+                  {{ 'seal.sealed' | t: { fecha: format(env.sealing.sealedAt ?? '') } }}
+                  @if (env.sealing.verificationCode) {
+                    ·
+                    {{ 'seal.verificationCode' | t: { codigo: env.sealing.verificationCode } }}
+                  }
+                </p>
+                <div class="flex flex-wrap gap-2">
+                  @for (p of sealedParts; track p.part) {
+                    <button
+                      stButton
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      [disabled]="busy()"
+                      (click)="downloadSealed(p.part)"
+                    >
+                      {{ p.label | t }}
+                    </button>
+                  }
+                </div>
+              }
+              @case ('failed') {
+                <p class="text-body-sm text-ink-muted" role="status">{{ 'seal.failed' | t }}</p>
+              }
+              @default {
+                <!-- FR-06-042: "Sellando…" until the seal is in place. -->
+                <p class="text-body-sm text-ink-muted" role="status">{{ 'seal.sealing' | t }}</p>
+              }
+            }
+          </section>
+        }
+
         @if (env.auditTrail.length > 0) {
           <section class="flex flex-col gap-3" aria-labelledby="audit-heading">
             <h2 id="audit-heading" class="text-heading-md">{{ 'detail.audit' | t }}</h2>
@@ -375,6 +416,13 @@ export class EnvelopeDetailPage {
   private readonly live = inject(EnvelopeLiveUpdates);
   private readonly signing = inject(MemberSigning);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
+
+  protected readonly sealedParts = [
+    { part: 'documents', label: 'seal.download.documents' },
+    { part: 'certificate', label: 'seal.download.certificate' },
+    { part: 'all', label: 'seal.download.all' },
+  ] as const satisfies readonly { part: SealedPart; label: string }[];
 
   protected readonly workspace = injectQuery(() => this.queries.workspace(this.id()));
   protected readonly envelope = computed(() => this.workspace.data()?.envelope);
@@ -548,6 +596,19 @@ export class EnvelopeDetailPage {
       const { token } = await this.signing.start(this.id());
       await this.router.navigate(['/firmar', token]);
     });
+  }
+
+  /** FR-06-050: short-lived signed URL, opened in place so the browser downloads it. */
+  protected async downloadSealed(part: SealedPart): Promise<void> {
+    await this.run(async () => {
+      const url = await this.commands.sealedDownloadUrl(this.id(), part);
+      this.openUrl(url);
+    });
+  }
+
+  /** Separate so tests can observe navigation without leaving jsdom. */
+  protected openUrl(url: string): void {
+    this.document.defaultView?.location.assign(url);
   }
 
   protected async duplicate(): Promise<void> {

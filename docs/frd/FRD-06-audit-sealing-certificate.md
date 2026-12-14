@@ -2,7 +2,7 @@
 
 Dec 13, 2026 · Joel Nieto
 
-> Exported from the SignaTrak MVP spec docs on 2026-12-13 (doc revision 24). The doc on claude.ai (https://claude.ai/artifact/5LgfPzzL62HJQDsEfRLX9j) is where it is edited; re-export here when it changes. Approved 2026-12-13.
+> Exported from the SignaTrak MVP spec docs on 2026-12-14 (doc revision 26). The doc on claude.ai (https://claude.ai/artifact/5LgfPzzL62HJQDsEfRLX9j) is where it is edited; re-export here when it changes. Approved 2026-12-13.
 
 ## Summary and scope
 
@@ -170,7 +170,8 @@ Members use GraphQL in the app and REST for binary downloads; signers and the ve
 | --- | --- | --- |
 | GraphQL | `Envelope.auditTrail` | Auditoría section: every event with actor, IP and device, for those who manage the envelope; scoped by organization (XR-03) |
 | GraphQL | `Envelope.auditChainValid` | Whether the chain verifies; null for members who cannot see the trail |
-| GraphQL | `Envelope.sealing { status, sealedAt, verificationCode }` | Sealing state on the detail page |
+| GraphQL | `Envelope.sealing { status, sealedAt, verificationCode }` | Sealing state on the detail page: `notApplicable` (not completed), `sealing`, `sealed` or `failed` |
+| GraphQL | `mutation sealedDownloadUrl(envelopeId, part)` | Short-lived signed URL for the app's download buttons; audited like the REST download |
 | REST | `GET /v1/envelopes/{id}/download?part=documents\|certificate\|all` | Sealed PDF, certificate or ZIP (FR-03-058); redirects to a signed URL |
 | REST | `GET /v1/envelopes/{id}/audit.csv` | Audit export (FR-06-006) |
 | REST | `GET /v1/signing/{token}/download` | Signer's sealed PDF (exists; now returns the file) |

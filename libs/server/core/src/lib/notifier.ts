@@ -59,6 +59,14 @@ export type EnvelopeNotification =
       audience: 'sender' | 'recipient';
     }
   | {
+      /** FR-06-043: the sealed copy is ready (sent after sealing, FRD-06 Decisions). */
+      kind: 'envelope_completed';
+      envelopeId: string;
+      envelopeTitle: string;
+      to: { name: string; email: string };
+      audience: 'sender' | 'recipient';
+    }
+  | {
       kind: 'expired' | 'expiring_soon';
       envelopeId: string;
       envelopeTitle: string;

@@ -3,12 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
-import {
-  formatVerificationCode,
-  joinForSealing,
-  renderCertificate,
-  type CertificateData,
-} from './certificate';
+import { joinForSealing, renderCertificate, type CertificateData } from './certificate';
 import { openWithPdfJs } from './pdfjs';
 
 const logoSvg = readFileSync(
@@ -189,11 +184,5 @@ describe('joinForSealing', () => {
     } finally {
       await close();
     }
-  });
-});
-
-describe('formatVerificationCode', () => {
-  it('BR-06-04: groups 12 characters as XXXX-XXXX-XXXX', () => {
-    expect(formatVerificationCode('7k3m9q2xj4wd')).toBe('7K3M-9Q2X-J4WD');
   });
 });

@@ -98,6 +98,11 @@ const EnvelopeWorkspaceQuery = graphql(`
         recipientId
       }
       auditChainValid
+      sealing {
+        status
+        sealedAt
+        verificationCode
+      }
     }
   }
 `);
@@ -239,6 +244,11 @@ const VoidEnvelope = graphql(`
     }
   }
 `);
+const SealedDownloadUrl = graphql(`
+  mutation SealedDownloadUrl($envelopeId: ID!, $part: SealedPart!) {
+    sealedDownloadUrl(envelopeId: $envelopeId, part: $part)
+  }
+`);
 const DuplicateEnvelope = graphql(`
   mutation DuplicateEnvelope($id: ID!) {
     duplicateEnvelope(id: $id) {
@@ -371,6 +381,18 @@ export class EnvelopeCommands {
   void(id: string, reason: string) {
     return this.run(id, VoidEnvelope, { id, reason });
   }
+  /** FR-06-050: a short-lived URL of the sealed PDF, the certificate or both (audited). */
+  async sealedDownloadUrl(
+    envelopeId: string,
+    part: 'documents' | 'certificate' | 'all',
+  ): Promise<string> {
+    const { sealedDownloadUrl } = await this.client.request(SealedDownloadUrl, {
+      envelopeId,
+      part,
+    });
+    return sealedDownloadUrl;
+  }
+
   async duplicate(id: string): Promise<string> {
     const { duplicateEnvelope } = await this.run(null, DuplicateEnvelope, { id });
     return duplicateEnvelope.id;

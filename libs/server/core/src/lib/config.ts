@@ -25,12 +25,29 @@ export const serverEnvSchema = z
      * every outstanding signing link. Required in production.
      */
     SIGNING_TOKEN_SECRET: z.string().min(32).default(DEV_SIGNING_SECRET),
+    /**
+     * FR-06-023: the platform seal, as PEM (self-issued for now: FRD-06 Decisions;
+     * create one with `pnpm seal:create-test-cert`). Outside production a
+     * throwaway self-issued seal is made at boot when these are missing.
+     */
+    SEAL_CERTIFICATE_PEM: z.string().optional(),
+    SEAL_PRIVATE_KEY_PEM: z.string().optional(),
+    /** Where the certificate's QR code and link point (FR-06-033); defaults to WEB_ORIGIN/verificar. */
+    VERIFY_URL: z.string().url().optional(),
   })
   .refine(
     (env) => env.NODE_ENV !== 'production' || env.SIGNING_TOKEN_SECRET !== DEV_SIGNING_SECRET,
     {
       path: ['SIGNING_TOKEN_SECRET'],
       message: 'must be set in production',
+    },
+  )
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' || (!!env.SEAL_CERTIFICATE_PEM && !!env.SEAL_PRIVATE_KEY_PEM),
+    {
+      path: ['SEAL_CERTIFICATE_PEM'],
+      message: 'and SEAL_PRIVATE_KEY_PEM must be set in production',
     },
   );
 

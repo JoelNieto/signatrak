@@ -49,6 +49,7 @@
     "class-validator": "^0.15.1",
     "dataloader": "^2.2.3",
     "drizzle-orm": "^0.45.4",
+    "fflate": "^0.8.4",
     "graphql": "^16.15.0",
     "graphql-depth-limit": "^1.1.0",
     "graphql-query-complexity": "^2.0.0",

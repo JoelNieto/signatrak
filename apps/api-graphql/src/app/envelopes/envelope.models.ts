@@ -11,7 +11,7 @@ import {
   type RecipientType,
   type VerificationMethod,
 } from '@signatrak/shared/domain';
-import { QUICK_FILTERS, type QuickFilter } from '@signatrak/server/envelopes';
+import { QUICK_FILTERS, SEALED_PARTS, type QuickFilter } from '@signatrak/server/envelopes';
 import { SENDER_ACTIONS } from '@signatrak/shared/domain';
 
 /*
@@ -30,6 +30,8 @@ export const VerificationMethodEnum = asEnum(VERIFICATION_METHODS);
 export const FieldTypeEnum = asEnum(FIELD_TYPES);
 export const QuickFilterEnum = asEnum(QUICK_FILTERS);
 export const SenderActionEnum = asEnum(SENDER_ACTIONS);
+export const SealingStatusEnum = asEnum(['notApplicable', 'sealing', 'sealed', 'failed'] as const);
+export const SealedPartEnum = asEnum(SEALED_PARTS);
 
 registerEnumType(EnvelopeStatusEnum, { name: 'EnvelopeStatus' });
 registerEnumType(RecipientStatusEnum, { name: 'RecipientStatus' });
@@ -38,6 +40,8 @@ registerEnumType(VerificationMethodEnum, { name: 'VerificationMethod' });
 registerEnumType(FieldTypeEnum, { name: 'FieldType' });
 registerEnumType(QuickFilterEnum, { name: 'EnvelopeQuickFilter' });
 registerEnumType(SenderActionEnum, { name: 'SenderAction' });
+registerEnumType(SealingStatusEnum, { name: 'SealingStatus' });
+registerEnumType(SealedPartEnum, { name: 'SealedPart' });
 
 @ObjectType('PageSize')
 export class PageSizeModel {
@@ -165,6 +169,14 @@ export class AuditEventModel {
   userAgent!: string | null;
   @Field(() => String, { description: 'Event details as JSON' }) payloadJson!: string;
   @Field(() => String) hash!: string;
+}
+
+@ObjectType('Sealing', { description: 'FR-06-042: where sealing stands' })
+export class SealingModel {
+  @Field(() => SealingStatusEnum) status!: keyof typeof SealingStatusEnum;
+  @Field(() => Date, { nullable: true }) sealedAt!: Date | null;
+  @Field(() => String, { nullable: true, description: 'BR-06-04, as XXXX-XXXX-XXXX' })
+  verificationCode!: string | null;
 }
 
 @ObjectType('SendResult')

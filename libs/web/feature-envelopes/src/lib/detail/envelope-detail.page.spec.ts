@@ -92,6 +92,7 @@ const envelope = {
     },
   ],
   auditChainValid: true,
+  sealing: { status: 'notApplicable', sealedAt: null, verificationCode: null },
 };
 
 describe('EnvelopeDetailPage', () => {
@@ -237,5 +238,66 @@ describe('EnvelopeDetailPage', () => {
       b.textContent?.trim(),
     );
     expect(labels).not.toContain('Firmar');
+  });
+
+  function withEnvelope(patch: Record<string, unknown>) {
+    const base = request.getMockImplementation();
+    request.mockImplementation((doc, variables) =>
+      variables && 'part' in variables
+        ? Promise.resolve({ sealedDownloadUrl: `https://files.test/${String(variables['part'])}` })
+        : Promise.resolve(base?.(doc, variables)).then((r) =>
+            r && 'envelope' in r ? { envelope: { ...envelope, ...patch } } : r,
+          ),
+    );
+  }
+
+  it('AC-06-11: a sealed envelope shows "Sellado el", the code and three downloads', async () => {
+    withEnvelope({
+      status: 'completed',
+      completedAt: '2026-12-13T03:00:00Z',
+      allowedActions: ['duplicate'],
+      sealing: {
+        status: 'sealed',
+        sealedAt: '2026-12-13T03:01:00Z',
+        verificationCode: '7K2M-9QXD-4TPA',
+      },
+    });
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[data-sealed]')?.textContent).toContain('Sellado el');
+    expect(root.textContent).toContain('Código de verificación: 7K2M-9QXD-4TPA');
+    const labels = [...root.querySelectorAll('button')].map((b) => b.textContent?.trim());
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        'Descargar documento',
+        'Descargar certificado',
+        'Descargar todo (ZIP)',
+      ]),
+    );
+    const assign = vi
+      .spyOn(fixture.componentInstance as unknown as { openUrl(url: string): void }, 'openUrl')
+      .mockImplementation(() => undefined);
+    [...root.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Descargar certificado')
+      ?.click();
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('https://files.test/certificate'));
+    expect(request).toHaveBeenCalledWith(expect.anything(), {
+      envelopeId: 'e1',
+      part: 'certificate',
+    });
+  });
+
+  it('FR-06-042: a completed envelope still sealing shows "Sellando…" and no downloads', async () => {
+    withEnvelope({
+      status: 'completed',
+      completedAt: '2026-12-13T03:00:00Z',
+      allowedActions: ['duplicate'],
+      sealing: { status: 'sealing', sealedAt: null, verificationCode: null },
+    });
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Sellando…');
+    const labels = [...root.querySelectorAll('button')].map((b) => b.textContent?.trim());
+    expect(labels).not.toContain('Descargar documento');
   });
 });

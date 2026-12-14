@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Module } from '@nestjs/common';
 import { GraphQLModule } from '@nestjs/graphql';
@@ -15,6 +16,8 @@ import { EnvelopeMutationsResolver } from './envelopes/envelope-mutations.resolv
 import { AuditModule } from '@signatrak/server/audit';
 import { EnvelopeEvents } from './envelopes/envelope-events';
 import { EnvelopeScheduler } from './jobs/envelope-scheduler';
+import { SealingModule } from '@signatrak/server/sealing';
+import { SealingScheduler } from './jobs/sealing-scheduler';
 
 const isProduction = process.env['NODE_ENV'] === 'production';
 
@@ -26,6 +29,11 @@ const MAX_QUERY_DEPTH = 8;
     CoreModule,
     EnvelopesModule,
     AuditModule,
+    // The logo file, copied next to the bundle by webpack (never retyped).
+    SealingModule.register({
+      logoSvg: () =>
+        readFileSync(join(__dirname, 'assets/logos/signatrak-horizontal-color.svg'), 'utf8'),
+    }),
     ScheduleModule.forRoot(),
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
@@ -51,6 +59,7 @@ const MAX_QUERY_DEPTH = 8;
     EnvelopeMutationsResolver,
     EnvelopeEvents,
     EnvelopeScheduler,
+    SealingScheduler,
   ],
 })
 export class AppModule {}

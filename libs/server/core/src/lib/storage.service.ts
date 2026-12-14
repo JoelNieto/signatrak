@@ -148,3 +148,18 @@ export function signatureImageKey(
 ): string {
   return `${organizationId}/signatures/${envelopeId}/${adoptedSignatureId}.png`;
 }
+
+/** FRD-06: the sealed PDF (documents + certificate pages), written once by the sealing job. */
+export function sealedPdfKey(organizationId: string, envelopeId: string): string {
+  return `${organizationId}/sealed/${envelopeId}/sobre-sellado.pdf`;
+}
+
+/** FR-06-034: the standalone, unsealed copy of the certificate pages. */
+export function certificateKey(organizationId: string, envelopeId: string): string {
+  return `${organizationId}/sealed/${envelopeId}/certificado.pdf`;
+}
+
+/** FR-03-058: both files as a ZIP, built on first download. */
+export function sealedZipKey(organizationId: string, envelopeId: string): string {
+  return `${organizationId}/sealed/${envelopeId}/sobre-y-certificado.zip`;
+}

@@ -8,3 +8,4 @@ export * from './lib/envelope-lifecycle.service';
 export * from './lib/documents.service';
 export * from './lib/envelope-jobs.service';
 export * from './lib/notifications';
+export * from './lib/sealed-files.service';
