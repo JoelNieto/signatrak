@@ -29,6 +29,7 @@ import {
   isUuid,
   LIMITS,
   nextSignerColour,
+  normalizeDropdownOptions,
   normalizeEmail,
   normalizePhone,
   validateFieldPlacement,
@@ -87,6 +88,8 @@ export interface FieldInput {
   label?: string | null;
   placeholder?: string | null;
   maxLength?: number | null;
+  /** Lista: 2 to 20 options (FR-03-023). */
+  options?: string[] | null;
 }
 
 const blankToNull = (v: string | null | undefined) => (v?.trim() ? v.trim() : null);
@@ -442,6 +445,11 @@ export class DraftEditorService {
           throw new RuleViolation('fieldLabelTooLong', { index, max: LIMITS.maxFieldLabelLength });
         }
         const maxLength = f.type === 'text' ? (f.maxLength ?? null) : null;
+        // FR-03-023: a Lista holds 2 to 20 different options; other types hold none.
+        const options = f.type === 'dropdown' ? normalizeDropdownOptions(f.options) : null;
+        if (f.type === 'dropdown' && !options) {
+          throw new RuleViolation('invalidField', { index, issues: ['invalidOptions'] });
+        }
         const issues = validateFieldPlacement({ ...f, label, maxLength }, doc.pages);
         if (issues.length > 0) throw new RuleViolation('invalidField', { index, issues });
 
@@ -462,6 +470,7 @@ export class DraftEditorService {
           label,
           placeholder,
           maxLength,
+          options,
         };
       });
 
@@ -483,6 +492,7 @@ export class DraftEditorService {
             label: sql`excluded.label`,
             placeholder: sql`excluded.placeholder`,
             maxLength: sql`excluded.max_length`,
+            options: sql`excluded.options`,
             updatedAt: sql`now()`,
           },
           // Only ever touch this envelope's fields, whatever id was sent.

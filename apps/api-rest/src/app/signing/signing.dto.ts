@@ -109,6 +109,12 @@ export class SignerFieldDto {
   @ApiProperty({ type: String, nullable: true }) label!: string | null;
   @ApiProperty({ type: String, nullable: true }) placeholder!: string | null;
   @ApiProperty({ type: Number, nullable: true }) maxLength!: number | null;
+  @ApiProperty({
+    type: [String],
+    nullable: true,
+    description: 'Lista: the options to pick from (FR-04-034)',
+  })
+  options!: string[] | null;
   @ApiProperty({ type: String, nullable: true }) value!: string | null;
   @ApiProperty() filled!: boolean;
   @ApiProperty({ type: String, nullable: true }) adoptedSignatureId!: string | null;

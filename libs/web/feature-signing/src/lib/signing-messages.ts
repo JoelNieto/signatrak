@@ -52,6 +52,8 @@ export function errorMessage(error: unknown): Message {
       return { key: 'sign.notSealed' };
     case 'textTooLong':
       return { key: 'sign.textTooLong', params: { max: Number(p['max'] ?? 0) } };
+    case 'notAnOption':
+      return { key: 'sign.notAnOption' };
     case 'signatureEmpty':
       return { key: 'sign.adopt.drawEmpty' };
     case 'signatureTooLarge':

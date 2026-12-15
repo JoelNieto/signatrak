@@ -306,6 +306,26 @@ describe('adopt and fill (FR-04-030..036, BR-04-08, BR-04-09)', () => {
     );
   });
 
+  it('AC-04-16: a Lista takes one of its options, counts toward finishing and keeps it on a bad value', async () => {
+    const options = ['Tiempo completo', 'Medio tiempo'];
+    const { request, mine } = await ready([
+      { name: 'Maria', fields: [{ type: 'dropdown', options }] },
+    ]);
+    const [lista] = mine;
+    const view = await service.envelope(request);
+    expect(view.fields.find((f) => f.id === lista.id)?.options).toEqual(options);
+
+    const picked = await service.fillField(request, lista.id, { value: 'Medio tiempo' });
+    expect(picked.field.value).toBe('Medio tiempo');
+    expect(picked.progress).toMatchObject({ completed: 1, total: 1, canFinish: true });
+
+    expect(
+      (await reasonOf(service.fillField(request, lista.id, { value: 'Por horas' }))).reason,
+    ).toBe('notAnOption');
+    const after = await service.envelope(request);
+    expect(after.fields.find((f) => f.id === lista.id)?.value).toBe('Medio tiempo');
+  });
+
   it('AC-04-07: progress is kept when the signer leaves and verifies again', async () => {
     const { e, request, mine } = await ready([
       {

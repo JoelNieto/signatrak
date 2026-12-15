@@ -66,6 +66,8 @@ export class TemplateFieldModel {
   @Field(() => String, { nullable: true }) label!: string | null;
   @Field(() => String, { nullable: true }) placeholder!: string | null;
   @Field(() => Int, { nullable: true }) maxLength!: number | null;
+  @Field(() => [String], { nullable: true, description: 'Lista: the options (FR-03-023)' })
+  options!: string[] | null;
 }
 
 @ObjectType('Template')
@@ -175,6 +177,8 @@ export class TemplateFieldInput {
   @Field(() => String, { nullable: true }) label?: string | null;
   @Field(() => String, { nullable: true }) placeholder?: string | null;
   @Field(() => Int, { nullable: true }) maxLength?: number | null;
+  @Field(() => [String], { nullable: true, description: 'Lista: 2 to 20 options (FR-03-023)' })
+  options?: string[] | null;
 }
 
 @InputType()

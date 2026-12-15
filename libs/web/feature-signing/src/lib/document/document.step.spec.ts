@@ -18,6 +18,7 @@ const field = (over: Partial<SignerField> & Pick<SignerField, 'id' | 'type'>): S
   label: null,
   placeholder: null,
   maxLength: null,
+  options: null,
   value: null,
   filled: false,
   adoptedSignatureId: null,
@@ -159,6 +160,39 @@ describe('DocumentStep (FR-04-021..044)', () => {
     await settle();
     expect(fieldButton('f-check').getAttribute('aria-pressed')).toBe('true');
     expect(emitted.at(-1)?.progress.completed).toBe(1);
+  });
+
+  it('FR-04-034, AC-04-16: a Lista opens its options and saves the one picked', async () => {
+    const lista = field({
+      id: 'f-list',
+      type: 'dropdown',
+      y: 300,
+      label: 'Jornada',
+      options: ['Tiempo completo', 'Medio tiempo'],
+    });
+    fixture.componentRef.setInput('envelope', { ...ENVELOPE, fields: [...FIELDS, lista] });
+    fixture.detectChanges();
+    expect(fieldButton('f-list').textContent?.trim()).toBe('Elegir');
+    expect(fieldButton('f-list').getAttribute('aria-label')).toContain('Jornada');
+
+    fieldButton('f-list').click();
+    fixture.detectChanges();
+    const options = [...root().querySelectorAll<HTMLInputElement>('[data-choice-options] input')];
+    expect(options.map((o) => o.value)).toEqual(['Tiempo completo', 'Medio tiempo']);
+    expect(root().querySelector('[data-choice-options] legend')?.textContent?.trim()).toBe(
+      'Jornada',
+    );
+    options[1].checked = true;
+    options[1].closest('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    const req = http.expectOne(`${BASE}/fields/f-list`);
+    expect(req.request.body).toEqual({ value: 'Medio tiempo' });
+    req.flush({
+      field: { ...lista, value: 'Medio tiempo', filled: true },
+      progress: { ...ENVELOPE.progress, completed: 1 },
+    });
+    await settle();
+    expect(fieldButton('f-list').textContent?.trim()).toBe('Medio tiempo');
   });
 
   it('FR-04-030: the first Firma opens "Adoptar firma"; FR-04-032: later ones sign with one tap', async () => {

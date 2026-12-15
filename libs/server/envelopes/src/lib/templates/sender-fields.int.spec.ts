@@ -408,3 +408,57 @@ describe('saving and duplicating envelopes with sender fields', () => {
     ]);
   });
 });
+
+describe('signer Lista (FR-03-020, FR-03-023)', () => {
+  const jornada = ['Tiempo completo', 'Medio tiempo'];
+
+  it('a role gets a Lista with 2 to 20 options, which travel to the envelope and its copy', async () => {
+    const { template, doc, employee: role } = await jobContract();
+    await expect(
+      templatesService.upsertFields(ana(), template.id, [
+        { documentId: doc.id, roleId: role.id, type: 'dropdown', options: ['Una'], ...box(2, 300) },
+      ]),
+    ).rejects.toMatchObject({ reason: 'invalidField', params: { issues: ['invalidOptions'] } });
+
+    const [saved] = await templatesService.upsertFields(ana(), template.id, [
+      {
+        documentId: doc.id,
+        roleId: role.id,
+        type: 'dropdown',
+        label: 'Jornada',
+        options: [' Tiempo completo ', 'Medio tiempo'],
+        ...box(2, 300),
+      },
+    ]);
+    expect(saved.options).toEqual(jornada);
+
+    const { envelope } = await use.use(ana(), template.id, { fills: employee });
+    const signerLista = async (envelopeId: string) =>
+      (
+        await db
+          .select()
+          .from(fields)
+          .where(and(eq(fields.envelopeId, envelopeId), eq(fields.type, 'dropdown')))
+      ).map((f) => [f.filledBy, f.options]);
+    expect(await signerLista(envelope.id)).toEqual([['signer', jornada]]);
+
+    const copy = await lifecycle.duplicate(ana(), envelope.id);
+    expect(await signerLista(copy.id)).toEqual([['signer', jornada]]);
+  });
+
+  it('options belong to a Lista only', async () => {
+    const { template, doc, employee: role } = await jobContract();
+    const [text] = await templatesService.upsertFields(ana(), template.id, [
+      {
+        documentId: doc.id,
+        roleId: role.id,
+        type: 'text',
+        label: 'Cargo',
+        options: jornada,
+        ...box(2, 340),
+        height: 40,
+      },
+    ]);
+    expect(text.options).toBeNull();
+  });
+});

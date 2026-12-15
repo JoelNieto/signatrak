@@ -71,7 +71,7 @@ The signer reaches the document only through the code and consent; from there th
 | FR-04-031 | Initials are adopted the same way; typed initials default to the first letters of the signer's name. | Must |
 | FR-04-032 | After adoption, each further Firma or Iniciales field is signed with one tap on that field. Each tap is a separate act of intent and is recorded. | Must |
 | FR-04-033 | A member signing from the app can use the signature saved in their profile (FRD-01). | Should |
-| FR-04-034 | Texto fields take free text up to their max length; Casilla fields toggle. Nombre and Fecha de firma are filled by the system at signing (FR-03-024) and shown as a preview. | Must |
+| FR-04-034 | Texto fields take free text up to their max length; Casilla fields toggle; Lista fields offer their options and take the one the signer picks. Nombre and Fecha de firma are filled by the system at signing (FR-03-024) and shown as a preview. | Must |
 | FR-04-035 | Each completed field is saved as the signer goes, so leaving and returning with a new code keeps the progress. | Must |
 | FR-04-036 | A signer can clear a field they filled, until they finish. | Must |
 
@@ -105,7 +105,7 @@ The signer reaches the document only through the code and consent; from there th
 | BR-04-06 | A signer can only read and write their own fields. Other signers' fields and values, and other recipients' details, are never returned to them (XR-04). |
 | BR-04-07 | Before finishing, the hash of each document must equal its hash at send (FR-03-041). A mismatch blocks signing and alerts the operations team. |
 | BR-04-08 | An uploaded signature image is at most 2 MB, PNG or JPG; it is converted to PNG and stored with the envelope. A drawn signature must have at least one stroke. |
-| BR-04-09 | A Texto value respects the field's max length; a required Casilla must be ticked to finish. |
+| BR-04-09 | A Texto value respects the field's max length; a required Casilla must be ticked to finish; a Lista value is one of its options, and a required Lista needs one to finish. |
 | BR-04-10 | A decline reason is 5 to 500 characters. It is shown to the sender and to recipients who were already notified, and kept in the audit trail. |
 | BR-04-11 | Each recorded act (verification, consent, each signed field, finish, decline) stores the time (UTC), IP address and user agent (FRD-06 evidence). |
 | BR-04-12 | Fecha de firma is the date the signer finishes, in America/Panama, format dd/mm/aaaa (XR-02). Nombre is the recipient's name as the sender entered it. |
@@ -220,6 +220,7 @@ Sender-side live status uses the existing `envelopeUpdated` subscription (FR-03-
 | AC-04-13 | Signer A is verified | A calls the field API with signer B's field id | it is refused as not found, and nothing about B's field is returned |
 | AC-04-14 | A document's stored hash differs from its hash at send | the signer presses "Finalizar firma" | signing is blocked and no `recipient.signed` is written |
 | AC-04-15 | A keyboard-only user with a screen reader | they go through the ceremony with a typed signature | they can verify, consent, fill, sign and finish without a mouse |
+| AC-04-16 | A required Lista with options Tiempo completo and Medio tiempo | the signer picks Medio tiempo, then the API is sent a value that is not an option | the first is saved and counts toward finishing; the second is refused and the saved value stays |
 
 ## Decisions
 
@@ -233,3 +234,4 @@ The open questions were settled on Dec 13, 2026, with the proposed answers:
 - [x] **Delegation:** not in the MVP; the sender corrects the recipient instead.
 - [x] **Decline attachments:** text only.
 - [x] **Download after completion:** for as long as the envelope is retained (XR-14), with a new code each time.
+- [ ] **Signer Lista (amendment, 2026-12-15):** signers get the Lista field (FR-03-020, FR-03-023, FR-04-034, BR-04-09), with the same option rules as a sender Lista. It prints as the chosen option, like Texto. Alternative: keep Lista for sender fields only and use Casillas for choices. Fecha and Número stay sender-only.

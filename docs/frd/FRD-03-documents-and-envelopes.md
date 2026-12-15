@@ -61,10 +61,10 @@ The sender's flow has four steps, shown as a stepper: **Documentos → Destinata
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
-| FR-03-020 | The editor shows the pages with a palette of field types: Firma, Iniciales, Nombre, Fecha de firma, Texto, Casilla. Fields are placed by drag-and-drop or click-to-place. | Must |
+| FR-03-020 | The editor shows the pages with a palette of field types: Firma, Iniciales, Nombre, Fecha de firma, Texto, Casilla, Lista. Fields are placed by drag-and-drop or click-to-place. | Must |
 | FR-03-021 | Every field is assigned to one signer; each signer has a distinct colour, and a signer selector sets the assignee for new fields. | Must |
 | FR-03-022 | Fields can be moved, resized (signature and initials keep a minimum size), duplicated, deleted and marked required or optional. Undo/redo covers the last 20 actions. | Must |
-| FR-03-023 | Text fields have a label shown to the signer, an optional placeholder and a max length. Casilla fields can be required. | Must |
+| FR-03-023 | Text fields have a label shown to the signer, an optional placeholder and a max length. Casilla fields can be required. Lista fields have a label and 2 to 20 different options, the same rules as a sender Lista (FR-05-051). | Must |
 | FR-03-024 | Nombre and Fecha de firma fill automatically when the signer signs and cannot be edited by the signer. | Must |
 | FR-03-025 | Field positions are stored in PDF points relative to the page, independent of zoom and screen size. | Must |
 | FR-03-026 | "Agregar a todas las páginas" places a copy of an Iniciales field on every page of the document. | Should |

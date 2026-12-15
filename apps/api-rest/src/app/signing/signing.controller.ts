@@ -198,7 +198,8 @@ export class SigningController {
   @ApiNotFoundResponse({ description: 'Not one of this signer’s fields (AC-04-13)' })
   @ApiConflictResponse({ description: 'consentRequired' })
   @ApiUnprocessableEntityResponse({
-    description: 'signatureNotAdopted, textTooLong, invalidCheckboxValue, fieldNotFillable',
+    description:
+      'signatureNotAdopted, textTooLong, invalidCheckboxValue, notAnOption, fieldNotFillable',
   })
   fillField(
     @Param('token') token: string,

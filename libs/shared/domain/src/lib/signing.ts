@@ -230,7 +230,7 @@ export function isSignerFillable(type: FieldType): boolean {
 
 /**
  * Whether a field counts as complete. A Casilla counts only when ticked
- * (BR-04-09); Firma and Iniciales once signed; Texto when not blank.
+ * (BR-04-09); Firma and Iniciales once signed; Texto when not blank; Lista once chosen.
  */
 export function isFieldComplete(field: Pick<SignerField, 'type' | 'value' | 'filledAt'>): boolean {
   switch (field.type) {
@@ -241,6 +241,8 @@ export function isFieldComplete(field: Pick<SignerField, 'type' | 'value' | 'fil
       return field.filledAt !== null;
     case 'text':
       return !!field.value?.trim();
+    case 'dropdown':
+      return !!field.value;
     default:
       return true;
   }
@@ -288,14 +290,15 @@ export function signerProgress(fields: readonly SignerField[]): SignerProgress {
   };
 }
 
-export type FieldValueIssue = 'fieldNotFillable' | 'textTooLong' | 'invalidCheckboxValue';
+export type FieldValueIssue =
+  'fieldNotFillable' | 'textTooLong' | 'invalidCheckboxValue' | 'notAnOption';
 
 /**
- * FR-04-034, BR-04-09: what a signer may write into a Texto or Casilla field.
+ * FR-04-034, BR-04-09: what a signer may write into a Texto, Casilla or Lista field.
  * Firma and Iniciales are signed with an adopted signature, not a value.
  */
 export function validateFieldValue(
-  field: { type: FieldType; maxLength?: number | null },
+  field: { type: FieldType; maxLength?: number | null; options?: readonly string[] | null },
   value: string,
 ): FieldValueIssue | null {
   switch (field.type) {
@@ -303,6 +306,8 @@ export function validateFieldValue(
       return value.length > (field.maxLength ?? MAX_TEXT_FIELD_LENGTH) ? 'textTooLong' : null;
     case 'checkbox':
       return value === 'true' || value === 'false' ? null : 'invalidCheckboxValue';
+    case 'dropdown':
+      return field.options?.includes(value) ? null : 'notAnOption';
     default:
       return 'fieldNotFillable';
   }

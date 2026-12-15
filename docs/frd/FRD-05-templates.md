@@ -84,7 +84,7 @@ Sender fields hold what the sender knows and the signer must not change, such as
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
-| FR-05-050 | Campos offers "Remitente (al enviar)" in the assignee selector beside the roles. Fields assigned to it are sender fields, of type Texto, Fecha, Número or Lista. Firma, Iniciales, Nombre, Fecha de firma and Casilla cannot be assigned to it. | Must |
+| FR-05-050 | Campos offers "Remitente (al enviar)" in the assignee selector beside the roles. Fields assigned to it are sender fields, of type Texto, Fecha, Número or Lista. Firma, Iniciales, Nombre, Fecha de firma and Casilla cannot be assigned to it; Fecha and Número are for sender fields only (signers get Lista too, FR-03-020). | Must |
 | FR-05-051 | A sender field has a label (required, up to 60 characters), a key, a required flag and an optional default value. Texto has a max length (up to 1,000) and may be multi-line; Número may have a minimum, a maximum and decimals; Lista has 2 to 20 options. | Must |
 | FR-05-052 | The key is a slug of the first label (`fecha-de-inicio`) and keeps its value when the label is renamed, like role keys (FR-05-012). Fields with the same key are one value: placing it on another page shows the value in both places. | Must |
 | FR-05-053 | "Usar plantilla" shows "Datos del sobre" under the roles: one input per key, in document order, holding its default value. The sender may leave them empty; the draft is still created. | Must |

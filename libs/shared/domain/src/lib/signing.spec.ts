@@ -225,6 +225,18 @@ describe('fields (FR-04-023, FR-04-034, BR-04-09)', () => {
     expect(validateFieldValue({ type: 'checkbox' }, 'yes')).toBe('invalidCheckboxValue');
   });
 
+  it('BR-04-09, AC-04-16: a Lista takes one of its options and counts once chosen', () => {
+    const lista = { type: 'dropdown' as const, options: ['Tiempo completo', 'Medio tiempo'] };
+    expect(validateFieldValue(lista, 'Medio tiempo')).toBeNull();
+    expect(validateFieldValue(lista, 'Por horas')).toBe('notAnOption');
+    expect(validateFieldValue(lista, '')).toBe('notAnOption');
+    expect(validateFieldValue({ type: 'dropdown' }, 'x')).toBe('notAnOption');
+    expect(isFieldComplete({ type: 'dropdown', value: null, filledAt: null })).toBe(false);
+    expect(isFieldComplete({ type: 'dropdown', value: 'Medio tiempo', filledAt: new Date() })).toBe(
+      true,
+    );
+  });
+
   it('FR-04-034: Nombre, Fecha de firma, Firma and Iniciales take no typed value', () => {
     for (const type of ['name', 'date_signed', 'signature', 'initials'] as const) {
       expect(validateFieldValue({ type }, 'x')).toBe('fieldNotFillable');

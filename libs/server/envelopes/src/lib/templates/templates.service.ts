@@ -44,6 +44,7 @@ import {
   roleKeyFor,
   roleNamesForRecipients,
   templateGaps,
+  normalizeDropdownOptions,
   validateFieldPlacement,
   type FieldType,
   type RecipientType,
@@ -105,6 +106,8 @@ export interface TemplateFieldInput {
   label?: string | null;
   placeholder?: string | null;
   maxLength?: number | null;
+  /** Lista: 2 to 20 options (FR-03-023). */
+  options?: string[] | null;
 }
 
 export interface TemplateSummary {
@@ -570,6 +573,11 @@ export class TemplatesService {
           throw new RuleViolation('fieldLabelTooLong', { index, max: LIMITS.maxFieldLabelLength });
         }
         const maxLength = f.type === 'text' ? (f.maxLength ?? null) : null;
+        // FR-03-023: a Lista holds 2 to 20 different options; other types hold none.
+        const options = f.type === 'dropdown' ? normalizeDropdownOptions(f.options) : null;
+        if (f.type === 'dropdown' && !options) {
+          throw new RuleViolation('invalidField', { index, issues: ['invalidOptions'] });
+        }
         const issues = validateFieldPlacement({ ...f, label, maxLength }, doc.pages);
         if (issues.length > 0) throw new RuleViolation('invalidField', { index, issues });
         return {
@@ -588,6 +596,7 @@ export class TemplatesService {
           label,
           placeholder,
           maxLength,
+          options,
         };
       });
       const saved = await tx
@@ -608,6 +617,7 @@ export class TemplatesService {
             label: sql`excluded.label`,
             placeholder: sql`excluded.placeholder`,
             maxLength: sql`excluded.max_length`,
+            options: sql`excluded.options`,
             updatedAt: sql`now()`,
           },
           setWhere: eq(templateFields.templateId, templateId),
@@ -930,6 +940,7 @@ export class TemplatesService {
               label: f.label,
               placeholder: f.placeholder,
               maxLength: f.maxLength,
+              options: f.options,
             })),
           );
         }

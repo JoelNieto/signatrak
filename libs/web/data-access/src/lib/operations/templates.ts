@@ -98,6 +98,7 @@ const TemplateDetailQuery = graphql(`
         label
         placeholder
         maxLength
+        options
       }
       senderFields {
         id

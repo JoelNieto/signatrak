@@ -13,8 +13,24 @@ export const SENDER_FIELD_TYPES = [
 ] as const satisfies readonly FieldType[];
 export type SenderFieldType = (typeof SENDER_FIELD_TYPES)[number];
 
-/** Field types only a sender field can have: a signer never gets Fecha, Número or Lista. */
-export const SENDER_ONLY_FIELD_TYPES: readonly FieldType[] = ['date', 'number', 'dropdown'];
+/** Field types only a sender field can have: a signer never gets Fecha or Número (Lista is for both, FR-03-020). */
+export const SENDER_ONLY_FIELD_TYPES: readonly FieldType[] = ['date', 'number'];
+
+/**
+ * FR-05-051, FR-03-023: a Lista's options, trimmed: 2 to 20, none blank or too
+ * long, all different. Null when they break a rule.
+ */
+export function normalizeDropdownOptions(
+  options: readonly string[] | null | undefined,
+): string[] | null {
+  const out = (options ?? []).map((o) => o.trim());
+  return out.length < LIMITS.minDropdownOptions ||
+    out.length > LIMITS.maxDropdownOptions ||
+    out.some((o) => !o || o.length > LIMITS.maxDropdownOptionLength) ||
+    new Set(out).size !== out.length
+    ? null
+    : out;
+}
 
 export function isSenderFieldType(type: FieldType): type is SenderFieldType {
   return (SENDER_FIELD_TYPES as readonly FieldType[]).includes(type);
@@ -117,16 +133,9 @@ export function normalizeSenderFieldConfig(
   }
 
   if (config.type === 'dropdown') {
-    const options = (config.options ?? []).map((o) => o.trim());
-    if (
-      options.length < LIMITS.minDropdownOptions ||
-      options.length > LIMITS.maxDropdownOptions ||
-      options.some((o) => !o || o.length > LIMITS.maxDropdownOptionLength) ||
-      new Set(options).size !== options.length
-    ) {
-      issues.push('invalidOptions');
-    }
-    out.options = options;
+    const options = normalizeDropdownOptions(config.options);
+    if (!options) issues.push('invalidOptions');
+    out.options = options ?? [];
   }
 
   if (issues.length > 0) return { ok: false, issues };

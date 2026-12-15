@@ -108,7 +108,12 @@ export function placeField(
     : {
         type: input.type,
         required: true,
-        label: sender ? '' : input.type === 'text' ? translate('field.type.text') : null,
+        // A Texto or Lista starts with its type as the label the signer reads (FR-03-023).
+        label: sender
+          ? ''
+          : input.type === 'text' || input.type === 'dropdown'
+            ? translate(`field.type.${input.type}`)
+            : null,
         placeholder: null,
         maxLength: null,
         ...NO_SENDER_SETTINGS,
@@ -129,12 +134,12 @@ export function placeField(
 }
 
 /**
- * Whether a sender field can be saved yet: it needs a name (FR-05-051), and a
- * Lista its options. Until then it stays in the editor only.
+ * Whether a field can be saved yet: a sender field needs a name (FR-05-051), and
+ * any Lista, the signer's too, its options (FR-03-023). Until then it stays in the
+ * editor only.
  */
-export function senderFieldGap(f: EditorField): 'unnamed' | 'needsOptions' | null {
-  if (!isSenderField(f)) return null;
-  if (!f.label?.trim()) return 'unnamed';
+export function fieldGap(f: EditorField): 'unnamed' | 'needsOptions' | null {
+  if (isSenderField(f) && !f.label?.trim()) return 'unnamed';
   if (f.type === 'dropdown' && (f.options?.length ?? 0) < LIMITS.minDropdownOptions) {
     return 'needsOptions';
   }

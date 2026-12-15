@@ -6,7 +6,7 @@ import {
   FieldHistory,
   placeField,
   SENDER,
-  senderFieldGap,
+  fieldGap,
   type EditorField,
 } from './field-editor-state';
 
@@ -107,18 +107,21 @@ describe('field editor state', () => {
     const at = { x: 200, y: 200 };
     const text = placeField({ ...base, recipientId: SENDER, type: 'text' }, at, LETTER);
     expect(text).toMatchObject({ label: '', senderKey: null, required: true });
-    expect(senderFieldGap(text)).toBe('unnamed');
-    expect(senderFieldGap({ ...text, label: 'Puesto' })).toBeNull();
+    expect(fieldGap(text)).toBe('unnamed');
+    expect(fieldGap({ ...text, label: 'Puesto' })).toBeNull();
 
     const list = placeField({ ...base, recipientId: SENDER, type: 'dropdown' }, at, LETTER);
-    expect(senderFieldGap({ ...list, label: 'Jornada', options: ['Completa'] })).toBe(
-      'needsOptions',
-    );
-    expect(senderFieldGap({ ...list, label: 'Jornada', options: ['Completa', 'Parcial'] })).toBe(
-      null,
-    );
-    // Signer fields are never held back.
-    expect(senderFieldGap(placeField({ ...base, type: 'text' }, at, LETTER))).toBeNull();
+    expect(fieldGap({ ...list, label: 'Jornada', options: ['Completa'] })).toBe('needsOptions');
+    expect(fieldGap({ ...list, label: 'Jornada', options: ['Completa', 'Parcial'] })).toBe(null);
+    // A signer Texto is never held back.
+    expect(fieldGap(placeField({ ...base, type: 'text' }, at, LETTER))).toBeNull();
+  });
+
+  it('FR-03-023: a signer Lista starts labelled "Lista" and waits for its options', () => {
+    const list = placeField({ ...base, type: 'dropdown' }, { x: 200, y: 200 }, LETTER);
+    expect(list).toMatchObject({ label: 'Lista', options: null });
+    expect(fieldGap(list)).toBe('needsOptions');
+    expect(fieldGap({ ...list, options: ['Sí', 'No'] })).toBeNull();
   });
 
   it('FR-05-052: placing a key again copies its settings and keeps its key', () => {

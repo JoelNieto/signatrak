@@ -169,6 +169,9 @@ type Field {
   id: ID!
   label: String
   maxLength: Int
+
+  """Lista: the options (FR-03-023)"""
+  options: [String!]
   page: Int!
   placeholder: String
   recipientId: ID!
@@ -189,6 +192,9 @@ input FieldInput {
   id: ID
   label: String
   maxLength: Int
+
+  """Lista: 2 to 20 options (FR-03-023)"""
+  options: [String!]
   page: Int!
   placeholder: String
   recipientId: ID!
@@ -750,6 +756,9 @@ type TemplateField {
   id: ID!
   label: String
   maxLength: Int
+
+  """Lista: the options (FR-03-023)"""
+  options: [String!]
   page: Int!
   placeholder: String
   required: Boolean!
@@ -768,6 +777,9 @@ input TemplateFieldInput {
   id: ID
   label: String
   maxLength: Int
+
+  """Lista: 2 to 20 options (FR-03-023)"""
+  options: [String!]
   page: Int!
   placeholder: String
   required: Boolean

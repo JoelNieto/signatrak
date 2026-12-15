@@ -53,7 +53,14 @@ export interface SignerSpec {
   verification?: VerificationMethod;
   phone?: string;
   email?: string;
-  fields?: { type: FieldType; required?: boolean; page?: number; y?: number; maxLength?: number }[];
+  fields?: {
+    type: FieldType;
+    required?: boolean;
+    page?: number;
+    y?: number;
+    maxLength?: number;
+    options?: string[];
+  }[];
 }
 
 export interface SentEnvelope {
@@ -157,6 +164,7 @@ export async function sentEnvelope(
           required: f.required ?? true,
           label: f.type === 'text' ? 'Cargo' : null,
           maxLength: f.maxLength ?? null,
+          options: f.options ?? null,
         })
         .returning();
       placed.push(field);

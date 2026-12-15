@@ -496,7 +496,7 @@
             "description": "consentRequired"
           },
           "422": {
-            "description": "signatureNotAdopted, textTooLong, invalidCheckboxValue, fieldNotFillable"
+            "description": "signatureNotAdopted, textTooLong, invalidCheckboxValue, notAnOption, fieldNotFillable"
           }
         },
         "tags": [
@@ -1514,6 +1514,14 @@
             "type": "number",
             "nullable": true
           },
+          "options": {
+            "nullable": true,
+            "description": "Lista: the options to pick from (FR-04-034)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "value": {
             "type": "string",
             "nullable": true
@@ -1539,6 +1547,7 @@
           "label",
           "placeholder",
           "maxLength",
+          "options",
           "value",
           "filled",
           "adoptedSignatureId"
