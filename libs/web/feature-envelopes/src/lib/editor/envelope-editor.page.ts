@@ -168,7 +168,13 @@ const STEP_LABELS: Record<Step, MessageKey> = {
                 <st-recipients-step data-step-panel class="block" [envelope]="env" />
               }
               @case ('campos') {
-                <st-fields-step data-step-panel class="block" [envelope]="env" />
+                <st-fields-step
+                  data-step-panel
+                  class="block"
+                  [envelope]="env"
+                  [canEditSigners]="true"
+                  (editSigners)="signersOpen.set(true)"
+                />
               }
               @case ('revisar') {
                 <st-review-step
@@ -205,6 +211,26 @@ const STEP_LABELS: Record<Step, MessageKey> = {
               <span></span>
             }
           </footer>
+
+          <!--
+            Destinatarios stays step 2; from Campos the same list opens here, so a signer can be
+            added or corrected without leaving the page (FR-03-010..015).
+          -->
+          <st-dialog
+            size="wide"
+            [open]="signersOpen()"
+            [heading]="'stepper.recipients' | t"
+            (closed)="signersOpen.set(false)"
+          >
+            @if (signersOpen()) {
+              <st-recipients-step [envelope]="env" data-signers-dialog />
+            }
+            <div class="flex justify-end">
+              <button stButton type="button" (click)="signersOpen.set(false)">
+                {{ 'action.done' | t }}
+              </button>
+            </div>
+          </st-dialog>
 
           <st-dialog
             [open]="confirmDelete()"
@@ -253,6 +279,8 @@ export class EnvelopeEditorPage {
   });
   protected readonly saveError = signal<string | null>(null);
   protected readonly confirmDelete = signal(false);
+  /** The recipients editor, opened from the Campos step. */
+  protected readonly signersOpen = signal(false);
   protected readonly deleting = signal(false);
   protected readonly deleteError = signal<string | null>(null);
 

@@ -148,6 +148,18 @@ export class FieldHistory {
     return next;
   }
 
+  /**
+   * Fields the server no longer has (their signer was removed or became Copia,
+   * FR-03-015): drop them from every snapshot, so undo cannot bring them back.
+   */
+  retain(keep: (f: EditorField) => boolean): EditorField[] {
+    const filter = (list: EditorField[]) => list.filter(keep);
+    this.past = this.past.map(filter);
+    this.future = this.future.map(filter);
+    this.present = filter(this.present);
+    return this.present;
+  }
+
   /** Server ids arrived for fields created locally: record them in every snapshot. */
   assignIds(ids: ReadonlyMap<string, string>): void {
     const fill = (list: EditorField[]) =>
