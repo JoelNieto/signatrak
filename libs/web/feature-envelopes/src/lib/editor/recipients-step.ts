@@ -28,6 +28,13 @@ import {
 import { LIMITS, type RecipientType } from '@signatrak/shared/domain';
 import { translate, type MessageKey } from '@signatrak/shared/i18n';
 import { Confirmation } from './confirm';
+import {
+  TABLE_ADD,
+  TABLE_ADD_CELL,
+  TABLE_CELL,
+  TABLE_ORDER_CELL,
+  TABLE_REMOVE,
+} from './table-cells';
 import type { Workspace, WorkspaceRecipient } from './workspace';
 
 /** Paso 2 — Destinatarios (FR-03-010..015, BR-03-05/06). */
@@ -38,7 +45,8 @@ import type { Workspace, WorkspaceRecipient } from './workspace';
   template: `
     <section class="flex flex-col gap-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <label class="flex items-center gap-2 text-label">
+        <!-- w-fit: only the box and its words toggle the order, not the whole row. -->
+        <label class="flex w-fit cursor-pointer items-center gap-2 text-label">
           <input
             type="checkbox"
             class="size-5 accent-brand focus-ring"
@@ -178,7 +186,7 @@ import type { Workspace, WorkspaceRecipient } from './workspace';
                 <td class="px-1 py-1 text-right">
                   <button
                     type="button"
-                    class="inline-grid size-10 place-items-center rounded-sm text-ink-muted hover:bg-surface-sunken hover:text-danger focus-ring"
+                    [class]="removeButton"
                     [attr.aria-label]="'recipients.removeNamed' | t: { nombre: r.name }"
                     [title]="'action.remove' | t"
                     (click)="askRemove(r)"
@@ -255,7 +263,7 @@ import type { Workspace, WorkspaceRecipient } from './workspace';
                 <button
                   type="submit"
                   form="st-add-recipient"
-                  class="inline-grid size-10 place-items-center rounded-sm bg-brand text-on-brand hover:bg-brand-hover focus-ring disabled:opacity-50"
+                  [class]="addButton"
                   [attr.aria-label]="'action.addRecipient' | t"
                   [title]="'action.addRecipient' | t"
                   [disabled]="full() || adding()"
@@ -316,14 +324,11 @@ export class RecipientsStep {
   readonly envelope = input.required<Workspace>();
 
   protected readonly maxRecipients = LIMITS.maxRecipientsPerEnvelope;
-  /** A table cell's control: borderless until hovered or focused, 40 px tall. */
-  protected readonly cell =
-    'h-10 w-full min-w-0 rounded-sm border border-transparent bg-transparent px-2 text-body-sm text-ink placeholder:text-ink-muted hover:border-line-control focus:border-line-control focus:bg-surface focus-ring';
-  /** The add row's controls show their border, so the row reads as a form. */
-  protected readonly addCell =
-    'h-10 w-full min-w-0 rounded-sm border border-line-control bg-surface px-2 text-body-sm text-ink placeholder:text-ink-muted focus-ring';
-  protected readonly orderCell =
-    'h-10 w-14 rounded-sm border border-transparent bg-transparent px-2 text-body-sm text-ink tabular-nums hover:border-line-control focus:border-line-control focus:bg-surface focus-ring';
+  protected readonly cell = TABLE_CELL;
+  protected readonly addCell = TABLE_ADD_CELL;
+  protected readonly orderCell = TABLE_ORDER_CELL;
+  protected readonly removeButton = TABLE_REMOVE;
+  protected readonly addButton = TABLE_ADD;
   protected readonly error = signal<string | null>(null);
   protected readonly adding = signal(false);
   protected readonly draftType = signal<RecipientType>('signer');
