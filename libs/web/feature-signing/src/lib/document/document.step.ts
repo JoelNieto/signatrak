@@ -28,6 +28,7 @@ import { AdoptSignatureDialog } from './adopt-signature.dialog';
 type Dialog =
   | { kind: 'adopt'; signature: SignatureKind; fieldId: string }
   | { kind: 'text'; field: SignerField }
+  | { kind: 'choice'; field: SignerField }
   | { kind: 'clear'; field: SignerField }
   | { kind: 'decline' }
   | null;
@@ -41,6 +42,7 @@ const TYPE_LABEL: Record<SignerField['type'], MessageKey> = {
   date_signed: 'field.type.date_signed',
   text: 'field.type.text',
   checkbox: 'field.type.checkbox',
+  dropdown: 'field.type.dropdown',
 };
 
 /**
@@ -186,6 +188,20 @@ const TYPE_LABEL: Record<SignerField['type'], MessageKey> = {
                               f.value || f.placeholder || ('sign.field.write' | t)
                             }}</span>
                           }
+                          @case ('dropdown') {
+                            <span class="flex w-full items-center gap-1 px-1 text-left text-ink">
+                              <span class="min-w-0 flex-1 truncate">{{
+                                f.value || ('sign.field.choose' | t)
+                              }}</span>
+                              <svg
+                                viewBox="0 0 24 24"
+                                class="size-[1em] shrink-0 fill-none stroke-current stroke-2"
+                                aria-hidden="true"
+                              >
+                                <path d="m6 9 6 6 6-6" />
+                              </svg>
+                            </span>
+                          }
                           @default {
                             @if (f.filled && imageFor(f); as src) {
                               <img [src]="src" alt="" class="size-full object-contain" />
@@ -314,6 +330,50 @@ const TYPE_LABEL: Record<SignerField['type'], MessageKey> = {
               }}</span>
             }
           </label>
+          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            @if (field.filled) {
+              <button stButton variant="quiet" size="lg" type="button" (click)="clear(field)">
+                {{ 'sign.clear' | t }}
+              </button>
+            }
+            <button stButton variant="secondary" size="lg" type="button" (click)="closeDialog()">
+              {{ 'sign.back' | t }}
+            </button>
+            <button stButton size="lg" type="submit" [loading]="busyField() === field.id">
+              {{ 'sign.save' | t }}
+            </button>
+          </div>
+        </form>
+      }
+    </st-dialog>
+
+    <!-- FR-04-034: a Lista offers its options; the signer picks one. -->
+    <st-dialog
+      [open]="d?.kind === 'choice'"
+      [heading]="'sign.choiceTitle' | t"
+      (closed)="closeDialog()"
+    >
+      @if (d?.kind === 'choice' && d.field; as field) {
+        <form class="flex flex-col gap-4" (submit)="saveChoice($event, field)" novalidate>
+          <fieldset class="flex flex-col gap-2" data-choice-options>
+            <legend class="mb-2 text-label">
+              {{ field.label || ('field.type.dropdown' | t) }}
+            </legend>
+            @for (option of field.options ?? []; track option; let i = $index) {
+              <label
+                class="flex min-h-11 items-center gap-3 rounded-md border border-line px-3 text-body has-checked:border-brand has-checked:bg-brand-subtle"
+              >
+                <input
+                  type="radio"
+                  name="value"
+                  class="size-5 accent-brand"
+                  [value]="option"
+                  [checked]="option === field.value"
+                />
+                {{ option }}
+              </label>
+            }
+          </fieldset>
           <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             @if (field.filled) {
               <button stButton variant="quiet" size="lg" type="button" (click)="clear(field)">
@@ -499,6 +559,8 @@ export class DocumentStep {
         return 'sign.flag.text';
       case 'checkbox':
         return 'sign.flag.checkbox';
+      case 'dropdown':
+        return 'sign.flag.choose';
       default:
         return 'sign.flag.signature';
     }
@@ -577,6 +639,9 @@ export class DocumentStep {
       case 'text':
         this.dialog.set({ kind: 'text', field: f });
         return;
+      case 'dropdown':
+        this.dialog.set({ kind: 'choice', field: f });
+        return;
       case 'checkbox':
         void this.fill(f.id, f.value === 'true' ? 'false' : 'true');
         return;
@@ -613,6 +678,17 @@ export class DocumentStep {
     if (!value) {
       if (field.filled) await this.clear(field);
       else this.dialog.set(null);
+      return;
+    }
+    if (await this.fill(field.id, value)) this.dialog.set(null);
+  }
+
+  /** FR-04-034: the option picked; none picked leaves the field as it was. */
+  protected async saveChoice(event: Event, field: SignerField): Promise<void> {
+    event.preventDefault();
+    const value = new FormData(event.target as HTMLFormElement).get('value');
+    if (typeof value !== 'string' || value === field.value) {
+      this.dialog.set(null);
       return;
     }
     if (await this.fill(field.id, value)) this.dialog.set(null);

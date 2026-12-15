@@ -61,6 +61,8 @@ export interface SignerFieldView {
   label: string | null;
   placeholder: string | null;
   maxLength: number | null;
+  /** Lista: what the signer picks from (FR-04-034). */
+  options: string[] | null;
   value: string | null;
   filled: boolean;
   /** Firma and Iniciales: the adopted signature used. */
@@ -368,7 +370,7 @@ export class SignerDocumentService {
   /**
    * FR-04-032, FR-04-034, FR-04-035: fills one field, saved immediately.
    * Firma and Iniciales: one tap with the adopted signature, each recorded as
-   * `field.signed` (AC-04-05). Texto and Casilla: the value (BR-04-09).
+   * `field.signed` (AC-04-05). Texto, Casilla and Lista: the value (BR-04-09).
    * Nombre and Fecha de firma are filled by the system at finish.
    */
   async fillField(
@@ -607,6 +609,7 @@ function fieldView(f: FieldRow): SignerFieldView {
     label: f.label,
     placeholder: f.placeholder,
     maxLength: f.maxLength,
+    options: f.options,
     value: f.value,
     filled: f.filledAt !== null,
     adoptedSignatureId: f.adoptedSignatureId,

@@ -93,6 +93,7 @@ const EnvelopeWorkspaceQuery = graphql(`
         label
         placeholder
         maxLength
+        options
       }
       senderFields {
         id

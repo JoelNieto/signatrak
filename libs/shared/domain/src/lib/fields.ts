@@ -66,8 +66,11 @@ export function validateFieldPlacement(
   const min = MIN_FIELD_SIZE[field.type];
   if (field.width < min.width || field.height < min.height) issues.push('tooSmall');
 
+  // FR-03-023: the signer reads the label of a Texto or a Lista to know what it asks.
+  if ((field.type === 'text' || field.type === 'dropdown') && !field.label?.trim()) {
+    issues.push('labelRequired');
+  }
   if (field.type === 'text') {
-    if (!field.label?.trim()) issues.push('labelRequired');
     if (
       field.maxLength != null &&
       (!Number.isInteger(field.maxLength) ||

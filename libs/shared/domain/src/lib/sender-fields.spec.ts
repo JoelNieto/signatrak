@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatSenderValue,
+  normalizeDropdownOptions,
   normalizeSenderFieldConfig,
+  SENDER_ONLY_FIELD_TYPES,
   senderFieldKeyFor,
   validateSenderValue,
 } from './sender-fields';
@@ -200,5 +202,19 @@ describe('validateForSend with sender fields (FR-05-054, AC-05-14)', () => {
     expect(issues).toEqual([
       { code: 'senderFieldMissing', key: 'fecha-de-inicio', campo: 'Fecha de inicio' },
     ]);
+  });
+});
+
+describe('normalizeDropdownOptions (FR-03-023, FR-05-051)', () => {
+  it('trims the options and refuses too few, blanks and repeats', () => {
+    expect(normalizeDropdownOptions([' Sí ', 'No'])).toEqual(['Sí', 'No']);
+    expect(normalizeDropdownOptions(['Solo una'])).toBeNull();
+    expect(normalizeDropdownOptions(['A', ' '])).toBeNull();
+    expect(normalizeDropdownOptions(['A', 'A '])).toBeNull();
+    expect(normalizeDropdownOptions(null)).toBeNull();
+  });
+
+  it('FR-03-020: Lista is for signers too; Fecha and Número stay with the sender', () => {
+    expect(SENDER_ONLY_FIELD_TYPES).toEqual(['date', 'number']);
   });
 });

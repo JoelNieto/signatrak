@@ -23,6 +23,12 @@ describe('validateFieldPlacement', () => {
     expect(validateFieldPlacement({ ...sig, width: 40, height: 20 }, letter)).toEqual(['tooSmall']);
   });
 
+  it('FR-03-023: a Lista needs a label too', () => {
+    const lista = { type: 'dropdown' as const, page: 1, x: 10, y: 10, width: 150, height: 20 };
+    expect(validateFieldPlacement(lista, letter)).toEqual(['labelRequired']);
+    expect(validateFieldPlacement({ ...lista, label: 'Jornada' }, letter)).toEqual([]);
+  });
+
   it('FR-03-023: text fields need a label and a sane max length', () => {
     const text = { type: 'text' as const, page: 1, x: 10, y: 10, width: 150, height: 20 };
     expect(validateFieldPlacement(text, letter)).toEqual(['labelRequired']);

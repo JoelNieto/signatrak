@@ -44,7 +44,7 @@ import {
   NO_SENDER_SETTINGS,
   placeField,
   SENDER,
-  senderFieldGap,
+  fieldGap,
   SHARED_SENDER_PROPS,
   withSaved,
   type EditorField,
@@ -62,7 +62,7 @@ const ZOOMS = [50, 75, 100, 125, 150] as const;
 const BASE_PAGE_PX = 720;
 const SAVE_DELAY_MS = 500;
 const DRAG_TYPE = 'application/x-signatrak-field';
-/** FR-05-050: what signers fill; Fecha, Número and Lista are the sender's only. */
+/** FR-03-020: what signers fill; Fecha and Número are the sender's only (FR-05-050). */
 const SIGNER_FIELD_TYPES = FIELD_TYPES.filter((t) => !SENDER_ONLY_FIELD_TYPES.includes(t));
 
 /** A sender field change: the settings every placement of its key shares (BR-05-10). */
@@ -694,7 +694,7 @@ interface Gesture {
               <input
                 stInput
                 [attr.maxlength]="maxLabel"
-                [required]="f.type === 'text'"
+                [required]="f.type === 'text' || f.type === 'dropdown'"
                 [value]="f.label ?? ''"
                 (change)="update(f.key, { label: $any($event.target).value || null })"
               />
@@ -710,6 +710,25 @@ interface Gesture {
                   (change)="update(f.key, { required: $any($event.target).checked })"
                 />
                 {{ 'fields.required' | t }}
+              </label>
+            }
+            @if (f.type === 'dropdown') {
+              <!-- FR-03-023: what the signer picks from. -->
+              <label class="flex flex-col gap-1 text-label">
+                {{ 'fields.sender.options' | t: { min: minOptions, max: maxOptions } }}
+                <textarea
+                  stInput
+                  rows="4"
+                  data-signer-options
+                  [attr.aria-invalid]="(f.options?.length ?? 0) < minOptions"
+                  [value]="
+                    (f.options ?? []).join(
+                      '
+'
+                    )
+                  "
+                  (change)="update(f.key, { options: optionsOf($event) })"
+                ></textarea>
               </label>
             }
             @if (f.type === 'text') {
@@ -875,7 +894,7 @@ export class FieldsStep implements OnInit {
   /** A sender field that cannot be saved yet, and why (FR-05-051). */
   private readonly heldBack = computed(() => {
     for (const f of this.fields()) {
-      const gap = senderFieldGap(f);
+      const gap = fieldGap(f);
       if (gap) return gap;
     }
     return null;
@@ -934,6 +953,8 @@ export class FieldsStep implements OnInit {
       ...this.envelope().fields.map((f): EditorField => ({
         ...f,
         ...NO_SENDER_SETTINGS,
+        // FR-03-023: a signer Lista keeps its options.
+        options: f.options ?? null,
         key: f.id,
         id: f.id,
       })),
@@ -1105,11 +1126,13 @@ export class FieldsStep implements OnInit {
     const selected = this.selectedKey() === f.key ? ' ring-2 ring-focus' : '';
     if (isSenderField(f)) {
       // Sender fields read as the sender's, in a neutral colour (FRD-05 screens).
-      const gap = senderFieldGap(f) ? 'border-warning' : 'border-ink-muted';
+      const gap = fieldGap(f) ? 'border-warning' : 'border-ink-muted';
       return `${gap} border-dashed bg-surface-raised text-ink cursor-move touch-none${selected}`;
     }
     const t = this.tone(this.colourOf(f.recipientId));
-    return `${t.border} ${t.fill} ${t.text} cursor-move touch-none${selected}`;
+    // A Lista still without its options is marked like an unfinished sender field.
+    const border = fieldGap(f) ? 'border-warning border-dashed' : t.border;
+    return `${border} ${t.fill} ${t.text} cursor-move touch-none${selected}`;
   }
   protected pageWidthPx(page: PageSize): number {
     // Pages keep their relative sizes: a Letter page at 100% is BASE_PAGE_PX wide.
@@ -1422,8 +1445,8 @@ export class FieldsStep implements OnInit {
     const version = this.version;
     const diff = diffFields(this.saved, current);
     const { deletes } = diff;
-    // FR-05-051: a sender field without its name (or a Lista without options) waits in the editor.
-    const held = new Set(diff.upserts.filter((f) => senderFieldGap(f)).map((f) => f.key));
+    // FR-05-051, FR-03-023: a sender field without its name, or a Lista without options, waits.
+    const held = new Set(diff.upserts.filter((f) => fieldGap(f)).map((f) => f.key));
     const upserts = diff.upserts.filter((f) => !held.has(f.key));
     if (upserts.length === 0 && deletes.length === 0) {
       this.dirty.set(false);
@@ -1453,6 +1476,7 @@ export class FieldsStep implements OnInit {
             label: f.label,
             placeholder: f.placeholder,
             maxLength: f.maxLength,
+            options: f.type === 'dropdown' && f.options ? [...f.options] : null,
           })),
         );
         signerUpserts.forEach((f, i) => saved.set(f.key, { id: ids[i] }));

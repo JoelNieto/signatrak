@@ -32,7 +32,8 @@ export interface CodeSent {
   resendInSeconds: number;
 }
 
-export type FieldType = 'signature' | 'initials' | 'name' | 'date_signed' | 'text' | 'checkbox';
+export type FieldType =
+  'signature' | 'initials' | 'name' | 'date_signed' | 'text' | 'checkbox' | 'dropdown';
 export type SignatureKind = 'signature' | 'initials';
 export type SignatureMethod = 'draw' | 'type' | 'upload';
 
@@ -49,6 +50,8 @@ export interface SignerField {
   label: string | null;
   placeholder: string | null;
   maxLength: number | null;
+  /** Lista: what the signer picks from (FR-04-034). */
+  options: string[] | null;
   value: string | null;
   filled: boolean;
   adoptedSignatureId: string | null;

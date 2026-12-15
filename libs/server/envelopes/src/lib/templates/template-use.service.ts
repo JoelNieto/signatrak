@@ -197,6 +197,7 @@ export class TemplateUseService {
               label: f.label,
               placeholder: f.placeholder,
               maxLength: f.maxLength,
+              options: f.options,
             })),
           );
         }
