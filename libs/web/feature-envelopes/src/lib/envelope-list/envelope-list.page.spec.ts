@@ -8,7 +8,7 @@ const page = {
   envelopes: {
     total: 1,
     page: 1,
-    pageSize: 25,
+    pageSize: 10,
     items: [
       {
         id: 'e1',
@@ -194,7 +194,7 @@ describe('EnvelopeListPage', () => {
     envelopes: {
       total,
       page: 1,
-      pageSize: 25,
+      pageSize: 10,
       items: items.map((over) => ({ ...page.envelopes.items[0], ...over })),
     },
   });
@@ -276,13 +276,13 @@ describe('EnvelopeListPage', () => {
   it('FR-03-060: pages the list with the range, and asks the server for the page chosen', async () => {
     request.mockResolvedValue(listOf([{ id: 'e1' }], 60));
     const { fixture, root } = await renderList();
-    expect(root.querySelector('[data-pagination-range]')?.textContent?.trim()).toBe('1–25 de 60');
+    expect(root.querySelector('[data-pagination-range]')?.textContent?.trim()).toBe('1–10 de 60');
     root.querySelector<HTMLButtonElement>('[aria-label="Página 3"]')?.click();
     fixture.detectChanges();
     await vi.waitFor(() =>
       expect(request).toHaveBeenCalledWith(
         expect.anything(),
-        expect.objectContaining({ page: 3, pageSize: 25 }),
+        expect.objectContaining({ page: 3, pageSize: 10 }),
       ),
     );
   });

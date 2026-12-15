@@ -36,7 +36,7 @@ import { UseTemplateDialog } from './use-template.dialog';
 type TemplateRow = TemplateListQuery['templates'][number];
 
 /** The list arrives whole (at most 500, BR-05-07) and is paged here. */
-export const TEMPLATE_PAGE_SIZE = 20;
+export const TEMPLATE_PAGE_SIZE = 10;
 
 /** Plantillas (FR-05-040..043); with ?elegir=1 it is the "Desde plantilla" picker (FR-05-034). */
 @Component({

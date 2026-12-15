@@ -56,7 +56,7 @@ describe('TemplateListPage', () => {
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelectorAll('[data-template-row]').length).toBe(
-        Math.min(templates.length, 20),
+        Math.min(templates.length, 10),
       );
     });
     return { el: fixture.nativeElement as HTMLElement, fixture };
@@ -92,13 +92,13 @@ describe('TemplateListPage', () => {
     expect(use?.disabled).toBe(true);
   });
 
-  it("pages the list by 20, and the actions sit in each row's menu", async () => {
+  it("pages the list by 10, and the actions sit in each row's menu", async () => {
     const many = Array.from({ length: 45 }, (_, i) =>
       row({ id: `t${i + 1}`, name: `Plantilla ${i + 1}` }),
     );
     const { el, fixture } = await render(many);
-    expect(el.querySelector('[data-pagination-range]')?.textContent?.trim()).toBe('1–20 de 45');
-    expect(el.querySelectorAll('[data-row-actions]')).toHaveLength(20);
+    expect(el.querySelector('[data-pagination-range]')?.textContent?.trim()).toBe('1–10 de 45');
+    expect(el.querySelectorAll('[data-row-actions]')).toHaveLength(10);
 
     const trigger = el.querySelector<HTMLButtonElement>('[data-row-actions]') as HTMLButtonElement;
     expect(trigger.getAttribute('aria-label')).toBe('Más acciones para «Plantilla 1»');
@@ -112,7 +112,7 @@ describe('TemplateListPage', () => {
       'Eliminar',
     ]);
 
-    el.querySelector<HTMLButtonElement>('[aria-label="Página 3"]')?.click();
+    el.querySelector<HTMLButtonElement>('[aria-label="Página 5"]')?.click();
     fixture.detectChanges();
     expect(el.querySelectorAll('[data-template-row]')).toHaveLength(5);
     expect(el.querySelector('[data-pagination-range]')?.textContent?.trim()).toBe('41–45 de 45');
