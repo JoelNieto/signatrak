@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   doublePrecision,
   index,
   integer,
@@ -12,7 +14,7 @@ import {
 import { id, timestamps, ts } from './columns';
 import { organizations, users } from './accounts';
 import { fieldType, recipientType, verificationMethod } from './enums';
-import type { PageSize } from './envelopes';
+import { senderFieldColumns, type PageSize } from './envelopes';
 
 /**
  * FRD-05: a reusable envelope with roles in place of people. Documents, roles
@@ -103,7 +105,10 @@ export const templateRoles = pgTable(
   ],
 );
 
-/** FR-05-020: fields assigned to roles; same geometry as `fields` (FR-03-025). */
+/**
+ * FR-05-020: fields assigned to roles, and sender fields with no role
+ * (FR-05-050); same geometry as `fields` (FR-03-025).
+ */
 export const templateFields = pgTable(
   'template_fields',
   {
@@ -117,10 +122,9 @@ export const templateFields = pgTable(
     documentId: uuid('document_id')
       .notNull()
       .references(() => templateDocuments.id, { onDelete: 'cascade' }),
-    roleId: uuid('role_id')
-      .notNull()
-      .references(() => templateRoles.id, { onDelete: 'cascade' }),
+    roleId: uuid('role_id').references(() => templateRoles.id, { onDelete: 'cascade' }),
     type: fieldType('type').notNull(),
+    ...senderFieldColumns(),
     page: integer('page').notNull(),
     x: doublePrecision('x').notNull(),
     y: doublePrecision('y').notNull(),
@@ -132,7 +136,13 @@ export const templateFields = pgTable(
     maxLength: integer('max_length'),
     ...timestamps,
   },
-  (t) => [index('template_fields_template_idx').on(t.templateId)],
+  (t) => [
+    index('template_fields_template_idx').on(t.templateId),
+    check(
+      'template_fields_filler_ck',
+      sql`(${t.filledBy} = 'signer' AND ${t.roleId} IS NOT NULL) OR (${t.filledBy} = 'sender' AND ${t.roleId} IS NULL AND ${t.key} IS NOT NULL)`,
+    ),
+  ],
 );
 
 /**

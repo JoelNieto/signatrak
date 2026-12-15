@@ -80,6 +80,8 @@ type Envelope {
   draftDeletesAt: DateTime
   expiresAt: DateTime
   expiryDays: Int!
+
+  """Fields signers fill"""
   fields: [Field!]!
   id: ID!
   lastActivityAt: DateTime!
@@ -90,6 +92,9 @@ type Envelope {
   routingEnabled: Boolean!
   sealing: Sealing!
   sendIssues: [SendIssue!]!
+
+  """FR-05-050"""
+  senderFields: [SenderField!]!
   senderId: ID!
   sentAt: DateTime
 
@@ -196,9 +201,12 @@ input FieldInput {
 
 enum FieldType {
   checkbox
+  date
   date_signed
+  dropdown
   initials
   name
+  number
   signature
   text
 }
@@ -299,11 +307,13 @@ type Mutation {
   """FR-03-057"""
   deleteDraft(id: ID!): Boolean!
 
-  """Returns how many fields were deleted"""
+  """Returns how many fields were deleted; sender fields too"""
   deleteFields(envelopeId: ID!, ids: [ID!]!): Int!
 
   """FR-05-043"""
   deleteTemplate(id: ID!): Boolean!
+
+  """Deletes role fields and sender fields alike"""
   deleteTemplateFields(ids: [ID!]!, templateId: ID!): Int!
 
   """FR-03-056"""
@@ -345,6 +355,9 @@ type Mutation {
   """FR-03-013"""
   setRoutingEnabled(enabled: Boolean!, envelopeId: ID!): Envelope!
 
+  """FR-05-054: the sender values on a draft"""
+  setSenderFieldValues(envelopeId: ID!, values: [SenderValueInput!]!): [SenderField!]!
+
   """FR-05-041"""
   setTemplateShared(id: ID!, shared: Boolean!): ID!
   transferOwnership(userId: ID!): Boolean!
@@ -364,8 +377,14 @@ type Mutation {
   """Batch save from the editor"""
   upsertFields(envelopeId: ID!, fields: [FieldInput!]!): [Field!]!
 
+  """FR-05-054, FR-05-055; returns all of the envelope's sender fields"""
+  upsertSenderFields(envelopeId: ID!, fields: [SenderFieldInput!]!): [SenderField!]!
+
   """FR-05-013; returns the field ids in input order"""
   upsertTemplateFields(fields: [TemplateFieldInput!]!, templateId: ID!): [ID!]!
+
+  """FR-05-050..052; returns all of the template's sender fields"""
+  upsertTemplateSenderFields(fields: [SenderFieldInput!]!, templateId: ID!): [SenderField!]!
 
   """FR-05-030..033"""
   useTemplate(id: ID!, input: UseTemplateInput!): UseTemplateResult!
@@ -535,8 +554,13 @@ type SecurityEvent {
 
 """Something that blocks sending (FR-03-040); code maps to send.<code>"""
 type SendIssue {
+  """senderFieldMissing: its label"""
+  campo: String
   code: String!
   email: String
+
+  """senderFieldMissing: the sender field key"""
+  key: String
   max: Int
   min: Int
   nombre: String
@@ -560,6 +584,81 @@ enum SenderAction {
   remind
   send
   void
+}
+
+"""
+FR-05-050..052: a value the sender fills before sending. Placements with the same key share the value and settings.
+"""
+type SenderField {
+  decimals: Int
+  defaultValue: String
+  documentId: ID!
+  height: Float!
+  id: ID!
+
+  """FR-05-052: stable across label renames"""
+  key: String!
+  label: String!
+  maxLength: Int
+  maxValue: Float
+  minValue: Float
+  multiline: Boolean!
+  options: [String!]
+  page: Int!
+  placeholder: String
+  required: Boolean!
+  type: SenderFieldType!
+
+  """
+  Canonical form: Número with '.' and its decimals, Fecha as YYYY-MM-DD. Always null on a template.
+  """
+  value: String
+  width: Float!
+  x: Float!
+  y: Float!
+}
+
+"""FR-05-050..052: one placement of a sender field"""
+input SenderFieldInput {
+  decimals: Int
+  defaultValue: String
+  documentId: ID!
+  height: Float!
+
+  """Omit to create a field"""
+  id: ID
+
+  """
+  An existing key places that value again; omit for a new key from the label
+  """
+  key: String
+  label: String!
+  maxLength: Int
+  maxValue: Float
+  minValue: Float
+  multiline: Boolean
+  options: [String!]
+  page: Int!
+  placeholder: String
+  required: Boolean
+  type: SenderFieldType!
+  width: Float!
+  x: Float!
+  y: Float!
+}
+
+"""FR-05-050: Texto, Fecha, Número or Lista"""
+enum SenderFieldType {
+  date
+  dropdown
+  number
+  text
+}
+
+"""FR-05-059: a sender value by key; blank clears it"""
+input SenderValueInput {
+  key: String!
+  value: String
 }
 
 type Subscription {
@@ -624,6 +723,9 @@ type TemplateDetail {
   roleSummaries: [TemplateRoleSummary!]!
   roles: [TemplateRole!]!
   routingEnabled: Boolean!
+
+  """FR-05-050"""
+  senderFields: [SenderField!]!
   shared: Boolean!
   timesUsed: Int!
   updatedAt: DateTime!
@@ -767,6 +869,11 @@ input UpdateTemplateInput {
 input UseTemplateInput {
   """BR-03-05"""
   confirmSignerAndCopy: Boolean
+
+  """
+  FR-05-053, FR-05-059: sender values by key; a key left out takes its default
+  """
+  fields: [SenderValueInput!]
   fills: [RoleFillInput!]!
 }
 

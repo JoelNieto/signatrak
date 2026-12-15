@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { degrees, PDFDocument, PDFName, StandardFonts } from 'pdf-lib';
-import { flattenFields, type FlattenField } from './flatten';
+import { flattenFields, wrapText, type FlattenField } from './flatten';
 import { renderPdfPage } from './render-page';
 
 async function solidPng(): Promise<Uint8Array> {
@@ -23,6 +23,23 @@ async function inkAt(bytes: Uint8Array, x: number, y: number, size: number): Pro
   ctx.drawImage(image, 0, 0);
   const [r] = ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data;
   return r;
+}
+
+/** The darkest grey level inside a display-space rectangle. */
+async function darkestIn(
+  bytes: Uint8Array,
+  rect: { x: number; y: number; width: number; height: number },
+): Promise<number> {
+  const page = await renderPdfPage(bytes, 1, 792);
+  const { loadImage, createCanvas } = await import('@napi-rs/canvas');
+  const image = await loadImage(page.png);
+  const canvas = createCanvas(image.width, image.height);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(image, 0, 0);
+  const { data } = ctx.getImageData(rect.x, rect.y, rect.width, rect.height);
+  let darkest = 255;
+  for (let i = 0; i < data.length; i += 4) darkest = Math.min(darkest, data[i]);
+  return darkest;
 }
 
 describe('flattenFields', () => {
@@ -76,6 +93,35 @@ describe('flattenFields', () => {
     expect(out.getPage(0).node.get(PDFName.of('Annots'))).toBeUndefined();
     expect(await inkAt(bytes, 310, 113, 792)).toBeLessThan(160); // the tick's stroke
     expect(await inkAt(bytes, 400, 300, 792)).toBeGreaterThan(200);
+  });
+
+  it('FR-05-057: wraps a multi-line sender value inside its box, top-down', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([612, 792]);
+    const { bytes } = await flattenFields(await doc.save(), [
+      {
+        page: 1,
+        x: 50,
+        y: 100,
+        width: 120,
+        height: 60,
+        kind: 'text',
+        text: 'MMMMMMMM MMMMMMMM\nMMMMMMMM',
+        multiline: true,
+      },
+    ]);
+    // Three lines of about 13 points from the top: ink in the first and third bands.
+    expect(await darkestIn(bytes, { x: 50, y: 100, width: 120, height: 13 })).toBeLessThan(160);
+    expect(await darkestIn(bytes, { x: 50, y: 127, width: 120, height: 12 })).toBeLessThan(160);
+    expect(await darkestIn(bytes, { x: 50, y: 145, width: 120, height: 15 })).toBeGreaterThan(200);
+    expect(await darkestIn(bytes, { x: 175, y: 100, width: 100, height: 60 })).toBeGreaterThan(200);
+  });
+
+  it('wraps at word boundaries and keeps line breaks', async () => {
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const room = font.widthOfTextAtSize('uno dos', 10);
+    expect(wrapText(font, 'uno dos tres\ncuatro', 10, room)).toEqual(['uno dos', 'tres', 'cuatro']);
   });
 
   it('refuses a field on a page that does not exist', async () => {

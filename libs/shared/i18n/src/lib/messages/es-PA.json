@@ -73,6 +73,7 @@
   "send.invalidExpiry": "El vencimiento debe estar entre {min} y {max} días.",
   "send.messageTooLong": "El mensaje puede tener hasta {max} caracteres.",
   "send.documentsProcessing": "Espera a que terminemos de procesar los documentos.",
+  "send.senderFieldMissing": "Completa \"{campo}\" antes de enviar.",
   "send.defaultSubject": "Por favor firme: {titulo}",
   "void.confirm": "¿Anular este sobre? Los destinatarios ya no podrán firmarlo. Esta acción no se puede deshacer.",
   "void.reasonLabel": "Motivo de la anulación (lo verán los destinatarios)",

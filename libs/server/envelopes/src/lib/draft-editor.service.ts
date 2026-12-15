@@ -9,10 +9,12 @@ import {
   type Database,
   type DocumentRow,
   type EnvelopeRow,
-  type FieldRow,
   type NewFieldRow,
   type RecipientRow,
+  type SenderFieldRow,
+  type SignerFieldRow,
   type Transaction,
+  senderFieldsOf,
 } from '@signatrak/server/db';
 import {
   DATABASE,
@@ -30,11 +32,21 @@ import {
   normalizeEmail,
   normalizePhone,
   validateFieldPlacement,
+  validateSenderValue,
   type FieldType,
   type RecipientType,
   type VerificationMethod,
 } from '@signatrak/shared/domain';
 import { lockEnvelopeFor, touchEnvelope } from './envelope-access';
+import {
+  assertSignerFieldType,
+  placementValues,
+  planSenderFields,
+  readSenderValues,
+  settingsColumns,
+  type SenderFieldInput,
+  type SenderValueInput,
+} from './sender-fields';
 
 export interface UpdateEnvelopeInput {
   title?: string;
@@ -386,7 +398,7 @@ export class DraftEditorService {
     actor: Actor,
     envelopeId: string,
     input: readonly FieldInput[],
-  ): Promise<FieldRow[]> {
+  ): Promise<SignerFieldRow[]> {
     if (input.length > LIMITS.maxFieldsPerRequest) {
       throw new RuleViolation('tooManyFieldsInRequest', { max: LIMITS.maxFieldsPerRequest });
     }
@@ -396,11 +408,14 @@ export class DraftEditorService {
       const [docs, people, existing] = await Promise.all([
         this.documentsOf(tx, envelopeId),
         this.recipientsOf(tx, envelopeId),
-        tx.select({ id: fields.id }).from(fields).where(eq(fields.envelopeId, envelopeId)),
+        tx
+          .select({ id: fields.id, filledBy: fields.filledBy })
+          .from(fields)
+          .where(eq(fields.envelopeId, envelopeId)),
       ]);
-      const existingIds = new Set(existing.map((f) => f.id));
+      const existingIds = new Set(existing.filter((f) => f.filledBy === 'signer').map((f) => f.id));
       const newCount = input.filter((f) => !f.id).length;
-      if (existingIds.size + newCount > LIMITS.maxFieldsPerEnvelope) {
+      if (existing.length + newCount > LIMITS.maxFieldsPerEnvelope) {
         throw new RuleViolation('tooManyFields', { max: LIMITS.maxFieldsPerEnvelope });
       }
 
@@ -411,6 +426,7 @@ export class DraftEditorService {
         const doc = docs.find((d) => d.id === f.documentId);
         if (!doc) throw new RuleViolation('unknownDocument', { index });
         if (!doc.pages) throw new RuleViolation('documentNotReady', { index });
+        assertSignerFieldType(f.type, index);
         const recipient = people.find((r) => r.id === f.recipientId);
         if (!recipient) throw new RuleViolation('unknownRecipient', { index });
         // FR-03-015 / FR-03-021: every field belongs to one Firmante; Copia never gets fields.
@@ -469,11 +485,123 @@ export class DraftEditorService {
             updatedAt: sql`now()`,
           },
           // Only ever touch this envelope's fields, whatever id was sent.
-          setWhere: eq(fields.envelopeId, envelopeId),
+          setWhere: and(eq(fields.envelopeId, envelopeId), eq(fields.filledBy, 'signer')),
         })
         .returning();
       await touchEnvelope(tx, envelopeId);
-      return saved;
+      return saved as SignerFieldRow[];
+    });
+  }
+
+  /**
+   * FR-05-054, FR-05-055: places sender fields on a draft. A placement with an
+   * existing key shows that value again; a new key starts from its default.
+   * The settings sent for a key apply to all its placements (BR-05-10), and a
+   * value they no longer allow is cleared. Returns every sender field.
+   */
+  async upsertSenderFields(
+    actor: Actor,
+    envelopeId: string,
+    input: readonly SenderFieldInput[],
+  ): Promise<SenderFieldRow[]> {
+    return this.db.transaction(async (tx) => {
+      const envelope = await lockEnvelopeFor(tx, actor, envelopeId, 'edit');
+      if (input.length === 0) return this.senderFieldsOf(tx, envelopeId);
+      const [docs, existing] = await Promise.all([
+        this.documentsOf(tx, envelopeId),
+        tx
+          .select({
+            id: fields.id,
+            filledBy: fields.filledBy,
+            key: fields.key,
+            value: fields.value,
+          })
+          .from(fields)
+          .where(eq(fields.envelopeId, envelopeId)),
+      ]);
+      const plan = planSenderFields(input, docs, existing);
+      const current = new Map<string, string>();
+      for (const f of existing) {
+        if (f.filledBy === 'sender' && f.key && f.value != null && !current.has(f.key)) {
+          current.set(f.key, f.value);
+        }
+      }
+      await tx
+        .insert(fields)
+        .values(
+          placementValues(plan).map((p) => ({
+            ...p,
+            organizationId: envelope.organizationId,
+            envelopeId,
+            filledBy: 'sender' as const,
+            recipientId: null,
+          })),
+        )
+        .onConflictDoUpdate({
+          target: fields.id,
+          set: {
+            documentId: sql`excluded.document_id`,
+            key: sql`excluded.key`,
+            page: sql`excluded.page`,
+            x: sql`excluded.x`,
+            y: sql`excluded.y`,
+            width: sql`excluded.width`,
+            height: sql`excluded.height`,
+            updatedAt: sql`now()`,
+          },
+          setWhere: and(eq(fields.envelopeId, envelopeId), eq(fields.filledBy, 'sender')),
+        });
+      for (const [key, settings] of plan.settings) {
+        // BR-05-11: keep the value only while the key's settings still allow it.
+        const kept = validateSenderValue(settings, current.get(key) ?? settings.defaultValue);
+        await tx
+          .update(fields)
+          .set({
+            ...settingsColumns(settings),
+            value: kept.ok ? kept.value : null,
+            updatedAt: sql`now()`,
+          })
+          .where(
+            and(
+              eq(fields.envelopeId, envelopeId),
+              eq(fields.filledBy, 'sender'),
+              eq(fields.key, key),
+            ),
+          );
+      }
+      await touchEnvelope(tx, envelopeId);
+      return this.senderFieldsOf(tx, envelopeId);
+    });
+  }
+
+  /**
+   * FR-05-054: the sender's values on a draft, by key. Every placement of a key
+   * takes the value; blank clears it. An unknown key or invalid value refuses
+   * the whole request (BR-05-11).
+   */
+  async setSenderFieldValues(
+    actor: Actor,
+    envelopeId: string,
+    values: readonly SenderValueInput[],
+  ): Promise<SenderFieldRow[]> {
+    return this.db.transaction(async (tx) => {
+      await lockEnvelopeFor(tx, actor, envelopeId, 'edit');
+      const rows = await this.senderFieldsOf(tx, envelopeId);
+      const checked = readSenderValues(values, rows);
+      for (const [key, value] of checked) {
+        await tx
+          .update(fields)
+          .set({ value, updatedAt: sql`now()` })
+          .where(
+            and(
+              eq(fields.envelopeId, envelopeId),
+              eq(fields.filledBy, 'sender'),
+              eq(fields.key, key),
+            ),
+          );
+      }
+      await touchEnvelope(tx, envelopeId);
+      return this.senderFieldsOf(tx, envelopeId);
     });
   }
 
@@ -496,6 +624,15 @@ export class DraftEditorService {
   }
 
   /* ───────────── helpers ───────────── */
+
+  private async senderFieldsOf(tx: Transaction, envelopeId: string): Promise<SenderFieldRow[]> {
+    const rows = await tx
+      .select()
+      .from(fields)
+      .where(and(eq(fields.envelopeId, envelopeId), eq(fields.filledBy, 'sender')))
+      .orderBy(asc(fields.createdAt), asc(fields.id));
+    return senderFieldsOf(rows);
+  }
 
   private documentsOf(tx: Transaction, envelopeId: string): Promise<DocumentRow[]> {
     return tx

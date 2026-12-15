@@ -281,6 +281,48 @@ describe('sealing job (FRD-06)', () => {
     ]);
   });
 
+  it('AC-05-16 / FR-05-057: sender values are printed as dd/mm/aaaa and with es-PA separators', async () => {
+    const { envelope, docs } = await completedEnvelope();
+    const sender = (key: string, type: 'number' | 'date', y: number, value: string) => ({
+      organizationId: org.organizationId,
+      envelopeId: envelope.id,
+      documentId: docs[0].id,
+      filledBy: 'sender' as const,
+      recipientId: null,
+      key,
+      label: key,
+      type,
+      decimals: type === 'number' ? 2 : null,
+      page: 1,
+      x: 50,
+      y,
+      width: 200,
+      height: 20,
+      value,
+    });
+    await db
+      .insert(fields)
+      .values([
+        sender('salario', 'number', 400, '1200.00'),
+        sender('fecha-de-inicio', 'date', 440, '2027-01-15'),
+      ]);
+
+    expect((await runFor(envelope.id)).status).toBe('done');
+    const [artifact] = await db
+      .select()
+      .from(completedArtifacts)
+      .where(eq(completedArtifacts.envelopeId, envelope.id));
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const task = getDocument({
+      data: new Uint8Array(objects.get(artifact.sealedPdfStorageKey) as Uint8Array),
+    });
+    const content = await (await (await task.promise).getPage(1)).getTextContent();
+    const text = content.items.map((i) => ('str' in i ? i.str : '')).join(' ');
+    await task.destroy();
+    expect(text).toContain('1,200.00');
+    expect(text).toContain('15/01/2027');
+  });
+
   it('AC-06-10: a second job or run for the same envelope seals nothing again', async () => {
     const { envelope } = await completedEnvelope();
     await queue.enqueue({ organizationId: org.organizationId, envelopeId: envelope.id });

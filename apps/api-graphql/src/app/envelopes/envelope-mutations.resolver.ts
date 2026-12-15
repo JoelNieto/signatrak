@@ -16,6 +16,9 @@ import {
   EnvelopeModel,
   FieldInput,
   FieldModel,
+  SenderFieldInput,
+  SenderFieldModel,
+  SenderValueInput,
   RecipientInput,
   RecipientModel,
   RecipientPatchInput,
@@ -189,7 +192,37 @@ export class EnvelopeMutationsResolver {
     );
   }
 
-  @Mutation(() => Int, { description: 'Returns how many fields were deleted' })
+  @Mutation(() => [SenderFieldModel], {
+    description: "FR-05-054, FR-05-055; returns all of the envelope's sender fields",
+  })
+  async upsertSenderFields(
+    @CurrentActor() actor: Actor,
+    @Args('envelopeId', { type: () => ID }) envelopeId: string,
+    @Args('fields', { type: () => [SenderFieldInput] }) fields: SenderFieldInput[],
+  ) {
+    return this.changed(
+      actor,
+      envelopeId,
+      await this.drafts.upsertSenderFields(actor, envelopeId, fields),
+    );
+  }
+
+  @Mutation(() => [SenderFieldModel], { description: 'FR-05-054: the sender values on a draft' })
+  async setSenderFieldValues(
+    @CurrentActor() actor: Actor,
+    @Args('envelopeId', { type: () => ID }) envelopeId: string,
+    @Args('values', { type: () => [SenderValueInput] }) values: SenderValueInput[],
+  ) {
+    return this.changed(
+      actor,
+      envelopeId,
+      await this.drafts.setSenderFieldValues(actor, envelopeId, values),
+    );
+  }
+
+  @Mutation(() => Int, {
+    description: 'Returns how many fields were deleted; sender fields too',
+  })
   async deleteFields(
     @CurrentActor() actor: Actor,
     @Args('envelopeId', { type: () => ID }) envelopeId: string,

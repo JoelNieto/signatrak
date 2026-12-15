@@ -8,6 +8,9 @@ export const MIN_FIELD_SIZE: Record<FieldType, { width: number; height: number }
   date_signed: { width: 40, height: 12 },
   text: { width: 24, height: 12 },
   checkbox: { width: 10, height: 10 },
+  date: { width: 40, height: 12 },
+  number: { width: 24, height: 12 },
+  dropdown: { width: 24, height: 12 },
 };
 
 /** Default size when a field is dropped on a page, in PDF points (design system SignatureField at 72 dpi). */
@@ -18,6 +21,9 @@ export const DEFAULT_FIELD_SIZE: Record<FieldType, { width: number; height: numb
   date_signed: { width: 110, height: 20 },
   text: { width: 150, height: 20 },
   checkbox: { width: 14, height: 14 },
+  date: { width: 110, height: 20 },
+  number: { width: 110, height: 20 },
+  dropdown: { width: 150, height: 20 },
 };
 
 export const MAX_TEXT_FIELD_LENGTH = 500;

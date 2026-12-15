@@ -7,7 +7,9 @@ import {
   type TemplateDetail,
   type TemplateSummary,
 } from '@signatrak/server/envelopes';
+import type { SenderFieldType } from '@signatrak/shared/domain';
 import { EnvelopeEvents } from '../envelopes/envelope-events';
+import { SenderFieldInput, SenderFieldModel } from '../envelopes/envelope.models';
 import {
   CreateTemplateInput,
   TemplateDetailModel,
@@ -45,6 +47,12 @@ function toDetail(d: TemplateDetail): TemplateDetailModel {
     })),
     roles: d.roles,
     fields: d.fields,
+    senderFields: d.senderFields.map((f) => ({
+      ...f,
+      type: f.type as SenderFieldType,
+      label: f.label ?? f.key,
+      value: null,
+    })),
   };
 }
 
@@ -165,7 +173,18 @@ export class TemplatesResolver {
     return (await this.service.upsertFields(actor, templateId, fields)).map((f) => f.id);
   }
 
-  @Mutation(() => Int)
+  @Mutation(() => [SenderFieldModel], {
+    description: "FR-05-050..052; returns all of the template's sender fields",
+  })
+  async upsertTemplateSenderFields(
+    @CurrentActor() actor: Actor,
+    @Args('templateId', { type: () => ID }) templateId: string,
+    @Args('fields', { type: () => [SenderFieldInput] }) fields: SenderFieldInput[],
+  ) {
+    return this.service.upsertSenderFields(actor, templateId, fields);
+  }
+
+  @Mutation(() => Int, { description: 'Deletes role fields and sender fields alike' })
   async deleteTemplateFields(
     @CurrentActor() actor: Actor,
     @Args('templateId', { type: () => ID }) templateId: string,

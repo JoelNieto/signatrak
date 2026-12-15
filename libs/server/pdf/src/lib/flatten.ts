@@ -24,8 +24,10 @@ export interface FlattenField {
   kind: 'image' | 'text' | 'check';
   /** `image`: PNG bytes of the adopted signature or initials. */
   png?: Uint8Array;
-  /** `text`: Nombre, Fecha de firma or Texto. */
+  /** `text`: Nombre, Fecha de firma, Texto or a sender value (FR-05-057). */
   text?: string;
+  /** `text`: keep line breaks and wrap to the box (a multi-line sender Texto). */
+  multiline?: boolean;
 }
 
 export interface FlattenedPdf {
@@ -71,7 +73,8 @@ export async function flattenFields(
     if (field.kind === 'image' && field.png) {
       await drawImage(doc, page, box, field.png);
     } else if (field.kind === 'text' && field.text) {
-      drawText(page, font, box, field.text);
+      if (field.multiline) drawLines(page, font, box, field.text);
+      else drawText(page, font, box, field.text);
     } else if (field.kind === 'check') {
       drawCheck(page, box);
     }
@@ -123,6 +126,53 @@ function drawText(
     font,
     color: INK,
   });
+}
+
+const MIN_TEXT_SIZE = 4;
+const LINE_SPACING = 1.2;
+
+/**
+ * Multi-line text, wrapped at word boundaries and shrunk until every line fits
+ * the box. Lines run top-down from the box's top edge.
+ */
+function drawLines(
+  page: PDFPage,
+  font: PDFFont,
+  box: { x: number; y: number; width: number; height: number },
+  text: string,
+): void {
+  const room = Math.max(1, box.width - TEXT_PADDING * 2);
+  let size = MAX_TEXT_SIZE;
+  let lines = wrapText(font, text, size, room);
+  while (size > MIN_TEXT_SIZE && lines.length * size * LINE_SPACING > box.height - TEXT_PADDING) {
+    size -= 0.5;
+    lines = wrapText(font, text, size, room);
+  }
+  const lineHeight = size * LINE_SPACING;
+  let y = box.y + box.height - TEXT_PADDING - font.heightAtSize(size, { descender: false });
+  for (const line of lines) {
+    if (y < box.y) break;
+    page.drawText(line, { x: box.x + TEXT_PADDING, y, size, font, color: INK });
+    y -= lineHeight;
+  }
+}
+
+export function wrapText(font: PDFFont, text: string, size: number, room: number): string[] {
+  const lines: string[] = [];
+  for (const paragraph of text.split(/\r?\n/)) {
+    let line = '';
+    for (const word of paragraph.split(/[ \t]+/).filter(Boolean)) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && font.widthOfTextAtSize(next, size) > room) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = next;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
 }
 
 /** A tick drawn as two strokes, since the standard fonts have no check mark. */

@@ -45,8 +45,16 @@ export const FIELD_TYPES = [
   'date_signed', // Fecha de firma
   'text', // Texto
   'checkbox', // Casilla
+  // Sender fields only (FR-05-050); 'text' serves both.
+  'date', // Fecha
+  'number', // Número
+  'dropdown', // Lista
 ] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
+
+/** Who fills a field: a signer while signing, or the sender before sending (FR-05-050). */
+export const FIELD_FILLERS = ['signer', 'sender'] as const;
+export type FieldFiller = (typeof FIELD_FILLERS)[number];
 
 /** Field types filled by the system when the signer signs (FR-03-024). */
 export const AUTO_FILLED_FIELD_TYPES: readonly FieldType[] = ['name', 'date_signed'];

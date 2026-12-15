@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   doublePrecision,
   index,
   integer,
@@ -13,6 +15,7 @@ import { LIMITS } from '@signatrak/shared/domain';
 import { id, timestamps, ts } from './columns';
 import {
   envelopeStatus,
+  fieldFiller,
   fieldType,
   recipientStatus,
   recipientType,
@@ -149,6 +152,29 @@ export const recipients = pgTable(
   ],
 );
 
+/**
+ * FR-05-050..052: the columns a sender field adds, shared by `fields` and
+ * `template_fields`. Placements with the same key are one value and carry the
+ * same settings (BR-05-10).
+ */
+export function senderFieldColumns() {
+  return {
+    filledBy: fieldFiller('filled_by').notNull().default('signer'),
+    /** Sender fields only: stable across label renames (FR-05-052). */
+    key: text('key'),
+    /** Lista */
+    options: jsonb('options').$type<string[]>(),
+    /** Canonical form, as `validateSenderValue` returns it. */
+    defaultValue: text('default_value'),
+    /** Número */
+    minValue: doublePrecision('min_value'),
+    maxValue: doublePrecision('max_value'),
+    decimals: integer('decimals'),
+    /** Texto */
+    multiline: boolean('multiline').notNull().default(false),
+  };
+}
+
 export const fields = pgTable(
   'fields',
   {
@@ -162,10 +188,10 @@ export const fields = pgTable(
     documentId: uuid('document_id')
       .notNull()
       .references(() => documents.id, { onDelete: 'cascade' }),
-    recipientId: uuid('recipient_id')
-      .notNull()
-      .references(() => recipients.id, { onDelete: 'cascade' }),
+    /** Null for sender fields (FR-05-050), which no recipient fills. */
+    recipientId: uuid('recipient_id').references(() => recipients.id, { onDelete: 'cascade' }),
     type: fieldType('type').notNull(),
+    ...senderFieldColumns(),
     /** 1-based page number. */
     page: integer('page').notNull(),
     /** Position and size in PDF points relative to the page (FR-03-025). */
@@ -177,6 +203,7 @@ export const fields = pgTable(
     label: text('label'),
     placeholder: text('placeholder'),
     maxLength: integer('max_length'),
+    /** What the signer filled, or the sender's value for a sender field (FR-05-054). */
     value: text('value'),
     /**
      * Firma and Iniciales: the adopted_signatures row used (FRD-04 "Data touched").
@@ -190,5 +217,9 @@ export const fields = pgTable(
   (t) => [
     index('fields_envelope_idx').on(t.envelopeId),
     index('fields_document_idx').on(t.documentId, t.page),
+    check(
+      'fields_filler_ck',
+      sql`(${t.filledBy} = 'signer' AND ${t.recipientId} IS NOT NULL) OR (${t.filledBy} = 'sender' AND ${t.recipientId} IS NULL AND ${t.key} IS NOT NULL)`,
+    ),
   ],
 );

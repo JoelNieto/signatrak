@@ -18,3 +18,4 @@ export * from './lib/notification-delivery';
 export * from './lib/member-notifications';
 export * from './lib/sms';
 export * from './lib/templates';
+export * from './lib/sender-fields';

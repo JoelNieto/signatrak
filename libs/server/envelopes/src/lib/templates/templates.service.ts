@@ -11,10 +11,15 @@ import {
   templates,
   type Database,
   type TemplateDocumentRow,
-  type TemplateFieldRow,
   type TemplateRoleRow,
   type TemplateRow,
+  type TemplateSenderFieldRow,
+  type TemplateSignerFieldRow,
   type Transaction,
+  senderFieldsOf,
+  signerFieldsOf,
+  templateSenderFieldsOf,
+  templateSignerFieldsOf,
   users,
 } from '@signatrak/server/db';
 import {
@@ -46,6 +51,13 @@ import {
 } from '@signatrak/shared/domain';
 import { DocumentsService } from '../documents.service';
 import { lockEnvelopeFor } from '../envelope-access';
+import {
+  assertSignerFieldType,
+  placementValues,
+  planSenderFields,
+  settingsColumns,
+  type SenderFieldInput,
+} from '../sender-fields';
 import {
   canEditTemplate,
   loadTemplate,
@@ -108,7 +120,10 @@ export interface TemplateSummary {
 export interface TemplateDetail extends TemplateSummary {
   documents: TemplateDocumentRow[];
   roles: TemplateRoleRow[];
-  fields: TemplateFieldRow[];
+  /** Fields a role fills (FR-05-020). */
+  fields: TemplateSignerFieldRow[];
+  /** FR-05-050: fields the sender fills when using the template. */
+  senderFields: TemplateSenderFieldRow[];
 }
 
 export interface TemplateFilter {
@@ -172,7 +187,8 @@ export class TemplatesService {
       documentCount: docs.length,
       documents: docs,
       roles,
-      fields: fieldRows,
+      fields: templateSignerFieldsOf(fieldRows),
+      senderFields: templateSenderFieldsOf(fieldRows),
       gaps: templateGaps({ documentCount: docs.length, roles }),
       canEdit: canEditTemplate(actor, template),
     };
@@ -513,7 +529,7 @@ export class TemplatesService {
     actor: Actor,
     templateId: string,
     input: readonly TemplateFieldInput[],
-  ): Promise<TemplateFieldRow[]> {
+  ): Promise<TemplateSignerFieldRow[]> {
     if (input.length > LIMITS.maxFieldsPerRequest) {
       throw new RuleViolation('tooManyFieldsInRequest', { max: LIMITS.maxFieldsPerRequest });
     }
@@ -524,13 +540,13 @@ export class TemplatesService {
         this.documentsOf(tx, templateId),
         this.rolesOf(tx, templateId),
         tx
-          .select({ id: templateFields.id })
+          .select({ id: templateFields.id, filledBy: templateFields.filledBy })
           .from(templateFields)
           .where(eq(templateFields.templateId, templateId)),
       ]);
-      const existingIds = new Set(existing.map((f) => f.id));
+      const existingIds = new Set(existing.filter((f) => f.filledBy === 'signer').map((f) => f.id));
       const newCount = input.filter((f) => !f.id).length;
-      if (existingIds.size + newCount > LIMITS.maxFieldsPerEnvelope) {
+      if (existing.length + newCount > LIMITS.maxFieldsPerEnvelope) {
         throw new RuleViolation('tooManyFields', { max: LIMITS.maxFieldsPerEnvelope });
       }
       const values = input.map((f, index) => {
@@ -540,6 +556,7 @@ export class TemplatesService {
         const doc = docs.find((d) => d.id === f.documentId);
         if (!doc) throw new RuleViolation('unknownDocument', { index });
         if (!doc.pages) throw new RuleViolation('documentNotReady', { index });
+        assertSignerFieldType(f.type, index);
         const role = roles.find((r) => r.id === f.roleId);
         if (!role) throw new RuleViolation('unknownRole', { index });
         if (role.type !== 'signer') throw new RuleViolation('fieldForCopy', { index });
@@ -596,7 +613,78 @@ export class TemplatesService {
         })
         .returning();
       await this.changed(tx, actor, template, 'fields');
-      return saved;
+      return saved as TemplateSignerFieldRow[];
+    });
+  }
+
+  /**
+   * FR-05-050..052: places sender fields. A placement with an existing key
+   * shows that value again; the settings sent for a key apply to all of its
+   * placements (BR-05-10). Returns every sender field of the template.
+   */
+  async upsertSenderFields(
+    actor: Actor,
+    templateId: string,
+    input: readonly SenderFieldInput[],
+  ): Promise<TemplateSenderFieldRow[]> {
+    return this.db.transaction(async (tx) => {
+      const template = await loadTemplate(tx, actor, templateId, true);
+      if (input.length === 0) return this.senderFieldsOf(tx, templateId);
+      const [docs, existing] = await Promise.all([
+        this.documentsOf(tx, templateId),
+        tx
+          .select({
+            id: templateFields.id,
+            filledBy: templateFields.filledBy,
+            key: templateFields.key,
+          })
+          .from(templateFields)
+          .where(eq(templateFields.templateId, templateId)),
+      ]);
+      const plan = planSenderFields(input, docs, existing);
+      await tx
+        .insert(templateFields)
+        .values(
+          placementValues(plan).map((p) => ({
+            ...p,
+            organizationId: template.organizationId,
+            templateId,
+            filledBy: 'sender' as const,
+            roleId: null,
+          })),
+        )
+        .onConflictDoUpdate({
+          target: templateFields.id,
+          set: {
+            documentId: sql`excluded.document_id`,
+            key: sql`excluded.key`,
+            page: sql`excluded.page`,
+            x: sql`excluded.x`,
+            y: sql`excluded.y`,
+            width: sql`excluded.width`,
+            height: sql`excluded.height`,
+            updatedAt: sql`now()`,
+          },
+          setWhere: and(
+            eq(templateFields.templateId, templateId),
+            eq(templateFields.filledBy, 'sender'),
+          ),
+        });
+      // BR-05-10: every placement of a key carries the same settings.
+      for (const [key, settings] of plan.settings) {
+        await tx
+          .update(templateFields)
+          .set({ ...settingsColumns(settings), updatedAt: sql`now()` })
+          .where(
+            and(
+              eq(templateFields.templateId, templateId),
+              eq(templateFields.filledBy, 'sender'),
+              eq(templateFields.key, key),
+            ),
+          );
+      }
+      await this.changed(tx, actor, template, 'senderFields');
+      return this.senderFieldsOf(tx, templateId);
     });
   }
 
@@ -687,14 +775,17 @@ export class TemplatesService {
             })),
           );
         }
-        if (source.fields.length > 0) {
+        const copiedFields = [
+          ...source.fields.map((f) => ({ ...f, roleId: roleIds.get(f.roleId) as string })),
+          ...source.senderFields,
+        ];
+        if (copiedFields.length > 0) {
           await tx.insert(templateFields).values(
-            source.fields.map((f) => ({
+            copiedFields.map((f) => ({
               ...omitRowMeta(f),
               id: randomUUID(),
               templateId: row.id,
               documentId: docIds.get(f.documentId) as string,
-              roleId: roleIds.get(f.roleId) as string,
             })),
           );
         }
@@ -740,7 +831,13 @@ export class TemplatesService {
           .orderBy(asc(recipients.routingOrder), asc(recipients.createdAt), asc(recipients.id)),
         tx.select().from(fields).where(eq(fields.envelopeId, envelopeId)),
       ]);
-      return { envelope, docs, people, placed };
+      return {
+        envelope,
+        docs,
+        people,
+        placed: signerFieldsOf(placed),
+        senderPlaced: senderFieldsOf(placed),
+      };
     });
 
     const copies = source.docs.map((d) => {
@@ -835,6 +932,35 @@ export class TemplatesService {
             })),
           );
         }
+        // FR-05-058: sender fields keep their labels, keys and defaults, never the values.
+        if (source.senderPlaced.length > 0) {
+          await tx.insert(templateFields).values(
+            source.senderPlaced.map((f) => ({
+              organizationId: actor.organizationId,
+              templateId: row.id,
+              documentId: docIds.get(f.documentId) as string,
+              filledBy: 'sender' as const,
+              roleId: null,
+              key: f.key,
+              type: f.type,
+              page: f.page,
+              x: f.x,
+              y: f.y,
+              width: f.width,
+              height: f.height,
+              required: f.required,
+              label: f.label,
+              placeholder: f.placeholder,
+              maxLength: f.maxLength,
+              multiline: f.multiline,
+              minValue: f.minValue,
+              maxValue: f.maxValue,
+              decimals: f.decimals,
+              options: f.options,
+              defaultValue: f.defaultValue,
+            })),
+          );
+        }
         await recordTemplateEvent(tx, actor, row, 'template.created', {
           source: 'envelope',
           envelopeId,
@@ -922,6 +1048,15 @@ export class TemplatesService {
       .from(templateRoles)
       .where(eq(templateRoles.templateId, templateId))
       .orderBy(asc(templateRoles.routingOrder), asc(templateRoles.createdAt));
+  }
+
+  private async senderFieldsOf(tx: Transaction, templateId: string) {
+    const rows = await tx
+      .select()
+      .from(templateFields)
+      .where(and(eq(templateFields.templateId, templateId), eq(templateFields.filledBy, 'sender')))
+      .orderBy(asc(templateFields.createdAt));
+    return templateSenderFieldsOf(rows);
   }
 
   private async documentInTenant(tx: Transaction, actor: Actor, id: string) {
