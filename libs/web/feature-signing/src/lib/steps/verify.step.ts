@@ -9,7 +9,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { ButtonDirective, InputDirective, TranslatePipe } from '@signatrak/web/ui';
+import { ButtonDirective, TranslatePipe } from '@signatrak/web/ui';
 import { normalizeVerificationCode } from '@signatrak/shared/domain';
 import type { Message } from '../signing-messages';
 
@@ -21,9 +21,9 @@ import type { Message } from '../signing-messages';
 @Component({
   selector: 'st-verify-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonDirective, InputDirective, TranslatePipe],
+  imports: [ButtonDirective, TranslatePipe],
   template: `
-    <h1 class="text-heading-md outline-none" tabindex="-1" data-step-heading>
+    <h1 class="text-heading-lg outline-none" tabindex="-1" data-step-heading>
       {{ 'sign.step.verify' | t }}
     </h1>
     @if (destination(); as destino) {
@@ -33,19 +33,36 @@ import type { Message } from '../signing-messages';
     }
     <form class="mt-5 flex flex-col gap-2" (submit)="submit($event)" novalidate>
       <label for="st-otp" class="text-label">{{ 'sign.codeLabel' | t }}</label>
-      <input
-        stInput
-        id="st-otp"
-        name="code"
-        class="max-w-56 text-heading-md tracking-widest"
-        inputmode="numeric"
-        autocomplete="one-time-code"
-        maxlength="9"
-        aria-describedby="st-otp-hint st-otp-error"
-        [attr.aria-invalid]="error() ? true : null"
-        [value]="code()"
-        (input)="code.set($any($event.target).value)"
-      />
+      <!--
+        Six boxes drawn over one real input, so paste and the phone's one-time-code
+        autofill keep working (FR-04-013). The boxes are decoration; the input is
+        what assistive technology reads.
+      -->
+      <div class="relative w-full max-w-80 rounded-md focus-ring-within">
+        <div class="grid grid-cols-6 gap-2" aria-hidden="true">
+          @for (slot of slots; track slot) {
+            <span
+              class="flex h-14 items-center justify-center rounded-md border bg-surface font-mono text-heading-md transition-colors"
+              [class]="slotClass(slot)"
+              >{{ digits()[slot] ?? '' }}</span
+            >
+          }
+        </div>
+        <input
+          id="st-otp"
+          name="code"
+          class="absolute inset-0 size-full cursor-text bg-transparent text-transparent caret-transparent outline-none selection:bg-transparent"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          maxlength="9"
+          aria-describedby="st-otp-hint st-otp-error"
+          [attr.aria-invalid]="shownError() ? true : null"
+          [value]="code()"
+          (input)="code.set($any($event.target).value)"
+          (focus)="focused.set(true)"
+          (blur)="focused.set(false)"
+        />
+      </div>
       <p id="st-otp-hint" class="text-caption text-ink-muted">{{ 'sign.codeHint' | t }}</p>
       <p id="st-otp-error" class="min-h-5 text-body-sm text-danger" role="alert">
         @if (shownError(); as e) {
@@ -84,6 +101,10 @@ export class VerifyStep {
   readonly resend = output<void>();
 
   protected readonly code = signal('');
+  protected readonly focused = signal(false);
+  protected readonly slots = [0, 1, 2, 3, 4, 5] as const;
+  /** What the boxes show: the digits typed or pasted, spaces and dashes dropped. */
+  protected readonly digits = computed(() => this.code().replace(/\D/g, '').slice(0, 6).split(''));
   private readonly localError = signal<Message | null>(null);
   protected readonly shownError = computed(() => this.localError() ?? this.error());
   protected readonly wait = signal(0);
@@ -96,6 +117,14 @@ export class VerifyStep {
       // A new error from the server replaces the local one.
       if (this.error()) this.localError.set(null);
     });
+  }
+
+  /** The box the next digit goes in is outlined while the field has focus. */
+  protected slotClass(slot: number): string {
+    if (this.shownError()) return 'border-danger';
+    const filled = this.digits().length;
+    if (this.focused() && slot === Math.min(filled, 5)) return 'border-brand';
+    return slot < filled ? 'border-ink-muted' : 'border-line-control';
   }
 
   protected submit(event: Event): void {

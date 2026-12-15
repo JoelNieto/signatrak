@@ -21,7 +21,7 @@ import {
   type SignerEnvelope,
 } from './signing-api';
 import { errorMessage, linkMessage, type Message } from './signing-messages';
-import { StepIndicator, type CeremonyStep } from './steps/step-indicator';
+import { CEREMONY_STEPS, StepIndicator, type CeremonyStep } from './steps/step-indicator';
 import { WelcomeStep } from './steps/welcome.step';
 import { VerifyStep } from './steps/verify.step';
 import { ConsentStep } from './steps/consent.step';
@@ -69,14 +69,17 @@ const STEP_OF: Partial<Record<View['kind'], CeremonyStep>> = {
   ],
   providers: [SigningApi],
   template: `
-    <div class="flex min-h-dvh flex-col bg-surface-sunken">
+    <div class="flex min-h-dvh flex-col bg-surface">
       <header
-        class="border-b border-line bg-surface"
+        class="relative border-b border-line bg-surface"
         [class.border-t-4]="brandColour()"
         [style.border-top-color]="brandColour()"
         data-ceremony-header
       >
-        <div class="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4">
+        <div
+          class="mx-auto flex h-14 items-center justify-between gap-3 px-4 sm:px-6"
+          [class]="column()"
+        >
           <span class="flex min-w-0 items-center gap-2">
             @if (logoUrl(); as logo) {
               <!-- FR-02-030: the organization's logo next to the SignaTrak mark. -->
@@ -98,13 +101,25 @@ const STEP_OF: Partial<Record<View['kind'], CeremonyStep>> = {
             class="h-7 w-auto"
           />
         </div>
+        @if (step(); as s) {
+          <!-- The header's bottom edge is the ceremony's progress; the words are in st-step-indicator. -->
+          <span
+            aria-hidden="true"
+            class="absolute inset-x-0 -bottom-px h-0.5 origin-left bg-brand transition-transform duration-(--motion-slow) ease-(--ease-standard)"
+            [style.transform]="'scaleX(' + progress() + ')'"
+            data-step-progress
+          ></span>
+        }
       </header>
 
-      <main class="mx-auto w-full max-w-3xl flex-1 p-4 sm:p-6">
+      <main
+        class="mx-auto w-full flex-1 px-4 pt-8 pb-10 sm:px-6 sm:pt-12"
+        [class]="column()"
+      >
         @if (step(); as s) {
-          <st-step-indicator class="mb-4 block" [step]="s" />
+          <st-step-indicator class="mb-3 block" [step]="s" />
         }
-        <section class="rounded-lg border border-line bg-surface p-5 sm:p-8">
+        <section>
           <!-- Each ceremony step slides in (navigation audit, motion). -->
           @for (kind of [view().kind]; track kind) {
             <div [attr.data-step-panel]="animateStep() ? '' : null">
@@ -174,6 +189,9 @@ const STEP_OF: Partial<Record<View['kind'], CeremonyStep>> = {
                     [state]="doneState()!"
                     [senderName]="envelope()?.senderName ?? ''"
                     [downloadUrl]="downloadUrl()"
+                    [signatureUrl]="envelope()?.signatures?.signature?.imageUrl ?? null"
+                    [signerName]="envelope()?.preview?.name ?? ''"
+                    [signedOn]="envelope()?.preview?.dateSigned ?? ''"
                   />
                 }
               }
@@ -227,6 +245,15 @@ export class SigningPage {
     const kind = this.view().kind;
     if (kind === 'document' && this.envelope()?.progress.canFinish) return 'sign';
     return STEP_OF[kind] ?? null;
+  });
+  /** One column width for the header and the step, so their left edges line up. */
+  protected readonly column = computed(() =>
+    this.view().kind === 'document' ? 'max-w-3xl' : 'max-w-xl',
+  );
+  /** How far along the header's progress line is (0..1): a fifth per step. */
+  protected readonly progress = computed(() => {
+    const s = this.step();
+    return s ? (CEREMONY_STEPS.indexOf(s) + 1) / CEREMONY_STEPS.length : 0;
   });
   protected readonly doneState = computed(() => {
     const v = this.view();

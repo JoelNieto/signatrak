@@ -3,7 +3,8 @@ import { ButtonDirective, TranslatePipe } from '@signatrak/web/ui';
 import type { Message } from '../signing-messages';
 
 /**
- * Bienvenida (FR-04-002): who sent what and where the code will go. Nothing
+ * Bienvenida (FR-04-002): who sent what and where the code will go. The FRD's
+ * welcome sentence is the heading, so the title is read once. Nothing
  * about the documents is shown or fetched before verification (AC-04-01).
  */
 @Component({
@@ -11,14 +12,14 @@ import type { Message } from '../signing-messages';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ButtonDirective, TranslatePipe],
   template: `
-    <h1 class="text-heading-md outline-none" tabindex="-1" data-step-heading>{{ title() }}</h1>
-    <p class="mt-3 text-body">
+    <!-- FR-04-002: the FRD's sentence is the heading, so the title is read once, in context. -->
+    <h1 class="text-heading-lg text-balance outline-none" tabindex="-1" data-step-heading>
       {{
         'sign.welcome'
           | t: { remitente: senderName(), organizacion: organizationName(), titulo: title() }
       }}
-    </p>
-    <p class="mt-3 text-body text-ink-muted">
+    </h1>
+    <p class="mt-4 text-body-lg text-ink-muted">
       {{ 'sign.welcomeCode' | t: { destino: destination() } }}
     </p>
     @if (error(); as e) {
@@ -29,7 +30,7 @@ import type { Message } from '../signing-messages';
     <button
       stButton
       size="lg"
-      class="mt-6 w-full sm:w-auto"
+      class="mt-8 w-full sm:w-auto"
       [loading]="busy()"
       (click)="sendCode.emit()"
     >

@@ -5,9 +5,12 @@
  * Rules (README): indigo for the one primary action; seal gold only for
  * "certified"; status colours always paired with their word; lines, not shadows;
  * no gradients.
+ * [data-paper] keeps the light values on a document page, which is white paper
+ * in either theme, so the fields drawn on it stay legible in dark mode.
  */
 
-:root {
+:root,
+[data-paper] {
   --surface: #ffffff;
   --surface-raised: #f6f5fb;
   --surface-sunken: #eeedf5;

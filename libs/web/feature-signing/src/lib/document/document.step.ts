@@ -56,146 +56,190 @@ const TYPE_LABEL: Record<SignerField['type'], MessageKey> = {
   host: { class: 'block' },
   template: `
     @let env = envelope();
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <h1 class="text-heading-md outline-none" tabindex="-1" data-step-heading>{{ env.title }}</h1>
-      <button stButton variant="quiet" type="button" (click)="openDecline()">
+    <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+      <h1 class="min-w-0 text-heading-lg text-balance outline-none" tabindex="-1" data-step-heading>
+        {{ env.title }}
+      </h1>
+      <!-- A way out, not a competing action: a text button aligned with the title. -->
+      <button
+        type="button"
+        class="inline-flex min-h-11 items-center rounded-sm text-body text-brand underline-offset-4 hover:underline focus-ring"
+        (click)="openDecline()"
+      >
         {{ 'sign.decline' | t }}
       </button>
     </div>
 
     @if (env.message) {
-      <section class="mt-4 rounded-md bg-surface-raised p-4" [attr.aria-label]="messageLabel()">
-        <p class="text-label text-ink-muted">{{ messageLabel() }}</p>
-        <p class="mt-1 whitespace-pre-line text-body">{{ env.message }}</p>
-      </section>
+      <!-- FR-04-021: the sender's note, set as a quotation from them. -->
+      <figure class="mt-5 border-l-2 border-line-control pl-4">
+        <figcaption class="text-body-sm text-ink-muted">{{ messageLabel() }}</figcaption>
+        <blockquote class="mt-1 whitespace-pre-line text-body">{{ env.message }}</blockquote>
+      </figure>
     }
 
-    <div class="mt-4 flex items-center justify-end gap-2">
-      <span class="text-caption text-ink-muted" aria-live="polite">
-        {{ 'sign.zoom' | t: { n: zoom() * 100 } }}
-      </span>
-      <button
-        stButton
-        variant="secondary"
-        type="button"
-        class="min-w-11"
-        [attr.aria-label]="'sign.zoomOut' | t"
-        [disabled]="zoom() === zooms[0]"
-        (click)="zoomBy(-1)"
-      >
-        −
-      </button>
-      <button
-        stButton
-        variant="secondary"
-        type="button"
-        class="min-w-11"
-        [attr.aria-label]="'sign.zoomIn' | t"
-        [disabled]="zoom() === zooms[zooms.length - 1]"
-        (click)="zoomBy(1)"
-      >
-        +
-      </button>
-    </div>
+    <!-- The documents sit on the sunken surface, like paper on a desk (design tokens). -->
+    <div class="-mx-4 mt-6 bg-surface-sunken sm:mx-0 sm:rounded-lg">
+      <div class="flex items-center justify-end gap-2 px-4 pt-3 sm:px-6">
+        <span class="text-caption text-ink-muted" aria-live="polite">
+          {{ 'sign.zoom' | t: { n: zoom() * 100 } }}
+        </span>
+        <button
+          stButton
+          variant="secondary"
+          type="button"
+          class="min-w-11"
+          [attr.aria-label]="'sign.zoomOut' | t"
+          [disabled]="zoom() === zooms[0]"
+          (click)="zoomBy(-1)"
+        >
+          −
+        </button>
+        <button
+          stButton
+          variant="secondary"
+          type="button"
+          class="min-w-11"
+          [attr.aria-label]="'sign.zoomIn' | t"
+          [disabled]="zoom() === zooms[zooms.length - 1]"
+          (click)="zoomBy(1)"
+        >
+          +
+        </button>
+      </div>
 
-    <div class="-mx-5 mt-2 overflow-x-auto sm:-mx-8">
-      <div class="flex flex-col gap-6 px-5 pb-4 sm:px-8" [style.width.%]="zoom() * 100">
-        @for (doc of env.documents; track doc.id) {
-          <section class="flex flex-col gap-3" [attr.aria-label]="doc.name">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h2 class="text-label">{{ doc.name }}</h2>
-              <a
-                class="inline-flex min-h-11 items-center text-body-sm text-brand underline focus-ring"
-                target="_blank"
-                rel="noopener"
-                [href]="api.originalUrl(doc.id)"
-                [attr.aria-label]="'sign.downloadOriginalOf' | t: { nombre: doc.name }"
-                >{{ 'sign.downloadOriginal' | t }}</a
-              >
-            </div>
-            @for (page of doc.pages; track $index; let n = $index) {
-              <div
-                class="@container relative w-full overflow-hidden rounded-sm border border-line bg-surface shadow-float"
-                [style.aspect-ratio]="page.width + ' / ' + page.height"
-              >
-                <img
-                  class="absolute inset-0 size-full select-none"
-                  loading="lazy"
-                  draggable="false"
-                  [src]="api.pageUrl(doc.id, n + 1)"
-                  [alt]="
-                    'sign.page' | t: { documento: doc.name, n: n + 1, total: doc.pages.length }
-                  "
-                />
-                @for (f of fieldsOn(doc.id, n + 1); track f.id) {
-                  @if (f.type === 'name' || f.type === 'date_signed') {
-                    <!-- FR-04-034: filled by the system at signing; shown as a preview. -->
-                    <span
-                      class="absolute flex items-center overflow-hidden rounded-sm border border-dashed border-line-control bg-surface-sunken/70 px-1 text-ink-muted"
-                      [style]="box(f, page)"
-                      [attr.aria-label]="fieldLabel(f)"
-                      >{{ f.type === 'name' ? env.preview.name : env.preview.dateSigned }}</span
-                    >
-                  } @else {
-                    <button
-                      type="button"
-                      class="absolute flex items-center justify-center overflow-hidden rounded-sm text-caption focus-ring before:absolute before:-inset-2 before:content-['']"
-                      [class]="fieldClass(f)"
-                      [style]="box(f, page)"
-                      [id]="'field-' + f.id"
-                      [attr.aria-label]="fieldLabel(f)"
-                      [attr.aria-pressed]="f.type === 'checkbox' ? f.value === 'true' : null"
-                      [attr.aria-busy]="busyField() === f.id"
-                      (click)="activate(f)"
-                    >
-                      @switch (f.type) {
-                        @case ('checkbox') {
-                          <span aria-hidden="true" class="text-body">{{
-                            f.value === 'true' ? '✓' : ''
-                          }}</span>
-                        }
-                        @case ('text') {
-                          <span class="w-full truncate px-1 text-left text-ink">{{
-                            f.value || f.placeholder || ('sign.field.write' | t)
-                          }}</span>
-                        }
-                        @default {
-                          @if (f.filled && imageFor(f); as src) {
-                            <img [src]="src" alt="" class="size-full object-contain" />
-                          } @else if (f.filled) {
-                            <span aria-hidden="true" class="text-success">✓</span>
-                          } @else {
-                            <span class="font-medium">{{
-                              (f.type === 'initials' ? 'sign.field.initial' : 'sign.field.sign') | t
+      <div class="overflow-x-auto">
+        <div
+          class="flex flex-col gap-8 px-4 pt-3 pb-8 sm:px-6"
+          [style.width.%]="zoom() * 100"
+        >
+          @for (doc of env.documents; track doc.id) {
+            <section class="flex flex-col gap-3" [attr.aria-label]="doc.name">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-label">{{ doc.name }}</h2>
+                <a
+                  class="inline-flex min-h-11 items-center rounded-sm text-body-sm text-brand underline focus-ring"
+                  target="_blank"
+                  rel="noopener"
+                  [href]="api.originalUrl(doc.id)"
+                  [attr.aria-label]="'sign.downloadOriginalOf' | t: { nombre: doc.name }"
+                  >{{ 'sign.downloadOriginal' | t }}</a
+                >
+              </div>
+              @for (page of doc.pages; track $index; let n = $index) {
+                <div
+                  class="@container relative w-full border border-line bg-surface"
+                  data-paper
+                  [style.aspect-ratio]="page.width + ' / ' + page.height"
+                >
+                  <img
+                    class="absolute inset-0 size-full select-none"
+                    loading="lazy"
+                    draggable="false"
+                    [src]="api.pageUrl(doc.id, n + 1)"
+                    [alt]="
+                      'sign.page' | t: { documento: doc.name, n: n + 1, total: doc.pages.length }
+                    "
+                  />
+                  @for (f of fieldsOn(doc.id, n + 1); track f.id) {
+                    @if (f.type === 'name' || f.type === 'date_signed') {
+                      <!-- FR-04-034: filled by the system at signing; shown as a preview. -->
+                      <span
+                        class="absolute flex items-center overflow-hidden rounded-sm border border-dashed border-line-control bg-surface-sunken/70 px-1 text-ink-muted"
+                        [style]="box(f, page)"
+                        [attr.aria-label]="fieldLabel(f)"
+                        >{{ f.type === 'name' ? env.preview.name : env.preview.dateSigned }}</span
+                      >
+                    } @else {
+                      <button
+                        type="button"
+                        class="absolute flex items-center justify-center overflow-hidden rounded-sm text-caption focus-ring before:absolute before:-inset-2 before:content-['']"
+                        [class]="fieldClass(f)"
+                        [style]="box(f, page)"
+                        [id]="'field-' + f.id"
+                        [attr.aria-label]="fieldLabel(f)"
+                        [attr.aria-pressed]="f.type === 'checkbox' ? f.value === 'true' : null"
+                        [attr.aria-busy]="busyField() === f.id"
+                        (click)="activate(f)"
+                      >
+                        @switch (f.type) {
+                          @case ('checkbox') {
+                            <span aria-hidden="true" class="text-body">{{
+                              f.value === 'true' ? '✓' : ''
                             }}</span>
                           }
+                          @case ('text') {
+                            <span class="w-full truncate px-1 text-left text-ink">{{
+                              f.value || f.placeholder || ('sign.field.write' | t)
+                            }}</span>
+                          }
+                          @default {
+                            @if (f.filled && imageFor(f); as src) {
+                              <img [src]="src" alt="" class="size-full object-contain" />
+                            } @else if (f.filled) {
+                              <span aria-hidden="true" class="text-success">✓</span>
+                            } @else {
+                              <span class="font-medium">{{
+                                (f.type === 'initials' ? 'sign.field.initial' : 'sign.field.sign')
+                                  | t
+                              }}</span>
+                            }
+                          }
                         }
-                      }
-                    </button>
+                      </button>
+                    }
                   }
-                }
-              </div>
-            }
-          </section>
-        }
+                  @if (flagOn(doc.id, n + 1); as f) {
+                    <!--
+                      The "sign here" flag, like the tabs stuck on paper contracts: it sits on
+                      the next field to complete and slides to the following one on the same
+                      page (transform only; instant under reduced motion). Decorative: the
+                      field's own label says it is pending.
+                    -->
+                    <span
+                      aria-hidden="true"
+                      class="pointer-events-none absolute top-0 left-0 z-10 flex items-center gap-1 rounded-t-sm bg-brand px-2 py-0.5 text-caption whitespace-nowrap text-on-brand transition-transform duration-(--motion-slow) ease-(--ease-standard)"
+                      [style.transform]="flagPosition(f, page)"
+                      data-sign-flag
+                    >
+                      <svg viewBox="0 0 12 12" class="size-3 fill-current" aria-hidden="true">
+                        <path d="M2 1h8l-2.5 3.5L10 8H3.5v3H2z" />
+                      </svg>
+                      {{ flagLabel(f) | t }}
+                    </span>
+                  }
+                </div>
+              }
+            </section>
+          }
+        </div>
       </div>
     </div>
 
     <!-- FR-04-023 guide; FR-04-040 finish. -->
     <div
-      class="sticky bottom-0 -mx-5 -mb-5 flex flex-col gap-3 border-t border-line bg-surface p-4 sm:-mx-8 sm:-mb-8 sm:flex-row sm:items-center sm:justify-between"
+      class="sticky bottom-0 z-20 -mx-4 flex flex-col gap-3 border-t border-line bg-surface px-4 pt-3 pb-4 sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:px-0"
     >
-      <p class="text-body-sm" role="status">
-        @if (env.progress.canFinish) {
-          {{ 'sign.ready' | t }}
-        } @else {
-          {{ 'sign.progress' | t: { actual: position(), total: env.progress.total } }}
+      <div class="flex min-w-0 flex-col gap-2 sm:max-w-80 sm:flex-1">
+        <p class="text-body-sm" role="status">
+          @if (env.progress.canFinish) {
+            {{ 'sign.ready' | t }}
+          } @else {
+            {{ 'sign.progress' | t: { actual: position(), total: env.progress.total } }}
+          }
+        </p>
+        <!-- Fields done so far, as the same indigo line as the header's progress. -->
+        <span aria-hidden="true" class="block h-1 overflow-hidden rounded-pill bg-line">
+          <span
+            class="block h-full origin-left bg-brand transition-transform duration-(--motion-base) ease-(--ease-standard)"
+            [style.transform]="'scaleX(' + done() + ')'"
+          ></span>
+        </span>
+        @if (error(); as e) {
+          <p class="text-body-sm text-danger" role="alert">{{ e.key | t: e.params }}</p>
         }
-      </p>
-      @if (error(); as e) {
-        <p class="text-body-sm text-danger" role="alert">{{ e.key | t: e.params }}</p>
-      }
-      <div class="flex gap-2">
+      </div>
+      <div class="flex gap-2 whitespace-nowrap">
         @if (env.progress.next) {
           <button
             stButton
@@ -393,6 +437,47 @@ export class DocumentStep {
     return i >= 0 ? i + 1 : Math.min(completed + 1, total);
   });
 
+  /** Share of the fields done, for the guide's progress line (0..1). */
+  protected readonly done = computed(() => {
+    const { completed, total } = this.envelope().progress;
+    return total ? completed / total : 1;
+  });
+
+  /** The next field to complete, if it is on this page: where the flag goes. */
+  protected flagOn(documentId: string, page: number): SignerField | null {
+    const next = this.envelope().progress.next;
+    return this.fieldsOn(documentId, page).find((f) => f.id === next) ?? null;
+  }
+
+  /**
+   * The flag sits on the field's top-left corner. A page's height is its width
+   * times a fixed ratio, so both offsets are in container-width units (cqw)
+   * and the flag can move with transform alone.
+   */
+  protected flagPosition(f: SignerField, page: { width: number }): string {
+    const y = (f.y / page.width) * 100;
+    // A field in the right half gets the flag on its top-right corner, so it stays on the page.
+    if (f.x + f.width / 2 > page.width / 2) {
+      const right = ((f.x + f.width) / page.width) * 100;
+      return `translate(${right}cqw, ${y}cqw) translate(-100%, -100%)`;
+    }
+    const x = (f.x / page.width) * 100;
+    return `translate(${x}cqw, ${y}cqw) translateY(-100%)`;
+  }
+
+  protected flagLabel(f: SignerField): MessageKey {
+    switch (f.type) {
+      case 'initials':
+        return 'sign.flag.initials';
+      case 'text':
+        return 'sign.flag.text';
+      case 'checkbox':
+        return 'sign.flag.checkbox';
+      default:
+        return 'sign.flag.signature';
+    }
+  }
+
   protected fieldsOn(documentId: string, page: number): SignerField[] {
     return this.byPage().get(`${documentId}:${page}`) ?? [];
   }
@@ -411,7 +496,7 @@ export class DocumentStep {
   }
 
   protected fieldClass(f: SignerField): string {
-    const next = this.envelope().progress.next === f.id ? ' ring-2 ring-focus' : '';
+    const next = this.envelope().progress.next === f.id ? ' ring-2 ring-brand' : '';
     if (f.filled && f.type !== 'checkbox')
       return `border border-success/60 bg-success-subtle/30${next}`;
     if (f.type === 'checkbox' && f.value === 'true')
