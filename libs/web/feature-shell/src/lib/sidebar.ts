@@ -29,7 +29,9 @@ import { ShellLayout } from './shell-layout';
   ],
   host: {
     class:
-      'sticky top-0 flex h-dvh shrink-0 flex-col border-r border-line bg-surface-raised transition-[width] duration-200',
+      // z-30: the sticky sidebar is its own stacking context, so its popovers (bell, menus) can only
+      // rise above the page's sticky bars (z-10/z-20) if the sidebar itself sits above the page.
+      'sticky top-0 z-30 flex h-dvh shrink-0 flex-col border-r border-line bg-surface-raised transition-[width] duration-200',
     '[class.w-66]': '!compact()',
     '[class.w-16]': 'compact()',
     '[attr.data-compact]': 'compact()',
