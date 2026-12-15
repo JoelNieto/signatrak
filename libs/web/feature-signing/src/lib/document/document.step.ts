@@ -109,10 +109,7 @@ const TYPE_LABEL: Record<SignerField['type'], MessageKey> = {
       </div>
 
       <div class="overflow-x-auto">
-        <div
-          class="flex flex-col gap-8 px-4 pt-3 pb-8 sm:px-6"
-          [style.width.%]="zoom() * 100"
-        >
+        <div class="flex flex-col gap-8 px-4 pt-3 pb-8 sm:px-6" [style.width.%]="zoom() * 100">
           @for (doc of env.documents; track doc.id) {
             <section class="flex flex-col gap-3" [attr.aria-label]="doc.name">
               <div class="flex flex-wrap items-center justify-between gap-2">

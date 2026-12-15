@@ -112,10 +112,7 @@ const STEP_OF: Partial<Record<View['kind'], CeremonyStep>> = {
         }
       </header>
 
-      <main
-        class="mx-auto w-full flex-1 px-4 pt-8 pb-10 sm:px-6 sm:pt-12"
-        [class]="column()"
-      >
+      <main class="mx-auto w-full flex-1 px-4 pt-8 pb-10 sm:px-6 sm:pt-12" [class]="column()">
         @if (step(); as s) {
           <st-step-indicator class="mb-3 block" [step]="s" />
         }
