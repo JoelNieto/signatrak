@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  DestroyRef,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -17,6 +18,7 @@ import {
   SigningApi,
   SigningApiError,
   type FinishResult,
+  type ReadyCopy,
   type LinkSummary,
   type SignerEnvelope,
 } from './signing-api';
@@ -28,6 +30,7 @@ import { ConsentStep } from './steps/consent.step';
 import { UnavailableView } from './steps/unavailable.view';
 import { DoneView, type DoneState } from './steps/done.view';
 import { DocumentStep } from './document/document.step';
+import { CeremonyHeader } from './ceremony-header';
 
 type View =
   | { kind: 'loading' }
@@ -66,51 +69,18 @@ const STEP_OF: Partial<Record<View['kind'], CeremonyStep>> = {
     UnavailableView,
     DocumentStep,
     DoneView,
+    CeremonyHeader,
   ],
   providers: [SigningApi],
   template: `
     <div class="flex min-h-dvh flex-col bg-surface">
-      <header
-        class="relative border-b border-line bg-surface"
-        [class.border-t-4]="brandColour()"
-        [style.border-top-color]="brandColour()"
-        data-ceremony-header
-      >
-        <div
-          class="mx-auto flex h-14 items-center justify-between gap-3 px-4 sm:px-6"
-          [class]="column()"
-        >
-          <span class="flex min-w-0 items-center gap-2">
-            @if (logoUrl(); as logo) {
-              <!-- FR-02-030: the organization's logo next to the SignaTrak mark. -->
-              <img
-                [src]="logo"
-                [alt]="'org.brand.logoAlt' | t: { organizacion: organizationName() }"
-                height="28"
-                class="h-7 w-auto max-w-32 object-contain"
-                data-org-logo
-              />
-            }
-            <span class="truncate text-label">{{ organizationName() }}</span>
-          </span>
-          <!-- Final artwork only (design system: never retype the wordmark). -->
-          <img
-            src="/logos/signatrak-mark-color.svg"
-            alt="SignaTrak"
-            height="28"
-            class="h-7 w-auto"
-          />
-        </div>
-        @if (step(); as s) {
-          <!-- The header's bottom edge is the ceremony's progress; the words are in st-step-indicator. -->
-          <span
-            aria-hidden="true"
-            class="absolute inset-x-0 -bottom-px h-0.5 origin-left bg-brand transition-transform duration-(--motion-slow) ease-(--ease-standard)"
-            [style.transform]="'scaleX(' + progress() + ')'"
-            data-step-progress
-          ></span>
-        }
-      </header>
+      <st-ceremony-header
+        [organizationName]="organizationName()"
+        [logoUrl]="logoUrl()"
+        [brandColour]="brandColour()"
+        [column]="column()"
+        [progress]="step() ? progress() : null"
+      />
 
       <main class="mx-auto w-full flex-1 px-4 pt-8 pb-10 sm:px-6 sm:pt-12" [class]="column()">
         @if (step(); as s) {
@@ -189,6 +159,9 @@ const STEP_OF: Partial<Record<View['kind'], CeremonyStep>> = {
                     [signatureUrl]="envelope()?.signatures?.signature?.imageUrl ?? null"
                     [signerName]="envelope()?.preview?.name ?? ''"
                     [signedOn]="envelope()?.preview?.dateSigned ?? ''"
+                    [copy]="copy()"
+                    [sealedUrl]="copyPartUrl('documents')"
+                    [certificateUrl]="copyPartUrl('certificate')"
                   />
                 }
               }
@@ -267,6 +240,9 @@ export class SigningPage {
     );
   });
   private readonly sealedCopy = signal(false);
+  /** FR-07-031: the completed copy, shown on Listo once sealing is done. */
+  protected readonly copy = signal<ReadyCopy | null>(null);
+  private copyTimer: ReturnType<typeof setTimeout> | null = null;
   protected readonly downloadUrl = computed(() => {
     this.token();
     return this.api.downloadUrl();
@@ -277,6 +253,7 @@ export class SigningPage {
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.stopCopy());
     effect(() => {
       this.api.use(this.token());
       void this.start();
@@ -327,8 +304,10 @@ export class SigningPage {
     this.error.set(null);
     try {
       await this.api.verify(code);
-      if (this.sealedCopy()) this.show({ kind: 'done', state: 'sealed' });
-      else await this.openEnvelope();
+      if (this.sealedCopy()) {
+        this.show({ kind: 'done', state: 'sealed' });
+        void this.loadCopy(0);
+      } else await this.openEnvelope();
     } catch (error) {
       this.fail(error);
     } finally {
@@ -388,6 +367,35 @@ export class SigningPage {
         ? 'sealed'
         : 'sealing';
     this.show({ kind: 'done', state });
+    if (result.envelopeCompleted) void this.loadCopy(0);
+  }
+
+  protected copyPartUrl(part: 'documents' | 'certificate'): string {
+    this.token();
+    return this.api.copyPartUrl(part);
+  }
+
+  /**
+   * FR-07-031: Listo becomes the completed copy. Sealing runs after the last
+   * finish (FRD-06), so check again every few seconds for a while.
+   */
+  private async loadCopy(tries: number): Promise<void> {
+    try {
+      const copy = await this.api.completedCopy();
+      if (copy.state === 'ready') {
+        this.copy.set(copy);
+        this.show({ kind: 'done', state: 'sealed' });
+      } else if (copy.state === 'sealing' && tries < 60) {
+        this.copyTimer = setTimeout(() => void this.loadCopy(tries + 1), 5_000);
+      }
+    } catch {
+      // The Listo screen already says a copy will arrive by email.
+    }
+  }
+
+  private stopCopy(): void {
+    if (this.copyTimer) clearTimeout(this.copyTimer);
+    this.copyTimer = null;
   }
 
   /** The sealed copy of an envelope the signer already signed (FRD-04 "Decisions"). */

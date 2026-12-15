@@ -220,3 +220,38 @@ export class DeclineDto {
 export class DeclinedDto {
   @ApiProperty() declined!: true;
 }
+
+/** FR-07-031: one document of the completed copy. */
+export class CompletedCopyDocumentDto {
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: Number, nullable: true }) pageCount!: number | null;
+}
+
+/** FR-07-031: who signed and when (names only, as on the certificate). */
+export class CompletedCopySignerDto {
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'dd/mm/aaaa, America/Panama' })
+  signedOn!: string | null;
+}
+
+/** FR-07-031: the completed copy page, opened from the completed email for 30 days. */
+export class CompletedCopyDto {
+  @ApiProperty({
+    enum: ['sealing', 'closed', 'ready'],
+    description: 'sealing: not sealed yet; closed: past 30 days, download with a code (FR-06-051)',
+  })
+  state!: 'sealing' | 'closed' | 'ready';
+  @ApiPropertyOptional({ description: 'dd/mm/aaaa: the last day the link opens the copy' })
+  openUntil?: string;
+  @ApiPropertyOptional() envelopeTitle?: string;
+  @ApiPropertyOptional() organizationName?: string;
+  @ApiPropertyOptional() senderName?: string;
+  @ApiPropertyOptional({ type: () => SignerBrandingDto }) branding?: SignerBrandingDto;
+  @ApiPropertyOptional({ description: 'dd/mm/aaaa' }) sealedOn?: string;
+  @ApiPropertyOptional({ description: 'XXXX-XXXX-XXXX, for /verificar/{code}' })
+  verificationCode?: string;
+  @ApiPropertyOptional({ type: () => [CompletedCopyDocumentDto] })
+  documents?: CompletedCopyDocumentDto[];
+  @ApiPropertyOptional({ type: () => [CompletedCopySignerDto] })
+  signers?: CompletedCopySignerDto[];
+}

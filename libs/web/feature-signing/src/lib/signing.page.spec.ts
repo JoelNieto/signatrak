@@ -31,6 +31,20 @@ const ENVELOPE = {
   progress: { order: [], total: 0, completed: 0, next: null, canFinish: true },
 };
 
+/** FR-07-031 */
+const READY_COPY = {
+  state: 'ready',
+  envelopeTitle: 'Contrato de arrendamiento',
+  organizationName: 'Notaría Uno',
+  senderName: 'Ana Pérez',
+  branding: { colour: null, logoUrl: null },
+  sealedOn: '15/12/2026',
+  openUntil: '14/01/2027',
+  verificationCode: 'ABCD-EFGH-JKMN',
+  documents: [{ name: 'Contrato', pageCount: 3 }],
+  signers: [{ name: 'Juan', signedOn: '15/12/2026' }],
+};
+
 /** Lets the page's awaited HttpClient calls settle between flushes. */
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -193,8 +207,27 @@ describe('SigningPage (FRD-04 entry)', () => {
     await openDocument();
     buttonWith('Finalizar firma').click();
     http.expectOne(`${BASE}/finish`).flush({ envelopeCompleted: true, sealed: false });
+    await settle();
+    http.expectOne(`${BASE}/completed-copy`).flush({ state: 'sealing' });
     await render();
     expect(text()).toContain('Estamos sellando el documento');
+  });
+
+  it('FR-07-031: once sealed, Listo shows the completed copy with both downloads', async () => {
+    await openDocument();
+    buttonWith('Finalizar firma').click();
+    http.expectOne(`${BASE}/finish`).flush({ envelopeCompleted: true, sealed: true });
+    await settle();
+    http.expectOne(`${BASE}/completed-copy`).flush(READY_COPY);
+    await render();
+    expect(text()).toContain('Todos firmaron y el documento está sellado.');
+    expect(el<HTMLAnchorElement>('[data-download="documents"]').getAttribute('href')).toBe(
+      `${BASE}/completed-copy/documents`,
+    );
+    expect(el<HTMLAnchorElement>('[data-download="certificate"]').getAttribute('href')).toBe(
+      `${BASE}/completed-copy/certificate`,
+    );
+    expect(text()).toContain('ABCD-EFGH-JKMN');
   });
 
   it('FR-04-011: an ended session sends the signer back for a new code', async () => {
@@ -224,6 +257,9 @@ describe('SigningPage (FRD-04 entry)', () => {
     input.dispatchEvent(new Event('input'));
     el<HTMLFormElement>('form').dispatchEvent(new Event('submit'));
     http.expectOne(`${BASE}/verify`).flush({ verified: true });
+    await settle();
+    // Past the completed copy's 30 days, the session download remains (FR-06-051).
+    http.expectOne(`${BASE}/completed-copy`).flush({ state: 'closed', openUntil: '14/01/2027' });
     await render();
     expect(text()).toContain('Todos firmaron y el documento está sellado.');
     expect(el<HTMLAnchorElement>('a[href$="/download"]').getAttribute('href')).toBe(

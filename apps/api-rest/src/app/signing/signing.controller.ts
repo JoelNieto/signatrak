@@ -29,15 +29,19 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { ActorGuard, CurrentActor, type Actor } from '@signatrak/server/core';
 import {
+  COPY_PARTS,
   SignerCompletionService,
+  SignerCopyService,
   SignerDocumentService,
   SignerIdentityService,
+  type CopyPart,
 } from '@signatrak/server/signing';
 import { SIGNATURE_KINDS, type SignatureKind } from '@signatrak/shared/domain';
 import {
   AdoptedSignatureDto,
   AdoptSignatureDto,
   CodeSentDto,
+  CompletedCopyDto,
   ConsentedDto,
   DeclinedDto,
   DeclineDto,
@@ -71,6 +75,7 @@ export class SigningController {
     private readonly identity: SignerIdentityService,
     private readonly documents: SignerDocumentService,
     private readonly completion: SignerCompletionService,
+    private readonly copies: SignerCopyService,
   ) {}
 
   /** FR-04-002, FR-04-003: what the signer may see before verifying, or why the link stopped working. */
@@ -253,6 +258,35 @@ export class SigningController {
   @ApiGoneResponse({ description: GONE })
   async download(@Param('token') token: string, @Req() req: HttpRequestLike) {
     return { url: await this.completion.downloadUrl(signerRequest(req, token)), statusCode: 302 };
+  }
+
+  /**
+   * FR-07-031: the completed copy, opened from the completed email without a
+   * code for 30 days after sealing. No session: the link is the credential.
+   */
+  @Get('completed-copy')
+  @ApiOkResponse({ type: CompletedCopyDto })
+  @ApiGoneResponse({ description: GONE })
+  @ApiNotFoundResponse({ description: 'link.invalid' })
+  completedCopy(@Param('token') token: string, @Req() req: HttpRequestLike) {
+    return this.copies.copy(signerRequest(req, token));
+  }
+
+  /** FR-07-031, FR-06-050: the sealed PDF or the certificate; writes `document.downloaded`. */
+  @Get('completed-copy/:part')
+  @Redirect()
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @ApiFoundResponse({ description: 'Location: short-lived signed URL of the part' })
+  @ApiConflictResponse({ description: 'notSealed, copyLinkClosed (past 30 days)' })
+  @ApiGoneResponse({ description: GONE })
+  async completedCopyPart(
+    @Param('token') token: string,
+    @Param('part') part: string,
+    @Req() req: HttpRequestLike,
+  ) {
+    if (!COPY_PARTS.includes(part as CopyPart)) throw new BadRequestException();
+    const url = await this.copies.downloadUrl(signerRequest(req, token), part as CopyPart);
+    return { url, statusCode: 302 };
   }
 }
 

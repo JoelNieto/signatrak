@@ -74,6 +74,8 @@ export const LIMITS = {
   /* FRD-07: notifications */
   /** FR-07-030: larger sealed PDFs go as a link instead of an attachment. */
   completedCopyAttachmentMaxBytes: 10 * 1024 * 1024,
+  /** FR-07-031: the completed email's link opens the copy without a code for this long after sealing. */
+  completedCopyLinkDays: 30,
   /** FR-07-003: retries after the first try, with backoff from 1 minute up to 2 hours. */
   notificationRetries: 6,
   notificationRetryDelaySeconds: 60,
