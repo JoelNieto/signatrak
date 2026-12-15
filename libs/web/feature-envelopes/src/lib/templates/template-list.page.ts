@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { injectQuery } from '@tanstack/angular-query';
 import {
@@ -14,6 +22,10 @@ import {
   DialogComponent,
   IconComponent,
   InputDirective,
+  MenuComponent,
+  MenuItemDirective,
+  MenuTriggerDirective,
+  PaginationComponent,
   TranslatePipe,
 } from '@signatrak/web/ui';
 import { LIMITS } from '@signatrak/shared/domain';
@@ -22,6 +34,9 @@ import { Confirmation } from '../editor/confirm';
 import { UseTemplateDialog } from './use-template.dialog';
 
 type TemplateRow = TemplateListQuery['templates'][number];
+
+/** The list arrives whole (at most 500, BR-05-07) and is paged here. */
+export const TEMPLATE_PAGE_SIZE = 20;
 
 /** Plantillas (FR-05-040..043); with ?elegir=1 it is the "Desde plantilla" picker (FR-05-034). */
 @Component({
@@ -33,6 +48,10 @@ type TemplateRow = TemplateListQuery['templates'][number];
     DialogComponent,
     IconComponent,
     InputDirective,
+    MenuComponent,
+    MenuItemDirective,
+    MenuTriggerDirective,
+    PaginationComponent,
     TranslatePipe,
     UseTemplateDialog,
   ],
@@ -101,7 +120,7 @@ type TemplateRow = TemplateListQuery['templates'][number];
                 type="button"
                 class="absolute top-1/2 right-1 grid size-9 -translate-y-1/2 place-items-center rounded-sm text-ink-muted focus-ring hover:text-ink"
                 [attr.aria-label]="'action.clearSearch' | t"
-                (click)="search.set('')"
+                (click)="search.set(''); page.set(1)"
               >
                 <st-icon name="x" />
               </button>
@@ -150,7 +169,7 @@ type TemplateRow = TemplateListQuery['templates'][number];
                 </td>
               </tr>
             } @else {
-              @for (t of items(); track t.id) {
+              @for (t of pageItems(); track t.id) {
                 <tr
                   class="border-t border-line align-top hover:bg-surface-raised"
                   data-template-row
@@ -188,7 +207,7 @@ type TemplateRow = TemplateListQuery['templates'][number];
                     {{ t.timesUsed }}
                   </td>
                   <td class="px-4 py-3">
-                    <div class="flex justify-end gap-1 whitespace-nowrap">
+                    <div class="flex items-center justify-end gap-1 whitespace-nowrap">
                       <button
                         stButton
                         size="sm"
@@ -199,51 +218,51 @@ type TemplateRow = TemplateListQuery['templates'][number];
                       >
                         {{ 'templates.action.use' | t }}
                       </button>
+                      <!-- The occasional actions sit in the row's menu; picking a template only uses it. -->
                       @if (!picking()) {
-                        @if (t.canEdit) {
-                          <a
-                            stButton
-                            variant="secondary"
-                            size="sm"
-                            [routerLink]="['/plantillas', t.id, 'editar']"
-                          >
-                            {{ 'templates.action.edit' | t }}
-                          </a>
-                        }
-                        <button
-                          stButton
-                          variant="quiet"
-                          size="sm"
-                          type="button"
-                          [loading]="busyId() === t.id"
-                          (click)="duplicate(t)"
+                        <st-menu
+                          [label]="'templates.rowActions' | t: { nombre: t.name }"
+                          placement="below-end"
+                          fixed
+                          panelClass="w-56"
                         >
-                          {{ 'templates.action.duplicate' | t }}
-                        </button>
-                        @if (t.ownerId === memberId()) {
                           <button
-                            stButton
-                            variant="quiet"
-                            size="sm"
+                            stMenuTrigger
                             type="button"
-                            (click)="askShare(t)"
+                            class="grid size-9 place-items-center rounded-md text-ink-muted focus-ring hover:bg-surface-sunken hover:text-ink"
+                            [attr.aria-label]="'templates.rowActions' | t: { nombre: t.name }"
+                            [attr.aria-busy]="busyId() === t.id"
+                            data-row-actions
                           >
-                            {{
-                              (t.shared ? 'templates.action.unshare' : 'templates.action.share') | t
-                            }}
+                            <st-icon name="more" />
                           </button>
-                        }
-                        @if (t.canEdit) {
-                          <button
-                            stButton
-                            variant="quiet"
-                            size="sm"
-                            type="button"
-                            (click)="askDelete(t)"
-                          >
-                            {{ 'templates.action.delete' | t }}
+                          @if (t.canEdit) {
+                            <a stMenuItem [routerLink]="['/plantillas', t.id, 'editar']">
+                              <st-icon name="pen" />
+                              {{ 'templates.action.edit' | t }}
+                            </a>
+                          }
+                          <button stMenuItem type="button" (click)="duplicate(t)">
+                            <st-icon name="file" />
+                            {{ 'templates.action.duplicate' | t }}
                           </button>
-                        }
+                          @if (t.ownerId === memberId()) {
+                            <button stMenuItem type="button" (click)="askShare(t)">
+                              <st-icon name="users" />
+                              {{
+                                (t.shared ? 'templates.action.unshare' : 'templates.action.share')
+                                  | t
+                              }}
+                            </button>
+                          }
+                          @if (t.canEdit) {
+                            <hr class="my-1 border-line" />
+                            <button stMenuItem tone="danger" type="button" (click)="askDelete(t)">
+                              <st-icon name="trash" />
+                              {{ 'templates.action.delete' | t }}
+                            </button>
+                          }
+                        </st-menu>
                       }
                     </div>
                   </td>
@@ -259,6 +278,13 @@ type TemplateRow = TemplateListQuery['templates'][number];
           </tbody>
         </table>
       </div>
+
+      <st-pagination
+        [page]="page()"
+        [pageSize]="pageSize"
+        [total]="items().length"
+        (pageChange)="page.set($event)"
+      />
     </div>
 
     <st-dialog [open]="creating()" [heading]="'templates.new' | t" (closed)="creating.set(false)">
@@ -354,6 +380,18 @@ export class TemplateListPage {
     placeholderData: (previous) => previous,
   }));
   protected readonly items = computed(() => this.list.data()?.templates ?? []);
+  protected readonly pageSize = TEMPLATE_PAGE_SIZE;
+  /** Back to the first page when the tab or the search changes. */
+  protected readonly page = linkedSignal({
+    source: () => [this.scope(), this.search().trim()] as const,
+    computation: () => 1,
+  });
+  protected readonly pageItems = computed(() => {
+    // A page emptied by a delete falls back to the last one that has rows.
+    const last = Math.max(1, Math.ceil(this.items().length / this.pageSize));
+    const page = Math.min(this.page(), last);
+    return this.items().slice((page - 1) * this.pageSize, page * this.pageSize);
+  });
   protected readonly emptyText = computed(() => {
     if (this.search().trim()) return 'templates.noMatches' as const;
     return this.scope() === 'shared'

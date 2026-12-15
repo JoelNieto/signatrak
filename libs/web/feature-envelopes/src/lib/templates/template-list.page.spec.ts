@@ -56,14 +56,14 @@ describe('TemplateListPage', () => {
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelectorAll('[data-template-row]').length).toBe(
-        templates.length,
+        Math.min(templates.length, 20),
       );
     });
-    return fixture.nativeElement as HTMLElement;
+    return { el: fixture.nativeElement as HTMLElement, fixture };
   }
 
   it('FR-05-040: shows roles, owner and times used, with the actions the member has', async () => {
-    const el = await render([row({})]);
+    const { el } = await render([row({})]);
     const text = el.textContent ?? '';
     expect(text).toContain('Contrato de arriendo');
     expect(text).toContain('Arrendatario, Arrendador');
@@ -74,7 +74,7 @@ describe('TemplateListPage', () => {
   });
 
   it('AC-05-05, AC-05-12: shared by another member, incomplete', async () => {
-    const el = await render([
+    const { el } = await render([
       row({
         ownerId: 'u2',
         ownerName: 'Beto',
@@ -90,5 +90,31 @@ describe('TemplateListPage', () => {
     expect(text).not.toContain('Eliminar');
     const use = [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Usar');
     expect(use?.disabled).toBe(true);
+  });
+
+  it("pages the list by 20, and the actions sit in each row's menu", async () => {
+    const many = Array.from({ length: 45 }, (_, i) =>
+      row({ id: `t${i + 1}`, name: `Plantilla ${i + 1}` }),
+    );
+    const { el, fixture } = await render(many);
+    expect(el.querySelector('[data-pagination-range]')?.textContent?.trim()).toBe('1–20 de 45');
+    expect(el.querySelectorAll('[data-row-actions]')).toHaveLength(20);
+
+    const trigger = el.querySelector<HTMLButtonElement>('[data-row-actions]') as HTMLButtonElement;
+    expect(trigger.getAttribute('aria-label')).toBe('Más acciones para «Plantilla 1»');
+    trigger.click();
+    fixture.detectChanges();
+    const items = [...el.querySelectorAll('[data-menu-panel]:not([hidden]) [role="menuitem"]')];
+    expect(items.map((i) => i.textContent?.trim())).toEqual([
+      'Editar',
+      'Duplicar',
+      'Compartir',
+      'Eliminar',
+    ]);
+
+    el.querySelector<HTMLButtonElement>('[aria-label="Página 3"]')?.click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('[data-template-row]')).toHaveLength(5);
+    expect(el.querySelector('[data-pagination-range]')?.textContent?.trim()).toBe('41–45 de 45');
   });
 });

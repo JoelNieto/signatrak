@@ -12,6 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { injectQuery } from '@tanstack/angular-query';
 import {
@@ -22,19 +23,30 @@ import {
   MemberSigning,
   ENVELOPE_VIEWS,
   quickFilterForView,
+  type EnvelopeListQuery,
   type EnvelopeQuickFilter,
+  type SenderAction,
 } from '@signatrak/web/data-access';
 import {
   ButtonDirective,
+  DialogComponent,
   IconComponent,
   MenuComponent,
   MenuItemDirective,
   MenuTriggerDirective,
+  PaginationComponent,
   StatusBadge,
   TranslatePipe,
 } from '@signatrak/web/ui';
 import { formatDateTime, translate, type MessageKey } from '@signatrak/shared/i18n';
+import { Confirmation } from '../editor/confirm';
 import { envelopeMorphName } from '../motion/morph';
+
+type EnvelopeRow = EnvelopeListQuery['envelopes']['items'][number];
+type SealedPart = 'documents' | 'certificate';
+
+/** The actions a row's menu offers; the rest (void, remind, correct) need the detail page. */
+const ROW_MENU_ACTIONS: readonly SenderAction[] = ['duplicate', 'download', 'delete'];
 
 const VIEW_LABELS: Record<EnvelopeQuickFilter, MessageKey> = {
   needsMySignature: 'envelopes.filter.needsMySignature',
@@ -70,10 +82,13 @@ const VIEW_TABS: ViewTab[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ButtonDirective,
+    DialogComponent,
     IconComponent,
     MenuComponent,
     MenuItemDirective,
     MenuTriggerDirective,
+    NgTemplateOutlet,
+    PaginationComponent,
     RouterLink,
     StatusBadge,
     TranslatePipe,
@@ -237,9 +252,10 @@ const VIEW_TABS: ViewTab[] = [
               </p>
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <st-status-badge [status]="envelope.status" />
-                <span class="text-caption text-ink-muted">{{
-                  format(envelope.lastActivityAt)
-                }}</span>
+                <span class="flex items-center gap-1 text-caption text-ink-muted">
+                  {{ format(envelope.lastActivityAt) }}
+                  <ng-container *ngTemplateOutlet="rowMenu; context: { $implicit: envelope }" />
+                </span>
               </div>
               @if (envelope.canSign) {
                 <button
@@ -269,20 +285,23 @@ const VIEW_TABS: ViewTab[] = [
               <th class="px-4 py-3">{{ 'envelopes.column.recipients' | t }}</th>
               <th class="px-4 py-3">{{ 'envelopes.column.status' | t }}</th>
               <th class="px-4 py-3">{{ 'envelopes.column.lastActivity' | t }}</th>
+              <th class="w-14 px-2 py-3">
+                <span class="sr-only">{{ 'envelopes.column.actions' | t }}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             @if (envelopes.isPending()) {
               @for (row of skeletonRows; track row) {
                 <tr class="border-t border-line">
-                  <td class="px-4 py-3" colspan="4">
+                  <td class="px-4 py-3" colspan="5">
                     <div class="h-5 w-full animate-pulse rounded-sm bg-surface-sunken"></div>
                   </td>
                 </tr>
               }
             } @else if (envelopes.isError()) {
               <tr class="border-t border-line">
-                <td class="px-4 py-12 text-center" colspan="4" role="alert">
+                <td class="px-4 py-12 text-center" colspan="5" role="alert">
                   <p class="text-danger">{{ 'envelopes.loadError' | t }}</p>
                   <button
                     stButton
@@ -339,11 +358,16 @@ const VIEW_TABS: ViewTab[] = [
                       }
                     </div>
                   </td>
-                  <td class="px-4 py-3 text-ink-muted">{{ format(envelope.lastActivityAt) }}</td>
+                  <td class="px-4 py-3 whitespace-nowrap text-ink-muted">
+                    {{ format(envelope.lastActivityAt) }}
+                  </td>
+                  <td class="px-2 py-2 text-right">
+                    <ng-container *ngTemplateOutlet="rowMenu; context: { $implicit: envelope }" />
+                  </td>
                 </tr>
               } @empty {
                 <tr class="border-t border-line">
-                  <td class="px-4 py-12 text-center text-ink-muted" colspan="4">
+                  <td class="px-4 py-12 text-center text-ink-muted" colspan="5">
                     {{ 'envelopes.empty' | t }}
                   </td>
                 </tr>
@@ -353,32 +377,85 @@ const VIEW_TABS: ViewTab[] = [
         </table>
       </div>
 
-      @if (pageCount() > 1) {
-        <nav class="flex items-center justify-end gap-2 text-body-sm">
-          <button
-            stButton
-            variant="secondary"
-            size="sm"
-            type="button"
-            [disabled]="page() === 1"
-            (click)="page.set(page() - 1)"
-          >
-            ‹
-          </button>
-          <span class="text-ink-muted">{{ page() }} / {{ pageCount() }}</span>
-          <button
-            stButton
-            variant="secondary"
-            size="sm"
-            type="button"
-            [disabled]="page() >= pageCount()"
-            (click)="page.set(page() + 1)"
-          >
-            ›
-          </button>
-        </nav>
-      }
+      <st-pagination
+        [page]="page()"
+        [pageSize]="pageSize"
+        [total]="total()"
+        (pageChange)="page.set($event)"
+      />
     </div>
+
+    <!-- The row's occasional actions (audit L4), as the server allows them (FRD-03 states). -->
+    <ng-template #rowMenu let-envelope>
+      @if (hasMenu(envelope)) {
+        <st-menu
+          class="inline-block"
+          [label]="rowActionsLabel(envelope.title)"
+          placement="below-end"
+          fixed
+          panelClass="w-64"
+        >
+          <button
+            stMenuTrigger
+            type="button"
+            class="grid size-9 place-items-center rounded-md text-ink-muted focus-ring hover:bg-surface-sunken hover:text-ink"
+            [attr.aria-label]="rowActionsLabel(envelope.title)"
+            [attr.aria-busy]="busyId() === envelope.id"
+            data-row-actions
+          >
+            <st-icon name="more" />
+          </button>
+          @if (can(envelope, 'duplicate')) {
+            <button stMenuItem type="button" (click)="duplicate(envelope)">
+              <st-icon name="file" />
+              {{ 'action.duplicate' | t }}
+            </button>
+          }
+          @if (can(envelope, 'download')) {
+            <!-- FR-06-050 -->
+            <button stMenuItem type="button" (click)="download(envelope, 'documents')">
+              <st-icon name="download" />
+              {{ 'seal.download.documents' | t }}
+            </button>
+            <button stMenuItem type="button" (click)="download(envelope, 'certificate')">
+              <st-icon name="check-circle" />
+              {{ 'seal.download.certificate' | t }}
+            </button>
+          }
+          @if (can(envelope, 'delete')) {
+            @if (can(envelope, 'duplicate') || can(envelope, 'download')) {
+              <hr class="my-1 border-line" />
+            }
+            <button stMenuItem tone="danger" type="button" (click)="askDelete(envelope)">
+              <st-icon name="trash" />
+              {{ 'action.deleteDraft' | t }}
+            </button>
+          }
+        </st-menu>
+      }
+    </ng-template>
+
+    <st-dialog
+      [open]="!!confirmation.pending()"
+      [heading]="'action.deleteDraft' | t"
+      (closed)="confirmation.cancel()"
+    >
+      <p>{{ confirmation.pending()?.message }}</p>
+      <div class="flex justify-end gap-2">
+        <button stButton variant="secondary" type="button" (click)="confirmation.cancel()">
+          {{ 'action.cancel' | t }}
+        </button>
+        <button
+          stButton
+          variant="danger"
+          type="button"
+          [loading]="confirmation.busy()"
+          (click)="confirmation.confirm()"
+        >
+          {{ confirmation.pending()?.confirmLabel }}
+        </button>
+      </div>
+    </st-dialog>
   `,
 })
 export class EnvelopeListPage {
@@ -456,9 +533,68 @@ export class EnvelopeListPage {
     }
     return 'var(--brand-subtle)';
   }
-  protected readonly pageCount = computed(() =>
-    Math.ceil((this.envelopes.data()?.envelopes.total ?? 0) / ENVELOPE_LIST_PAGE_SIZE),
-  );
+  protected readonly pageSize = ENVELOPE_LIST_PAGE_SIZE;
+  protected readonly total = computed(() => this.envelopes.data()?.envelopes.total ?? 0);
+
+  protected readonly confirmation = new Confirmation();
+  /** The row whose menu action is running. */
+  protected readonly busyId = signal<string | null>(null);
+  private readonly document = inject(DOCUMENT);
+
+  protected can(envelope: EnvelopeRow, action: SenderAction): boolean {
+    return envelope.allowedActions.includes(action);
+  }
+
+  protected hasMenu(envelope: EnvelopeRow): boolean {
+    return ROW_MENU_ACTIONS.some((a) => this.can(envelope, a));
+  }
+
+  protected rowActionsLabel(title: string): string {
+    return translate('envelopes.rowActions', { titulo: title });
+  }
+
+  /** FR-03-056: the copy opens in the editor. */
+  protected duplicate(envelope: EnvelopeRow): Promise<void> {
+    return this.onRow(envelope, async () => {
+      const copyId = await this.commands.duplicate(envelope.id);
+      await this.router.navigate(['/sobres', copyId, 'editar']);
+    });
+  }
+
+  /** FR-06-050: a short-lived signed URL, opened in place so the browser downloads it. */
+  protected download(envelope: EnvelopeRow, part: SealedPart): Promise<void> {
+    return this.onRow(envelope, async () => {
+      this.openUrl(await this.commands.sealedDownloadUrl(envelope.id, part));
+    });
+  }
+
+  /** Separate so tests can observe navigation without leaving jsdom. */
+  protected openUrl(url: string): void {
+    this.document.defaultView?.location.assign(url);
+  }
+
+  protected askDelete(envelope: EnvelopeRow): void {
+    this.confirmation.ask(translate('detail.deleteConfirm'), translate('action.deleteDraft'), () =>
+      this.onRow(envelope, async () => {
+        await this.commands.deleteDraft(envelope.id);
+        // The last row of a later page: show the page before it.
+        if (this.items().length === 1 && this.page() > 1) this.page.set(this.page() - 1);
+      }),
+    );
+  }
+
+  private async onRow(envelope: EnvelopeRow, action: () => Promise<void>): Promise<void> {
+    this.busyId.set(envelope.id);
+    this.createError.set(null);
+    try {
+      await action();
+    } catch (error) {
+      const m = describeError(error);
+      this.createError.set(translate(m.key, m.params));
+    } finally {
+      this.busyId.set(null);
+    }
+  }
 
   /** FR-03-001: a new envelope starts as an untitled draft in the editor. */
   protected async newEnvelope(): Promise<void> {

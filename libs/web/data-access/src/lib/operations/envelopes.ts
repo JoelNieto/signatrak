@@ -20,6 +20,7 @@ const EnvelopeListQuery = graphql(`
         senderId
         lastActivityAt
         canSign
+        allowedActions
         recipients {
           id
           name

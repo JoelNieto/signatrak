@@ -4,6 +4,8 @@ import {
   Directive,
   ElementRef,
   afterNextRender,
+  booleanAttribute,
+  DestroyRef,
   inject,
   Injector,
   input,
@@ -22,6 +24,10 @@ import {
  * ```
  * A trigger inside a wrapper (a split button) goes in an element marked
  * `stMenuAnchor`, so it is projected outside the panel.
+ *
+ * Inside a box that clips (a table that scrolls sideways), set `fixed`: the panel
+ * is placed against the viewport, below the trigger or above it when there is no
+ * room, and scrolling or resizing closes it.
  */
 @Component({
   selector: 'st-menu',
@@ -38,8 +44,11 @@ import {
       role="menu"
       [attr.aria-label]="label()"
       [hidden]="!open()"
-      class="absolute z-30 flex min-w-48 flex-col rounded-lg border border-line bg-surface-raised p-1 shadow-float"
+      class="z-30 flex min-w-48 flex-col rounded-lg border border-line bg-surface-raised p-1 shadow-float"
       [class]="placementClass() + ' ' + panelClass()"
+      [style.top.px]="anchored()?.top"
+      [style.bottom.px]="anchored()?.bottom"
+      [style.right.px]="anchored()?.right"
       data-menu-panel
     >
       <ng-content />
@@ -55,24 +64,44 @@ export class MenuComponent {
     'below-start',
   );
   readonly panelClass = input('');
+  /** Place the panel against the viewport, to escape a box that clips. */
+  readonly fixed = input(false, { transform: booleanAttribute });
   readonly open = signal(false);
+  /** Where a `fixed` panel sits, in viewport pixels. */
+  protected readonly anchored = signal<{ top?: number; bottom?: number; right: number } | null>(
+    null,
+  );
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private trigger: HTMLElement | null = null;
 
+  constructor() {
+    // A fixed panel would stay put while its row scrolls away: close it instead.
+    const onMove = () => {
+      if (this.fixed()) this.close(false);
+    };
+    addEventListener('scroll', onMove, true);
+    addEventListener('resize', onMove);
+    inject(DestroyRef).onDestroy(() => {
+      removeEventListener('scroll', onMove, true);
+      removeEventListener('resize', onMove);
+    });
+  }
+
   protected placementClass(): string {
+    if (this.fixed()) return 'fixed';
     switch (this.placement()) {
       case 'below-end':
-        return 'right-0 top-full mt-1';
+        return 'absolute right-0 top-full mt-1';
       case 'above-start':
-        return 'left-0 bottom-full mb-1';
+        return 'absolute left-0 bottom-full mb-1';
       case 'above-end':
-        return 'right-0 bottom-full mb-1';
+        return 'absolute right-0 bottom-full mb-1';
       case 'side':
-        return 'left-full top-0 ml-2';
+        return 'absolute left-full top-0 ml-2';
       default:
-        return 'left-0 top-full mt-1';
+        return 'absolute left-0 top-full mt-1';
     }
   }
 
@@ -86,6 +115,7 @@ export class MenuComponent {
   }
 
   show(focus: 'first' | 'last' = 'first'): void {
+    if (this.fixed()) this.anchor();
     this.open.set(true);
     afterNextRender(
       () => {
@@ -93,6 +123,19 @@ export class MenuComponent {
         (focus === 'first' ? items[0] : items[items.length - 1])?.focus();
       },
       { injector: this.injector },
+    );
+  }
+
+  /** Below the trigger, or above it when the room below is short (about five items). */
+  private anchor(): void {
+    const box = (this.trigger ?? this.host.nativeElement).getBoundingClientRect();
+    const gap = 4;
+    const right = innerWidth - box.right;
+    const below = innerHeight - box.bottom;
+    this.anchored.set(
+      below < 240 && box.top > below
+        ? { bottom: innerHeight - box.top + gap, right }
+        : { top: box.bottom + gap, right },
     );
   }
 
