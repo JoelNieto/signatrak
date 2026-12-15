@@ -8,10 +8,10 @@ import type { Message } from '../signing-messages';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe],
   template: `
-    <h1 class="text-heading-md outline-none" tabindex="-1" data-step-heading>
+    <h1 class="text-heading-lg outline-none" tabindex="-1" data-step-heading>
       {{ 'sign.link.title' | t }}
     </h1>
-    <p class="mt-3 text-body">{{ message().key | t: message().params }}</p>
+    <p class="mt-4 text-body-lg">{{ message().key | t: message().params }}</p>
     <ng-content />
   `,
 })
