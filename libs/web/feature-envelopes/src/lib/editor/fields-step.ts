@@ -4,12 +4,14 @@ import {
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   input,
   OnInit,
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { describeError } from '@signatrak/web/data-access';
 import {
@@ -33,6 +35,8 @@ import {
   type PageSize,
 } from './field-editor-state';
 import { PageImage } from './page-image';
+import { PageNavigator } from './page-navigator';
+import { clampPageIndex, currentPageIndex, fitWidthZoom, flattenPages } from './page-navigation';
 import type { WorkspaceDocument } from './workspace';
 import { EditorBackend, type EditorModel } from './editor-backend';
 
@@ -71,7 +75,14 @@ interface Gesture {
 @Component({
   selector: 'st-fields-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonDirective, IconComponent, InputDirective, TranslatePipe, PageImage],
+  imports: [
+    ButtonDirective,
+    IconComponent,
+    InputDirective,
+    TranslatePipe,
+    PageImage,
+    PageNavigator,
+  ],
   host: { '(window:keydown)': 'onKey($event)' },
   template: `
     <!-- FR-03-027: the editor needs a tablet or larger. -->
@@ -206,6 +217,73 @@ interface Gesture {
               {{ 'action.redo' | t }}
             </button>
           </div>
+          <!-- Where am I: the document and the page, with ‹ › across documents. -->
+          @if (pages().length > 0) {
+            <div class="flex items-center gap-1 text-body-sm" data-page-nav>
+              <button
+                stButton
+                variant="quiet"
+                size="sm"
+                type="button"
+                [class]="railOpen() ? 'text-brand' : ''"
+                [attr.aria-pressed]="railOpen()"
+                [title]="'fields.pages' | t"
+                data-rail-toggle
+                (click)="railOpen.set(!railOpen())"
+              >
+                <st-icon name="panel" [size]="16" />
+                <span class="sr-only">{{ 'fields.pages' | t }}</span>
+              </button>
+              @if (envelope().documents.length > 1) {
+                <select
+                  class="h-9 max-w-44 truncate rounded-sm border border-line-control bg-surface px-2 text-ink"
+                  [attr.aria-label]="'fields.document' | t"
+                  (change)="goToDocument($any($event.target).value)"
+                  data-document-select
+                >
+                  @for (d of envelope().documents; track d.id) {
+                    <option [value]="d.id" [selected]="d.id === currentPage()?.documentId">
+                      {{ d.name }}
+                    </option>
+                  }
+                </select>
+              }
+              <button
+                type="button"
+                class="grid size-9 place-items-center rounded-sm text-ink-muted hover:bg-surface-sunken hover:text-ink focus-ring disabled:opacity-40"
+                [attr.aria-label]="'fields.prevPage' | t"
+                [disabled]="currentIndex() === 0"
+                (click)="goToPage(currentIndex() - 1)"
+                data-prev-page
+              >
+                ‹
+              </button>
+              <label class="flex items-center gap-1 text-ink-muted">
+                <span class="sr-only">{{ 'fields.currentPage' | t }}</span>
+                {{ 'fields.pageWord' | t }}
+                <input
+                  class="h-9 w-12 rounded-sm border border-line-control bg-surface px-1 text-center text-ink tabular-nums focus-ring"
+                  type="number"
+                  min="1"
+                  [max]="currentPage()?.pageCount ?? 1"
+                  [value]="currentPage()?.page ?? 1"
+                  (change)="goToPageInDocument(+$any($event.target).value)"
+                  data-page-input
+                />
+                {{ 'fields.ofTotal' | t: { total: currentPage()?.pageCount ?? 0 } }}
+              </label>
+              <button
+                type="button"
+                class="grid size-9 place-items-center rounded-sm text-ink-muted hover:bg-surface-sunken hover:text-ink focus-ring disabled:opacity-40"
+                [attr.aria-label]="'fields.nextPage' | t"
+                [disabled]="currentIndex() >= pages().length - 1"
+                (click)="goToPage(currentIndex() + 1)"
+                data-next-page
+              >
+                ›
+              </button>
+            </div>
+          }
           <p
             class="flex items-center gap-1 text-body-sm"
             [class]="saveError() ? 'text-danger' : 'text-ink-muted'"
@@ -217,84 +295,101 @@ interface Gesture {
             {{ saveStatus() }}
           </p>
           <label class="flex items-center gap-2 text-body-sm text-ink-muted">
-            {{ 'fields.zoom' | t }}
+            <span class="sr-only">{{ 'fields.zoom' | t }}</span>
             <select
               class="h-9 rounded-sm border border-line-control bg-surface px-2 text-ink"
-              (change)="zoom.set(+$any($event.target).value)"
+              (change)="setZoom($any($event.target).value)"
             >
+              <option value="fit" [selected]="zoomMode() === 'fit'">
+                {{ 'fields.zoomFit' | t }}
+              </option>
               @for (z of zooms; track z) {
                 <!-- [selected] per option: [value] on the select runs before @for renders. -->
-                <option [value]="z" [selected]="z === zoom()">{{ z }}%</option>
+                <option [value]="z" [selected]="z === zoomMode()">{{ z }}%</option>
               }
             </select>
           </label>
         </div>
 
-        <!-- The pages scroll inside the workspace, so the palette and the selected field stay in view. -->
-        <div
-          class="flex max-h-[calc(100vh-14rem)] min-h-[32rem] flex-col items-center gap-8 overflow-auto p-6"
-        >
-          @for (doc of envelope().documents; track doc.id) {
-            <section class="flex flex-col items-center gap-4">
-              <h2 class="self-start text-label text-ink-muted">{{ doc.name }}</h2>
-              @for (page of doc.pages ?? []; track $index; let n = $index) {
-                <div
-                  data-page
-                  role="group"
-                  class="relative border border-line bg-surface"
-                  [class.cursor-crosshair]="!!tool()"
-                  [style.width.px]="pageWidthPx(page)"
-                  [style.aspect-ratio]="page.width + ' / ' + page.height"
-                  [attr.aria-label]="'fields.page' | t: { n: n + 1, total: doc.pageCount ?? 0 }"
-                  [attr.tabindex]="tool() ? 0 : null"
-                  (click)="onPageClick($event, doc, n + 1)"
-                  (keydown.enter)="onPageEnter($event, doc, n + 1)"
-                  (dragover)="$event.preventDefault()"
-                  (drop)="onDrop($event, doc, n + 1)"
-                >
-                  <st-page-image [documentId]="doc.id" [page]="n + 1" />
-                  @for (f of fieldsOn(doc.id, n + 1); track f.key) {
-                    <button
-                      type="button"
-                      class="absolute flex items-start justify-between gap-1 overflow-hidden rounded-sm border-2 px-1 text-left text-caption focus-ring"
-                      [class]="fieldClasses(f)"
-                      [style.left.%]="(f.x / page.width) * 100"
-                      [style.top.%]="(f.y / page.height) * 100"
-                      [style.width.%]="(f.width / page.width) * 100"
-                      [style.height.%]="(f.height / page.height) * 100"
-                      [attr.aria-label]="fieldLabel(f)"
-                      [attr.aria-pressed]="selectedKey() === f.key"
-                      (click)="$event.stopPropagation(); selectedKey.set(f.key)"
-                      (pointerdown)="startGesture($event, f, 'move', page)"
-                    >
-                      <!-- Label (or type) and signer, so a field reads without its colour (FR-03-021). -->
-                      <span class="flex min-w-0 flex-col leading-tight">
-                        <span class="truncate font-medium"
-                          >{{ f.label || typeLabel(f.type) }}{{ f.required ? '' : ' ?' }}</span
-                        >
-                        <span class="truncate">{{ signerName(f.recipientId) }}</span>
-                      </span>
-                      <span
-                        class="inline-flex size-4 shrink-0 items-center justify-center rounded-pill text-[10px]"
-                        [class]="tone(colourOf(f.recipientId)).badge"
-                        aria-hidden="true"
-                        >{{ signerNumber(f.recipientId) }}</span
-                      >
-                      @if (selectedKey() === f.key) {
-                        <span
-                          class="absolute right-0 bottom-0 size-3 cursor-se-resize bg-ink"
-                          aria-hidden="true"
-                          (pointerdown)="
-                            $event.stopPropagation(); startGesture($event, f, 'resize', page)
-                          "
-                        ></span>
-                      }
-                    </button>
-                  }
-                </div>
-              }
-            </section>
+        <div class="flex min-h-0">
+          @if (railOpen() && pages().length > 0) {
+            <st-page-navigator
+              class="max-h-[calc(100vh-14rem)] w-36 shrink-0 overflow-y-auto border-r border-line bg-surface"
+              [pages]="pages()"
+              [fields]="fields()"
+              [colours]="colours()"
+              [current]="currentIndex()"
+              (pick)="goToPage($event)"
+            />
           }
+          <!-- The pages scroll inside the workspace, so the palette and the selected field stay in view. -->
+          <div
+            #scroller
+            class="relative flex max-h-[calc(100vh-14rem)] min-h-[32rem] min-w-0 flex-1 flex-col items-center gap-8 overflow-auto p-6"
+            (scroll)="onScroll()"
+          >
+            @for (doc of envelope().documents; track doc.id) {
+              <section class="flex flex-col items-center gap-4">
+                <h2 class="self-start text-label text-ink-muted">{{ doc.name }}</h2>
+                @for (page of doc.pages ?? []; track $index; let n = $index) {
+                  <div
+                    data-page
+                    role="group"
+                    class="relative border border-line bg-surface"
+                    [class.cursor-crosshair]="!!tool()"
+                    [style.width.px]="pageWidthPx(page)"
+                    [style.aspect-ratio]="page.width + ' / ' + page.height"
+                    [attr.aria-label]="'fields.page' | t: { n: n + 1, total: doc.pageCount ?? 0 }"
+                    [attr.tabindex]="tool() ? 0 : null"
+                    (click)="onPageClick($event, doc, n + 1)"
+                    (keydown.enter)="onPageEnter($event, doc, n + 1)"
+                    (dragover)="$event.preventDefault()"
+                    (drop)="onDrop($event, doc, n + 1)"
+                  >
+                    <st-page-image [documentId]="doc.id" [page]="n + 1" />
+                    @for (f of fieldsOn(doc.id, n + 1); track f.key) {
+                      <button
+                        type="button"
+                        class="absolute flex items-start justify-between gap-1 overflow-hidden rounded-sm border-2 px-1 text-left text-caption focus-ring"
+                        [class]="fieldClasses(f)"
+                        [style.left.%]="(f.x / page.width) * 100"
+                        [style.top.%]="(f.y / page.height) * 100"
+                        [style.width.%]="(f.width / page.width) * 100"
+                        [style.height.%]="(f.height / page.height) * 100"
+                        [attr.aria-label]="fieldLabel(f)"
+                        [attr.aria-pressed]="selectedKey() === f.key"
+                        (click)="$event.stopPropagation(); selectedKey.set(f.key)"
+                        (pointerdown)="startGesture($event, f, 'move', page)"
+                      >
+                        <!-- Label (or type) and signer, so a field reads without its colour (FR-03-021). -->
+                        <span class="flex min-w-0 flex-col leading-tight">
+                          <span class="truncate font-medium"
+                            >{{ f.label || typeLabel(f.type) }}{{ f.required ? '' : ' ?' }}</span
+                          >
+                          <span class="truncate">{{ signerName(f.recipientId) }}</span>
+                        </span>
+                        <span
+                          class="inline-flex size-4 shrink-0 items-center justify-center rounded-pill text-[10px]"
+                          [class]="tone(colourOf(f.recipientId)).badge"
+                          aria-hidden="true"
+                          >{{ signerNumber(f.recipientId) }}</span
+                        >
+                        @if (selectedKey() === f.key) {
+                          <span
+                            class="absolute right-0 bottom-0 size-3 cursor-se-resize bg-ink"
+                            aria-hidden="true"
+                            (pointerdown)="
+                              $event.stopPropagation(); startGesture($event, f, 'resize', page)
+                            "
+                          ></span>
+                        }
+                      </button>
+                    }
+                  </div>
+                }
+              </section>
+            }
+          </div>
         </div>
       </div>
 
@@ -416,7 +511,26 @@ export class FieldsStep implements OnInit {
   protected readonly typeIcons = TYPE_ICONS;
   protected readonly maxLabel = LIMITS.maxFieldLabelLength;
   protected readonly zooms = ZOOMS;
-  protected readonly zoom = signal<number>(100);
+  /** A percentage, or "Ajustar al ancho" (the zoom then follows the space the pages have). */
+  protected readonly zoomMode = signal<number | 'fit'>(100);
+  private readonly scrollerWidth = signal(0);
+  protected readonly zoom = computed(() => {
+    const mode = this.zoomMode();
+    // p-6 on each side of the pages.
+    return mode === 'fit' ? fitWidthZoom(this.scrollerWidth() - 48, BASE_PAGE_PX) : mode;
+  });
+  /** The thumbnail rail: open from the laptop width, where the editor has room for it. */
+  protected readonly railOpen = signal(
+    typeof window === 'undefined' || window.matchMedia?.('(min-width: 1280px)').matches !== false,
+  );
+  protected readonly pages = computed(() => flattenPages(this.envelope().documents));
+  protected readonly currentIndex = signal(0);
+  protected readonly currentPage = computed(() => this.pages()[this.currentIndex()] ?? null);
+  protected readonly colours = computed(
+    () => new Map(this.envelope().recipients.map((r) => [r.id, r.colour] as const)),
+  );
+  private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
+  private scrollFrame = 0;
   protected readonly tool = signal<FieldType | null>(null);
   protected readonly signerId = signal<string | null>(null);
   protected readonly selectedKey = signal<string | null>(null);
@@ -457,6 +571,21 @@ export class FieldsStep implements OnInit {
       const ids = new Set(this.signers().map((s) => s.id));
       untracked(() => this.syncSigners(ids));
     });
+    // "Ajustar al ancho" follows the space the pages have.
+    let resize: ResizeObserver | undefined;
+    effect(() => {
+      const el = this.scroller()?.nativeElement;
+      resize?.disconnect();
+      if (!el || typeof ResizeObserver === 'undefined') return;
+      resize = new ResizeObserver(([entry]) =>
+        this.scrollerWidth.set(entry.contentRect.width + 48),
+      );
+      resize.observe(el);
+    });
+    inject(DestroyRef).onDestroy(() => {
+      resize?.disconnect();
+      cancelAnimationFrame(this.scrollFrame);
+    });
     const onMove = (e: PointerEvent) => this.onGestureMove(e);
     const onUp = () => this.endGesture();
     window.addEventListener('pointermove', onMove);
@@ -489,6 +618,48 @@ export class FieldsStep implements OnInit {
     }
     await this.save();
     this.editSigners.emit();
+  }
+
+  /* ───────────── page navigation ───────────── */
+
+  protected setZoom(value: string): void {
+    this.zoomMode.set(value === 'fit' ? 'fit' : +value);
+  }
+
+  /** The current page follows the scroll (once per frame). */
+  protected onScroll(): void {
+    cancelAnimationFrame(this.scrollFrame);
+    this.scrollFrame = requestAnimationFrame(() => {
+      const el = this.scroller()?.nativeElement;
+      if (!el) return;
+      const tops = [...el.querySelectorAll<HTMLElement>('[data-page]')].map((p) => p.offsetTop);
+      this.currentIndex.set(currentPageIndex(tops, el.scrollTop, el.clientHeight));
+    });
+  }
+
+  protected goToPage(index: number): void {
+    const target = clampPageIndex(index, this.pages().length);
+    const el = this.scroller()?.nativeElement;
+    const page = el?.querySelectorAll<HTMLElement>('[data-page]')[target];
+    this.currentIndex.set(target);
+    if (!el || !page) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // A document's first page brings its name into view too; 24 px is the scroller's padding.
+    const anchor = this.pages()[target]?.page === 1 ? (page.closest('section') ?? page) : page;
+    el.scrollTo({ top: anchor.offsetTop - 24, behavior: reduce ? 'auto' : 'smooth' });
+  }
+
+  protected goToDocument(documentId: string): void {
+    const first = this.pages().find((p) => p.documentId === documentId);
+    if (first) this.goToPage(first.index);
+  }
+
+  /** A number typed in "Página [n] de N" is within the current document. */
+  protected goToPageInDocument(page: number): void {
+    const current = this.currentPage();
+    if (!current) return;
+    const inDoc = clampPageIndex(page - 1, current.pageCount);
+    this.goToPage(current.index - (current.page - 1) + inDoc);
   }
 
   private syncSigners(ids: ReadonlySet<string>): void {
@@ -638,6 +809,12 @@ export class FieldsStep implements OnInit {
   protected onKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement | null;
     if (target?.closest('input, select, textarea')) return;
+    // Page Up / Page Down move a whole page, across documents.
+    if (event.key === 'PageDown' || event.key === 'PageUp') {
+      event.preventDefault();
+      this.goToPage(this.currentIndex() + (event.key === 'PageDown' ? 1 : -1));
+      return;
+    }
     const mod = event.ctrlKey || event.metaKey;
     if (mod && event.key.toLowerCase() === 'z') {
       event.preventDefault();
