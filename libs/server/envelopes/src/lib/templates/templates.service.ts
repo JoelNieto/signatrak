@@ -53,6 +53,7 @@ import { DocumentsService } from '../documents.service';
 import { lockEnvelopeFor } from '../envelope-access';
 import {
   assertSignerFieldType,
+  inRequestOrder,
   placementValues,
   planSenderFields,
   settingsColumns,
@@ -629,7 +630,7 @@ export class TemplatesService {
   ): Promise<TemplateSenderFieldRow[]> {
     return this.db.transaction(async (tx) => {
       const template = await loadTemplate(tx, actor, templateId, true);
-      if (input.length === 0) return this.senderFieldsOf(tx, templateId);
+      if (input.length === 0) return [];
       const [docs, existing] = await Promise.all([
         this.documentsOf(tx, templateId),
         tx
@@ -684,7 +685,7 @@ export class TemplatesService {
           );
       }
       await this.changed(tx, actor, template, 'senderFields');
-      return this.senderFieldsOf(tx, templateId);
+      return inRequestOrder(plan, await this.senderFieldsOf(tx, templateId));
     });
   }
 

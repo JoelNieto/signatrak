@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { RuleViolation } from '@signatrak/server/core';
 import type { PageSize } from '@signatrak/server/db';
 import {
@@ -51,7 +52,10 @@ export interface SenderFieldSettings extends NormalizedSenderFieldConfig {
 }
 
 export interface SenderFieldPlacement {
-  id?: string;
+  /** The field's id; a new placement gets one here, so callers can return rows in request order. */
+  id: string;
+  /** False for a new placement. */
+  existing: boolean;
   documentId: string;
   key: string;
   page: number;
@@ -148,7 +152,8 @@ export function planSenderFields(
     taken.add(key);
 
     placements.push({
-      ...(f.id ? { id: f.id } : {}),
+      id: f.id ?? randomUUID(),
+      existing: f.id !== undefined,
       documentId: f.documentId,
       key,
       page: f.page,
@@ -161,7 +166,7 @@ export function planSenderFields(
   });
 
   // BR-05-10: count the keys that remain once this batch is saved.
-  const moved = new Set(placements.flatMap((p) => (p.id ? [p.id] : [])));
+  const moved = new Set(placements.flatMap((p) => (p.existing ? [p.id] : [])));
   const keys = new Set(placements.map((p) => p.key));
   for (const [id, key] of senderRows) if (!moved.has(id)) keys.add(key);
   if (keys.size > LIMITS.maxSenderFieldKeys) {
@@ -189,11 +194,20 @@ export function settingsColumns(s: SenderFieldSettings) {
 
 /** Each placement with its key's settings, ready to insert. */
 export function placementValues(plan: SenderFieldPlan) {
-  return plan.placements.map((p) => {
+  return plan.placements.map(({ existing: _existing, ...p }) => {
     const settings = plan.settings.get(p.key);
     if (!settings) throw new Error(`No settings for sender field key ${p.key}`);
     return { ...p, ...settingsColumns(settings) };
   });
+}
+
+/** The saved rows of a plan's placements, in the order they were sent. */
+export function inRequestOrder<R extends { id: string }>(
+  plan: SenderFieldPlan,
+  rows: readonly R[],
+) {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return plan.placements.flatMap((p) => byId.get(p.id) ?? []);
 }
 
 /** The value rules of a stored sender field row. */

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull } from 'drizzle-orm';
 import {
   adoptedSignatures,
   consents,
@@ -26,6 +26,7 @@ import { renderPdfPage, signatureImageToPng } from '@signatrak/server/pdf';
 import {
   CONSENT_TEXT_VERSION,
   defaultInitials,
+  formatSenderValue,
   formatSigningDate,
   isUuid,
   signerProgress,
@@ -33,6 +34,7 @@ import {
   validateFieldValue,
   validateSignatureImage,
   type FieldType,
+  type SenderFieldType,
   type SignatureFont,
   type SignatureKind,
   type SignatureMethod,
@@ -65,6 +67,23 @@ export interface SignerFieldView {
   adoptedSignatureId: string | null;
 }
 
+/**
+ * FR-05-056: a value the sender filled, printed on the page. Not a field: the
+ * signer cannot select or change it, and it does not count toward progress.
+ */
+export interface SenderValueView {
+  documentId: string;
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  label: string;
+  /** As sealing prints it (FR-05-057): dd/mm/aaaa, es-PA separators. */
+  text: string;
+  multiline: boolean;
+}
+
 export interface AdoptedSignatureView {
   id: string;
   kind: SignatureKind;
@@ -92,6 +111,8 @@ export interface SignerEnvelopeView {
   }[];
   /** Only this signer's own fields; other signers' are never returned (FR-04-022, BR-04-06). */
   fields: SignerFieldView[];
+  /** FR-05-056, BR-05-12: every placement of a sender value, for every signer. */
+  senderValues: SenderValueView[];
   signatures: { signature: AdoptedSignatureView | null; initials: AdoptedSignatureView | null };
   progress: SignerProgress;
   /** What Nombre and Fecha de firma will hold (FR-04-034 preview, BR-04-12). */
@@ -161,12 +182,13 @@ export class SignerDocumentService {
 
   /** FR-04-021..023: message, documents, the signer's own fields and progress. */
   async envelope(request: SignerRequest, now: Date = new Date()): Promise<SignerEnvelopeView> {
-    const { signer, docs, own, adopted, consented, people } = await this.db.transaction(
+    const { signer, docs, own, sender, adopted, consented, people } = await this.db.transaction(
       async (tx) => {
         const signer = await this.access.verified(tx, request, now);
-        const [docs, own, adopted, consent, people] = await Promise.all([
+        const [docs, own, sender, adopted, consent, people] = await Promise.all([
           this.documentsOf(tx, signer),
           this.ownFields(tx, signer),
+          this.senderValues(tx, signer),
           this.latestSignatures(tx, signer),
           tx
             .select({ id: consents.id })
@@ -174,7 +196,7 @@ export class SignerDocumentService {
             .where(eq(consents.recipientId, signer.recipient.id)),
           this.access.senderAndOrganization(tx, signer.envelope),
         ]);
-        return { signer, docs, own, adopted, consented: consent.length > 0, people };
+        return { signer, docs, own, sender, adopted, consented: consent.length > 0, people };
       },
     );
     const order = new Map(docs.map((d) => [d.id, d.order]));
@@ -196,6 +218,26 @@ export class SignerDocumentService {
         pages: d.pages ?? [],
       })),
       fields: own.map(fieldView),
+      senderValues: sender.flatMap((f) =>
+        f.value === null
+          ? []
+          : [
+              {
+                documentId: f.documentId,
+                page: f.page,
+                x: f.x,
+                y: f.y,
+                width: f.width,
+                height: f.height,
+                label: f.label ?? f.key ?? '',
+                text: formatSenderValue(
+                  { type: f.type as SenderFieldType, decimals: f.decimals },
+                  f.value,
+                ),
+                multiline: f.multiline,
+              },
+            ],
+      ),
       signatures: {
         signature: adopted.signature ? await this.signatureView(adopted.signature) : null,
         initials: adopted.initials ? await this.signatureView(adopted.initials) : null,
@@ -467,6 +509,22 @@ export class SignerDocumentService {
           eq(fields.recipientId, signer.recipient.id),
         ),
       );
+  }
+
+  /** FR-05-056: the sender's values on this envelope, which every signer sees on the pages. */
+  private senderValues(tx: Transaction, signer: VerifiedSigner): Promise<FieldRow[]> {
+    return tx
+      .select()
+      .from(fields)
+      .where(
+        and(
+          eq(fields.organizationId, signer.recipient.organizationId),
+          eq(fields.envelopeId, signer.envelope.id),
+          eq(fields.filledBy, 'sender'),
+          isNotNull(fields.value),
+        ),
+      )
+      .orderBy(asc(fields.page), asc(fields.y), asc(fields.x));
   }
 
   /** BR-04-06, AC-04-13: another signer's field is not found, and nothing about it is returned. */

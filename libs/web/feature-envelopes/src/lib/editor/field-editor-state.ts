@@ -6,12 +6,38 @@ import {
 } from '@signatrak/shared/domain';
 import { translate } from '@signatrak/shared/i18n';
 
+/** The assignee that stands for "Remitente (al enviar)": its fields are sender fields (FR-05-050). */
+export const SENDER = 'remitente';
+
+/** A sender field's own settings (FR-05-051); signer fields keep the defaults. */
+export interface SenderSettings {
+  /** FR-05-052: the value's key; null until the server assigns one from the label. */
+  senderKey: string | null;
+  multiline: boolean;
+  minValue: number | null;
+  maxValue: number | null;
+  decimals: number | null;
+  options: readonly string[] | null;
+  defaultValue: string | null;
+}
+
+export const NO_SENDER_SETTINGS: SenderSettings = {
+  senderKey: null,
+  multiline: false,
+  minValue: null,
+  maxValue: null,
+  decimals: null,
+  options: null,
+  defaultValue: null,
+};
+
 /** A field as the editor holds it. `id` is null until the server has saved it. */
-export interface EditorField {
+export interface EditorField extends SenderSettings {
   /** Stable key for the UI, also for unsaved fields. */
   key: string;
   id: string | null;
   documentId: string;
+  /** The signer (or role); `SENDER` for a sender field. */
   recipientId: string;
   type: FieldType;
   /** 1-based */
@@ -49,30 +75,86 @@ export function clampToPage(field: EditorField, page: PageSize): EditorField {
   };
 }
 
-/** A new field centred where the sender clicked or dropped it (FR-03-020). */
+export const isSenderField = (f: Pick<EditorField, 'recipientId'>) => f.recipientId === SENDER;
+
+/**
+ * A new field centred where the sender clicked or dropped it (FR-03-020). A
+ * sender field starts without a name, so its key comes from the name the sender
+ * types (FR-05-052); `like` places an existing sender value again.
+ */
 export function placeField(
   input: { type: FieldType; recipientId: string; documentId: string; page: number },
   at: { x: number; y: number },
   page: PageSize,
+  like?: EditorField,
 ): EditorField {
-  const size = DEFAULT_FIELD_SIZE[input.type];
+  const size = like ? { width: like.width, height: like.height } : DEFAULT_FIELD_SIZE[input.type];
+  const sender = input.recipientId === SENDER;
+  const settings = like
+    ? {
+        type: like.type,
+        required: like.required,
+        label: like.label,
+        placeholder: like.placeholder,
+        maxLength: like.maxLength,
+        senderKey: like.senderKey,
+        multiline: like.multiline,
+        minValue: like.minValue,
+        maxValue: like.maxValue,
+        decimals: like.decimals,
+        options: like.options,
+        defaultValue: like.defaultValue,
+      }
+    : {
+        type: input.type,
+        required: true,
+        label: sender ? '' : input.type === 'text' ? translate('field.type.text') : null,
+        placeholder: null,
+        maxLength: null,
+        ...NO_SENDER_SETTINGS,
+      };
   return clampToPage(
     {
       key: newFieldKey(),
       id: null,
       ...input,
+      ...settings,
       x: at.x - size.width / 2,
       y: at.y - size.height / 2,
       width: size.width,
       height: size.height,
-      required: true,
-      label: input.type === 'text' ? translate('field.type.text') : null,
-      placeholder: null,
-      maxLength: null,
     },
     page,
   );
 }
+
+/**
+ * Whether a sender field can be saved yet: it needs a name (FR-05-051), and a
+ * Lista its options. Until then it stays in the editor only.
+ */
+export function senderFieldGap(f: EditorField): 'unnamed' | 'needsOptions' | null {
+  if (!isSenderField(f)) return null;
+  if (!f.label?.trim()) return 'unnamed';
+  if (f.type === 'dropdown' && (f.options?.length ?? 0) < LIMITS.minDropdownOptions) {
+    return 'needsOptions';
+  }
+  return null;
+}
+
+/** The settings every placement of a sender key shares (BR-05-10). */
+export const SHARED_SENDER_PROPS = [
+  'type',
+  'label',
+  'required',
+  'placeholder',
+  'maxLength',
+  'multiline',
+  'minValue',
+  'maxValue',
+  'decimals',
+  'options',
+  'defaultValue',
+] as const;
 
 /** FR-03-022 "duplicar": a copy just below and to the right, kept on the page. */
 export function duplicateField(field: EditorField, page: PageSize): EditorField {
@@ -160,14 +242,26 @@ export class FieldHistory {
     return this.present;
   }
 
-  /** Server ids arrived for fields created locally: record them in every snapshot. */
-  assignIds(ids: ReadonlyMap<string, string>): void {
-    const fill = (list: EditorField[]) =>
-      list.map((f) => (f.id === null && ids.has(f.key) ? { ...f, id: ids.get(f.key) ?? null } : f));
+  /**
+   * The server saved fields: record their ids (for fields created locally) and
+   * sender keys (assigned from the name) in every snapshot.
+   */
+  assignSaved(saved: ReadonlyMap<string, { id: string; senderKey?: string }>): void {
+    const fill = (list: EditorField[]) => list.map((f) => withSaved(f, saved));
     this.past = this.past.map(fill);
     this.future = this.future.map(fill);
     this.present = fill(this.present);
   }
+}
+
+/** A field with what the server returned for it, if anything. */
+export function withSaved(
+  f: EditorField,
+  saved: ReadonlyMap<string, { id: string; senderKey?: string }>,
+): EditorField {
+  const s = saved.get(f.key);
+  if (!s) return f;
+  return { ...f, id: f.id ?? s.id, senderKey: s.senderKey ?? f.senderKey };
 }
 
 const SAVED_PROPS = [
@@ -183,6 +277,13 @@ const SAVED_PROPS = [
   'label',
   'placeholder',
   'maxLength',
+  'senderKey',
+  'multiline',
+  'minValue',
+  'maxValue',
+  'decimals',
+  'options',
+  'defaultValue',
 ] as const;
 
 /**

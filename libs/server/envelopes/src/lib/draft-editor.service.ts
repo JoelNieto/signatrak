@@ -40,6 +40,7 @@ import {
 import { lockEnvelopeFor, touchEnvelope } from './envelope-access';
 import {
   assertSignerFieldType,
+  inRequestOrder,
   placementValues,
   planSenderFields,
   readSenderValues,
@@ -506,7 +507,7 @@ export class DraftEditorService {
   ): Promise<SenderFieldRow[]> {
     return this.db.transaction(async (tx) => {
       const envelope = await lockEnvelopeFor(tx, actor, envelopeId, 'edit');
-      if (input.length === 0) return this.senderFieldsOf(tx, envelopeId);
+      if (input.length === 0) return [];
       const [docs, existing] = await Promise.all([
         this.documentsOf(tx, envelopeId),
         tx
@@ -570,7 +571,7 @@ export class DraftEditorService {
           );
       }
       await touchEnvelope(tx, envelopeId);
-      return this.senderFieldsOf(tx, envelopeId);
+      return inRequestOrder(plan, await this.senderFieldsOf(tx, envelopeId));
     });
   }
 

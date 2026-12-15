@@ -4,6 +4,7 @@ import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import type { Variables } from 'graphql-request';
 import { graphql } from '../gql';
 import type {
+  SenderFieldInput,
   TemplateFieldInput,
   TemplateFilterInput,
   TemplateRoleInput,
@@ -98,6 +99,27 @@ const TemplateDetailQuery = graphql(`
         placeholder
         maxLength
       }
+      senderFields {
+        id
+        documentId
+        key
+        type
+        page
+        x
+        y
+        width
+        height
+        label
+        required
+        placeholder
+        maxLength
+        multiline
+        minValue
+        maxValue
+        decimals
+        options
+        defaultValue
+      }
     }
   }
 `);
@@ -151,6 +173,14 @@ const RemoveTemplateRole = graphql(`
 const UpsertTemplateFields = graphql(`
   mutation UpsertTemplateFields($templateId: ID!, $fields: [TemplateFieldInput!]!) {
     upsertTemplateFields(templateId: $templateId, fields: $fields)
+  }
+`);
+const UpsertTemplateSenderFields = graphql(`
+  mutation UpsertTemplateSenderFields($templateId: ID!, $fields: [SenderFieldInput!]!) {
+    upsertTemplateSenderFields(templateId: $templateId, fields: $fields) {
+      id
+      key
+    }
   }
 `);
 const DeleteTemplateFields = graphql(`
@@ -278,6 +308,14 @@ export class TemplateCommands {
   async upsertFields(templateId: string, fields: TemplateFieldInput[]): Promise<string[]> {
     const r = await this.client.request(UpsertTemplateFields, { templateId, fields });
     return r.upsertTemplateFields;
+  }
+  /** FR-05-050..052: like the envelope's; each saved field's id and key in request order. */
+  async upsertSenderFields(
+    templateId: string,
+    fields: SenderFieldInput[],
+  ): Promise<{ id: string; key: string }[]> {
+    const r = await this.client.request(UpsertTemplateSenderFields, { templateId, fields });
+    return r.upsertTemplateSenderFields;
   }
   async deleteFields(templateId: string, ids: string[]): Promise<number> {
     const r = await this.client.request(DeleteTemplateFields, { templateId, ids });

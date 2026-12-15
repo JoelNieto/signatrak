@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { signerTone, TranslatePipe } from '@signatrak/web/ui';
 import { translate } from '@signatrak/shared/i18n';
-import type { EditorField } from './field-editor-state';
+import { SENDER, type EditorField } from './field-editor-state';
 import type { NavPage } from './page-navigation';
 import { PageImage } from './page-image';
 
@@ -150,6 +150,8 @@ export class PageNavigator {
   }
 
   protected tone(f: NavField): string {
+    // FR-05-050: sender fields in the neutral colour the editor gives them.
+    if (f.recipientId === SENDER) return 'border-ink-muted bg-surface-raised';
     const t = signerTone(this.colours().get(f.recipientId) ?? null);
     return `${t.border} ${t.fill}`;
   }

@@ -143,6 +143,48 @@ describe('review (FR-04-021..024, BR-04-06)', () => {
     expect(JSON.stringify(view)).not.toContain(jose.email);
   });
 
+  it('AC-05-15 / FR-05-056: sender values are shown as printed text, not as fields', async () => {
+    const { e, request } = await signIn([{ name: 'Carlos', fields: [{ type: 'signature' }] }]);
+    const sender = (
+      key: string,
+      type: 'text' | 'number' | 'date',
+      y: number,
+      value: string | null,
+    ) => ({
+      organizationId: org.organizationId,
+      envelopeId: e.envelope.id,
+      documentId: e.document.id,
+      filledBy: 'sender' as const,
+      recipientId: null,
+      key,
+      label: key === 'salario' ? 'Salario' : key,
+      type,
+      decimals: type === 'number' ? 2 : null,
+      page: 1,
+      x: 50,
+      y,
+      width: 200,
+      height: 20,
+      value,
+    });
+    await db
+      .insert(fields)
+      .values([
+        sender('salario', 'number', 400, '1200.00'),
+        sender('fecha-de-inicio', 'date', 440, '2027-01-15'),
+        sender('notas', 'text', 480, null),
+      ]);
+
+    const view = await service.envelope(request);
+    expect(view.senderValues.map((v) => [v.label, v.text])).toEqual([
+      ['Salario', '1,200.00'],
+      ['fecha-de-inicio', '15/01/2027'],
+    ]);
+    // Only the signer's own fields count toward "Finalizar firma".
+    expect(view.fields).toHaveLength(1);
+    expect(view.progress.total).toBe(1);
+  });
+
   it('FR-04-022: page images are scoped to the envelope; FR-04-024 the original is audited', async () => {
     const { e, request } = await signIn([{ name: 'Maria' }]);
     objects.set(pageImageKey(org.organizationId, e.document.id, 1), png);

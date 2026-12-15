@@ -17,6 +17,7 @@ import {
   type AdoptedSignature,
   type FieldChange,
   type FinishResult,
+  type SenderValue,
   type SignatureKind,
   type SignerEnvelope,
   type SignerField,
@@ -138,6 +139,21 @@ const TYPE_LABEL: Record<SignerField['type'], MessageKey> = {
                       'sign.page' | t: { documento: doc.name, n: n + 1, total: doc.pages.length }
                     "
                   />
+                  <!--
+                    FR-05-056: what the sender filled, printed on the page like the sealed PDF
+                    will show it. Not a field: it cannot be selected and does not count.
+                  -->
+                  @for (v of senderValuesOn(doc.id, n + 1); track $index) {
+                    <span
+                      class="pointer-events-none absolute flex overflow-hidden border-l-2 border-ink-muted bg-surface-raised/80 pl-1 text-ink"
+                      [class]="v.multiline ? 'items-start whitespace-pre-line' : 'items-center'"
+                      [style]="box(v, page)"
+                      [title]="'sign.senderValue' | t: { campo: v.label }"
+                      data-sender-value
+                      ><span class="sr-only">{{ 'sign.senderValue' | t: { campo: v.label } }}:</span
+                      ><span [class.truncate]="!v.multiline">{{ v.text }}</span></span
+                    >
+                  }
                   @for (f of fieldsOn(doc.id, n + 1); track f.id) {
                     @if (f.type === 'name' || f.type === 'date_signed') {
                       <!-- FR-04-034: filled by the system at signing; shown as a preview. -->
@@ -427,6 +443,19 @@ export class DocumentStep {
     return map;
   });
 
+  private readonly sendersByPage = computed(() => {
+    const map = new Map<string, SenderValue[]>();
+    for (const v of this.envelope().senderValues ?? []) {
+      const key = `${v.documentId}:${v.page}`;
+      map.set(key, [...(map.get(key) ?? []), v]);
+    }
+    return map;
+  });
+
+  protected senderValuesOn(documentId: string, page: number): SenderValue[] {
+    return this.sendersByPage().get(`${documentId}:${page}`) ?? [];
+  }
+
   /** "Campo X de Y": where the next field sits in the guide's order. */
   protected readonly position = computed(() => {
     const { order, next, total, completed } = this.envelope().progress;
@@ -480,7 +509,10 @@ export class DocumentStep {
   }
 
   /** Fields are stored in PDF points from the top-left of the page (FR-03-025). */
-  protected box(f: SignerField, page: { width: number; height: number }): Record<string, string> {
+  protected box(
+    f: Pick<SignerField, 'x' | 'y' | 'width' | 'height'>,
+    page: { width: number; height: number },
+  ): Record<string, string> {
     return {
       left: `${(f.x / page.width) * 100}%`,
       top: `${(f.y / page.height) * 100}%`,

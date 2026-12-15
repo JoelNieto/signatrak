@@ -20,6 +20,7 @@ import {
 import { ButtonDirective, DialogComponent, InputDirective, TranslatePipe } from '@signatrak/web/ui';
 import { translate } from '@signatrak/shared/i18n';
 import type { DroppedRolesState, TemplateRole } from './template-model';
+import { SenderValueField, senderKeysInOrder } from '../editor/sender-value';
 
 interface Fill {
   key: string;
@@ -32,7 +33,7 @@ interface Fill {
 @Component({
   selector: 'st-use-template-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonDirective, DialogComponent, InputDirective, TranslatePipe],
+  imports: [ButtonDirective, DialogComponent, InputDirective, SenderValueField, TranslatePipe],
   template: `
     <st-dialog [open]="true" [heading]="heading()" (closed)="closed.emit()">
       @if (detail.isPending()) {
@@ -93,6 +94,25 @@ interface Fill {
               }
             </fieldset>
           }
+          <!-- FR-05-053: the sender's values, in document order, starting from their defaults. -->
+          @if (senderKeys().length > 0) {
+            <fieldset
+              class="flex flex-col gap-3 rounded-md border border-line p-3"
+              data-sender-values
+            >
+              <legend class="px-1 text-label">{{ 'templates.senderFields.title' | t }}</legend>
+              <p class="text-body-sm text-ink-muted">{{ 'templates.senderFields.hint' | t }}</p>
+              @for (k of senderKeys(); track k.key) {
+                <st-sender-value
+                  [rules]="k"
+                  [value]="k.defaultValue"
+                  [inputId]="'usar-' + k.key"
+                  (committed)="setValue(k.key, $event)"
+                  (refused)="markRefused(k.key, $event)"
+                />
+              }
+            </fieldset>
+          }
           @if (needsConfirm()) {
             <label class="flex items-center gap-2 text-label">
               <input
@@ -125,6 +145,10 @@ export class UseTemplateDialog {
   readonly closed = output<void>();
 
   protected readonly fills = signal<Fill[]>([]);
+  /** FR-05-053: the value of each sender key; absent means its default. */
+  private readonly values = signal<ReadonlyMap<string, string | null>>(new Map());
+  /** Keys whose input holds something their rules refuse (BR-05-11). */
+  private readonly refused = signal<ReadonlySet<string>>(new Set());
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly needsConfirm = signal(false);
@@ -139,6 +163,10 @@ export class UseTemplateDialog {
   protected readonly roles = computed<readonly TemplateRole[]>(() =>
     [...(this.detail.data()?.template.roles ?? [])].sort((a, b) => a.routingOrder - b.routingOrder),
   );
+  protected readonly senderKeys = computed(() => {
+    const t = this.detail.data()?.template;
+    return t ? senderKeysInOrder(t.senderFields, t.documents) : [];
+  });
   protected readonly smsAvailable = computed(() => !!this.session.member()?.smsAvailable);
   protected readonly heading = computed(() =>
     translate('templates.use.title', { nombre: this.detail.data()?.template.name ?? '' }),
@@ -167,8 +195,26 @@ export class UseTemplateDialog {
     this.fills.update((list) => list.map((f, i) => (i === index ? { ...f, [prop]: value } : f)));
   }
 
+  protected setValue(key: string, value: string | null): void {
+    this.values.update((m) => new Map(m).set(key, value));
+  }
+
+  protected markRefused(key: string, refused: boolean): void {
+    this.refused.update((set) => {
+      const next = new Set(set);
+      if (refused) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }
+
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
+    const refused = this.senderKeys().find((k) => this.refused().has(k.key));
+    if (refused) {
+      this.error.set(translate('error.invalidFieldValue', { key: refused.label }));
+      return;
+    }
     this.saving.set(true);
     this.error.set(null);
     try {
@@ -180,6 +226,8 @@ export class UseTemplateDialog {
           phone: f.phone || null,
         })),
         confirmSignerAndCopy: this.confirmSame(),
+        // Only the values the sender changed; the rest keep their defaults (FR-05-059).
+        fields: [...this.values()].map(([key, value]) => ({ key, value })),
       });
       const state: DroppedRolesState = { droppedRoles: result.droppedRoles };
       // FR-05-031: the sender lands on "Revisar y enviar".

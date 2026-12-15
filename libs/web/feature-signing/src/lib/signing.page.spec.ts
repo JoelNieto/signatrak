@@ -26,6 +26,7 @@ const ENVELOPE = {
   consented: false,
   documents: [],
   fields: [],
+  senderValues: [],
   // Nothing to fill: "Finalizar firma" is available straight away.
   signatures: [],
   progress: { order: [], total: 0, completed: 0, next: null, canFinish: true },

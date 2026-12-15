@@ -7,8 +7,10 @@ import {
   TemplateQueries,
   type FieldInput,
   type RegisteredDocument,
+  type SenderFieldInput,
+  type SenderValueInput,
 } from '@signatrak/web/data-access';
-import type { WorkspaceDocument, WorkspaceField } from './workspace';
+import type { WorkspaceDocument, WorkspaceField, WorkspaceSenderField } from './workspace';
 
 /**
  * What the Documentos and Campos steps edit: a draft envelope, or a template
@@ -25,6 +27,8 @@ export interface EditorModel {
     colour?: string | null;
   }[];
   fields: readonly WorkspaceField[];
+  /** FR-05-050: sender fields; `value` is always null on a template. */
+  senderFields: readonly WorkspaceSenderField[];
 }
 
 /** The calls those steps make; each editor page provides its own. */
@@ -36,6 +40,14 @@ export abstract class EditorBackend {
   abstract removeDocument(id: string, documentId: string): Promise<unknown>;
   /** Fields refer to recipients by `recipientId`, which is the role id for templates. */
   abstract upsertFields(id: string, fields: FieldInput[]): Promise<string[]>;
+  /** FR-05-050..052: each saved field's id and key, in request order. */
+  abstract upsertSenderFields(
+    id: string,
+    fields: SenderFieldInput[],
+  ): Promise<{ id: string; key: string }[]>;
+  /** An envelope holds the sender's values (FR-05-054); a template only their defaults. */
+  abstract readonly holdsSenderValues: boolean;
+  abstract setSenderValues(id: string, values: SenderValueInput[]): Promise<unknown>;
   abstract deleteFields(id: string, ids: string[]): Promise<number>;
   abstract pageImage(
     documentId: string,
@@ -66,6 +78,13 @@ export class EnvelopeEditorBackend extends EditorBackend {
   }
   upsertFields(id: string, fields: FieldInput[]) {
     return this.commands.upsertFields(id, fields);
+  }
+  upsertSenderFields(id: string, fields: SenderFieldInput[]) {
+    return this.commands.upsertSenderFields(id, fields);
+  }
+  readonly holdsSenderValues = true;
+  setSenderValues(id: string, values: SenderValueInput[]) {
+    return this.commands.setSenderFieldValues(id, values);
   }
   deleteFields(id: string, ids: string[]) {
     return this.commands.deleteFields(id, ids);
@@ -101,6 +120,13 @@ export class TemplateEditorBackend extends EditorBackend {
       id,
       fields.map(({ recipientId, ...f }) => ({ ...f, roleId: recipientId })),
     );
+  }
+  upsertSenderFields(id: string, fields: SenderFieldInput[]) {
+    return this.commands.upsertSenderFields(id, fields);
+  }
+  readonly holdsSenderValues = false;
+  setSenderValues(): Promise<unknown> {
+    return Promise.reject(new Error('A template holds no sender values, only defaults'));
   }
   deleteFields(id: string, ids: string[]) {
     return this.commands.deleteFields(id, ids);

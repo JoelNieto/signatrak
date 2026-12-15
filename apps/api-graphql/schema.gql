@@ -377,13 +377,17 @@ type Mutation {
   """Batch save from the editor"""
   upsertFields(envelopeId: ID!, fields: [FieldInput!]!): [Field!]!
 
-  """FR-05-054, FR-05-055; returns all of the envelope's sender fields"""
+  """
+  FR-05-054, FR-05-055; returns the saved fields in request order; settings apply to every placement of a key
+  """
   upsertSenderFields(envelopeId: ID!, fields: [SenderFieldInput!]!): [SenderField!]!
 
   """FR-05-013; returns the field ids in input order"""
   upsertTemplateFields(fields: [TemplateFieldInput!]!, templateId: ID!): [ID!]!
 
-  """FR-05-050..052; returns all of the template's sender fields"""
+  """
+  FR-05-050..052; returns the saved fields in request order; settings apply to every placement of a key
+  """
   upsertTemplateSenderFields(fields: [SenderFieldInput!]!, templateId: ID!): [SenderField!]!
 
   """FR-05-030..033"""

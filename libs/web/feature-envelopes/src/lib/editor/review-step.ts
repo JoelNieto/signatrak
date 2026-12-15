@@ -25,6 +25,8 @@ import { translate, type MessageKey, type MessageParams } from '@signatrak/share
 import type { Step, Workspace } from './workspace';
 import { flattenPages } from './page-navigation';
 import { PageNavigator } from './page-navigator';
+import { SENDER } from './field-editor-state';
+import { pageList, SenderValueField, senderKeysInOrder, senderValueInputId } from './sender-value';
 
 /** Which step fixes each send issue (FR-03-040: "links to fix them"). */
 const ISSUE_STEP: Record<string, Step> = {
@@ -55,7 +57,14 @@ export interface ReviewLink {
 @Component({
   selector: 'st-review-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonDirective, IconComponent, InputDirective, PageNavigator, TranslatePipe],
+  imports: [
+    ButtonDirective,
+    IconComponent,
+    InputDirective,
+    PageNavigator,
+    SenderValueField,
+    TranslatePipe,
+  ],
   template: `
     <!-- FR-03-033: message and settings on the left, the summary and send on the right. -->
     <div class="grid gap-8 lg:grid-cols-3">
@@ -88,13 +97,42 @@ export interface ReviewLink {
               layout="grid"
               class="-m-3 max-h-[36rem] overflow-y-auto"
               [pages]="pages()"
-              [fields]="envelope().fields"
+              [fields]="pageFields()"
               [colours]="colours()"
               [current]="-1"
               (pick)="openPage($event)"
             />
           </section>
         }
+        <!-- FR-05-054: every sender value with its label and pages, editable on the draft. -->
+        @if (senderKeys().length > 0) {
+          <section
+            class="flex flex-col gap-4 rounded-lg border border-line p-6"
+            data-review-sender-values
+          >
+            <div class="flex flex-col gap-1">
+              <h2 class="text-heading-md">{{ 'templates.senderFields.title' | t }}</h2>
+              <p class="text-body-sm text-ink-muted">{{ 'templates.senderFields.hint' | t }}</p>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+              @for (k of senderKeys(); track k.key) {
+                <div class="flex flex-col gap-1" [class.sm:col-span-2]="k.multiline">
+                  <st-sender-value
+                    [rules]="k"
+                    [value]="k.value"
+                    [inputId]="valueInputId(k.key)"
+                    (committed)="setValue(k.key, $event)"
+                  />
+                  <span class="text-caption text-ink-muted">{{ pagesText(k.pages) }}</span>
+                </div>
+              }
+            </div>
+            @if (senderError()) {
+              <p class="text-body-sm text-danger" role="alert">{{ senderError() }}</p>
+            }
+          </section>
+        }
+
         <section class="flex flex-col gap-4 rounded-lg border border-line p-6">
           <h2 class="text-heading-md">{{ 'review.message' | t }}</h2>
           <label class="flex flex-col gap-1">
@@ -189,6 +227,18 @@ export interface ReviewLink {
                       size="sm"
                       type="button"
                       (click)="fix(issue, step)"
+                    >
+                      {{ 'review.fix' | t }}
+                    </button>
+                  } @else if (issue.code === 'senderFieldMissing' && issue.key) {
+                    <!-- AC-05-14: the link goes to the value, on this same step. -->
+                    <button
+                      stButton
+                      variant="quiet"
+                      size="sm"
+                      type="button"
+                      [attr.data-fix-value]="issue.key"
+                      (click)="focusValue(issue.key)"
                     >
                       {{ 'review.fix' | t }}
                     </button>
@@ -289,6 +339,7 @@ export class ReviewStep {
   protected readonly messageLength = signal<number | null>(null);
   protected readonly sending = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly senderError = signal<string | null>(null);
 
   private readonly commands = inject(EnvelopeCommands);
   private readonly router = inject(Router);
@@ -311,6 +362,16 @@ export class ReviewStep {
   protected readonly colours = computed(
     () => new Map(this.envelope().recipients.map((r) => [r.id, r.colour] as const)),
   );
+  /** FR-05-053: one entry per key, in document order. */
+  protected readonly senderKeys = computed(() =>
+    senderKeysInOrder(this.envelope().senderFields, this.envelope().documents),
+  );
+  /** The thumbnails show sender fields too, in their neutral colour. */
+  protected readonly pageFields = computed(() => [
+    ...this.envelope().fields,
+    ...this.envelope().senderFields.map((f) => ({ ...f, recipientId: SENDER })),
+  ]);
+  protected readonly valueInputId = senderValueInputId;
 
   /** A thumbnail opens its page in Campos. */
   protected openPage(index: number): void {
@@ -328,6 +389,28 @@ export class ReviewStep {
     } else {
       this.goTo.emit({ step });
     }
+  }
+
+  protected pagesText(pages: readonly number[]): string {
+    return translate(pages.length === 1 ? 'review.senderPages' : 'review.senderPagesMany', {
+      paginas: pageList(pages),
+    });
+  }
+
+  /** FR-05-054: saved on change; every placement of the key takes the value. */
+  protected async setValue(key: string, value: string | null): Promise<void> {
+    this.senderError.set(null);
+    try {
+      await this.commands.setSenderFieldValues(this.envelope().id, [{ key, value }]);
+    } catch (error) {
+      const m = describeError(error);
+      this.senderError.set(translate(m.key, m.params));
+    }
+  }
+
+  protected focusValue(key: string): void {
+    // Focusing scrolls the input into view.
+    document.getElementById(senderValueInputId(key))?.focus();
   }
 
   protected tone(colour: string | null) {
