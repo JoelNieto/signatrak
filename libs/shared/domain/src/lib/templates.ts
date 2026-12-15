@@ -7,6 +7,11 @@ import type { RecipientType } from './enums';
  * accents dropped, letters, digits and hyphens. A taken key gets "-2", "-3".
  */
 export function roleKeyFor(name: string, taken: Iterable<string> = []): string {
+  return keyFor(name, taken, 'rol');
+}
+
+/** BR-05-08, BR-05-10: the slug both role keys and sender field keys use. */
+export function keyFor(name: string, taken: Iterable<string>, fallback: string): string {
   const base =
     name
       .normalize('NFD')
@@ -15,7 +20,7 @@ export function roleKeyFor(name: string, taken: Iterable<string> = []): string {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 40)
-      .replace(/-+$/, '') || 'rol';
+      .replace(/-+$/, '') || fallback;
   const used = new Set(taken);
   if (!used.has(base)) return base;
   for (let n = 2; ; n++) {
@@ -24,7 +29,7 @@ export function roleKeyFor(name: string, taken: Iterable<string> = []): string {
   }
 }
 
-/** BR-05-08: what an API client may send as a role key. */
+/** BR-05-08, BR-05-10: what an API client may send as a role or sender field key. */
 export function isRoleKey(value: string): boolean {
   return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 50;
 }

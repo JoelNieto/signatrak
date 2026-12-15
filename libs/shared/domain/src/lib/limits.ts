@@ -71,6 +71,15 @@ export const LIMITS = {
   maxTemplateNameLength: 120,
   maxTemplateDescriptionLength: 500,
   maxRoleNameLength: 60,
+  /** FR-05-051 */
+  maxSenderFieldLabelLength: 60,
+  maxSenderTextLength: 1000,
+  maxSenderNumberDecimals: 4,
+  minDropdownOptions: 2,
+  maxDropdownOptions: 20,
+  maxDropdownOptionLength: 100,
+  /** BR-05-10 */
+  maxSenderFieldKeys: 100,
   /* FRD-07: notifications */
   /** FR-07-030: larger sealed PDFs go as a link instead of an attachment. */
   completedCopyAttachmentMaxBytes: 10 * 1024 * 1024,

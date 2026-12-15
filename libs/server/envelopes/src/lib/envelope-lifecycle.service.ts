@@ -10,7 +10,10 @@ import {
   type Database,
   type DocumentRow,
   type EnvelopeRow,
-  type FieldRow,
+  type SenderFieldRow,
+  type SignerFieldRow,
+  senderFieldsOf,
+  signerFieldsOf,
   type RecipientRow,
   type Transaction,
 } from '@signatrak/server/db';
@@ -105,7 +108,7 @@ export class EnvelopeLifecycleService implements RoutingTurns {
         if (envelope.sendIdempotencyKey === key) return { envelope, notified: 0 };
         throw new StateConflict('envelopeNotDraft', { status: envelope.status, action: 'send' });
       }
-      const { issues, docs } = await this.checkSendable(tx, envelope);
+      const { issues, docs, senderValues } = await this.checkSendable(tx, envelope);
       if (issues.length > 0) throw new RuleViolation('cannotSend', { issues });
 
       const now = new Date();
@@ -164,6 +167,8 @@ export class EnvelopeLifecycleService implements RoutingTurns {
             routingOrder: r.routingOrder,
             verificationMethod: r.verificationMethod,
           })),
+          // FRD-05 amendment: the trail shows what the sender filled.
+          ...(senderValues.length > 0 ? { senderFields: senderValues } : {}),
         },
       });
       const notified = await this.startTurn(tx, sent, people, outbox);
@@ -465,7 +470,13 @@ export class EnvelopeLifecycleService implements RoutingTurns {
         this.recipientsOf(tx, envelopeId),
         tx.select().from(fields).where(eq(fields.envelopeId, envelopeId)),
       ]);
-      return { envelope, docs, people, placed };
+      return {
+        envelope,
+        docs,
+        people,
+        placed: signerFieldsOf(placed),
+        senderPlaced: senderFieldsOf(placed),
+      };
     });
 
     const docIds = new Map(source.docs.map((d) => [d.id, randomUUID()]));
@@ -492,7 +503,8 @@ export class EnvelopeLifecycleService implements RoutingTurns {
       envelope: EnvelopeRow;
       docs: DocumentRow[];
       people: RecipientRow[];
-      placed: FieldRow[];
+      placed: SignerFieldRow[];
+      senderPlaced: SenderFieldRow[];
     },
     docIds: Map<string, string>,
   ): Promise<EnvelopeRow> {
@@ -572,6 +584,16 @@ export class EnvelopeLifecycleService implements RoutingTurns {
         })),
       );
     }
+    // Sender fields come with their values, which stay editable in the new draft.
+    if (source.senderPlaced.length > 0) {
+      await tx.insert(fields).values(
+        source.senderPlaced.map((f) => ({
+          ...omitFieldMeta(f),
+          envelopeId: copy.id,
+          documentId: docIds.get(f.documentId) as string,
+        })),
+      );
+    }
     return copy;
   }
 
@@ -584,19 +606,36 @@ export class EnvelopeLifecycleService implements RoutingTurns {
         .orderBy(asc(documents.order)),
       this.recipientsOf(tx, envelope.id),
       tx
-        .select({ recipientId: fields.recipientId, type: fields.type })
+        .select()
         .from(fields)
-        .where(eq(fields.envelopeId, envelope.id)),
+        .where(eq(fields.envelopeId, envelope.id))
+        .orderBy(asc(fields.createdAt)),
     ]);
+    // In reading order (document, page, top to bottom), so the trail lists them as the pages do.
+    const docOrder = new Map(docs.map((d, i) => [d.id, i]));
+    const senderPlaced = senderFieldsOf(placed).sort(
+      (a, b) =>
+        (docOrder.get(a.documentId) ?? 0) - (docOrder.get(b.documentId) ?? 0) ||
+        a.page - b.page ||
+        a.y - b.y ||
+        a.x - b.x,
+    );
     const issues: SendIssue[] = validateForSend({
       documents: docs,
       recipients: people,
-      fields: placed,
+      fields: signerFieldsOf(placed),
       expiryDays: envelope.expiryDays,
       message: envelope.message,
+      senderFields: senderPlaced,
     });
     if (docs.some((d) => !d.pages || !d.contentHash)) issues.push({ code: 'documentsProcessing' });
-    return { issues, docs };
+    // One entry per key: placements of a key share the value (FR-05-052).
+    const senderValues = [
+      ...new Map(
+        senderPlaced.map((f) => [f.key, { key: f.key, label: f.label, value: f.value }]),
+      ).values(),
+    ];
+    return { issues, docs, senderValues };
   }
 
   private async updateDerivedStatus(
@@ -651,4 +690,17 @@ export class EnvelopeLifecycleService implements RoutingTurns {
   ): Promise<T> {
     return this.db.transaction(queueingNotifications(this.notifier, outbox, work));
   }
+}
+
+/** A field row's columns for a copy in another envelope: new id, timestamps and signing state. */
+function omitFieldMeta(f: SenderFieldRow) {
+  const {
+    id: _id,
+    createdAt: _c,
+    updatedAt: _u,
+    filledAt: _f,
+    adoptedSignatureId: _a,
+    ...rest
+  } = f;
+  return rest;
 }

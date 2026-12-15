@@ -20,7 +20,7 @@ import {
 } from '@signatrak/server/envelopes';
 import { AuditService } from '@signatrak/server/audit';
 import { allowedSenderActions, LIMITS } from '@signatrak/shared/domain';
-import type { EnvelopeRow } from '@signatrak/server/db';
+import { senderFieldsOf, signerFieldsOf, type EnvelopeRow } from '@signatrak/server/db';
 import type { GqlContext } from '../common/gql-context';
 import {
   AuditEventModel,
@@ -30,6 +30,7 @@ import {
   EnvelopeCountsModel,
   EnvelopePageModel,
   FieldModel,
+  SenderFieldModel,
   EnvelopeListChangeModel,
   RecipientModel,
   RecipientSuggestionModel,
@@ -203,12 +204,25 @@ export class EnvelopesResolver {
     return ctx.loaders(this.service, actor).recipientsByEnvelope.load(envelope.id);
   }
 
-  @ResolveField(() => [FieldModel], { complexity: 20 })
-  fields(
+  @ResolveField(() => [FieldModel], { complexity: 20, description: 'Fields signers fill' })
+  async fields(
     @Parent() envelope: EnvelopeRow,
     @CurrentActor() actor: Actor,
     @Context() ctx: GqlContext,
   ) {
-    return ctx.loaders(this.service, actor).fieldsByEnvelope.load(envelope.id);
+    return signerFieldsOf(
+      await ctx.loaders(this.service, actor).fieldsByEnvelope.load(envelope.id),
+    );
+  }
+
+  @ResolveField(() => [SenderFieldModel], { complexity: 20, description: 'FR-05-050' })
+  async senderFields(
+    @Parent() envelope: EnvelopeRow,
+    @CurrentActor() actor: Actor,
+    @Context() ctx: GqlContext,
+  ) {
+    return senderFieldsOf(
+      await ctx.loaders(this.service, actor).fieldsByEnvelope.load(envelope.id),
+    );
   }
 }

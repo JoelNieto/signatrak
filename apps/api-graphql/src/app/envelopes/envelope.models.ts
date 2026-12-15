@@ -5,11 +5,13 @@ import {
   RECIPIENT_DELIVERY_STATUSES,
   RECIPIENT_STATUSES,
   RECIPIENT_TYPES,
+  SENDER_FIELD_TYPES,
   VERIFICATION_METHODS,
   type EnvelopeStatus,
   type FieldType,
   type RecipientStatus,
   type RecipientType,
+  type SenderFieldType,
   type VerificationMethod,
 } from '@signatrak/shared/domain';
 import { QUICK_FILTERS, SEALED_PARTS, type QuickFilter } from '@signatrak/server/envelopes';
@@ -30,6 +32,7 @@ export const RecipientDeliveryStatusEnum = asEnum(RECIPIENT_DELIVERY_STATUSES);
 export const RecipientTypeEnum = asEnum(RECIPIENT_TYPES);
 export const VerificationMethodEnum = asEnum(VERIFICATION_METHODS);
 export const FieldTypeEnum = asEnum(FIELD_TYPES);
+export const SenderFieldTypeEnum = asEnum(SENDER_FIELD_TYPES);
 export const QuickFilterEnum = asEnum(QUICK_FILTERS);
 export const SenderActionEnum = asEnum(SENDER_ACTIONS);
 export const SealingStatusEnum = asEnum(['notApplicable', 'sealing', 'sealed', 'failed'] as const);
@@ -44,6 +47,10 @@ registerEnumType(RecipientDeliveryStatusEnum, {
 registerEnumType(RecipientTypeEnum, { name: 'RecipientType' });
 registerEnumType(VerificationMethodEnum, { name: 'VerificationMethod' });
 registerEnumType(FieldTypeEnum, { name: 'FieldType' });
+registerEnumType(SenderFieldTypeEnum, {
+  name: 'SenderFieldType',
+  description: 'FR-05-050: Texto, Fecha, Número or Lista',
+});
 registerEnumType(QuickFilterEnum, { name: 'EnvelopeQuickFilter' });
 registerEnumType(SenderActionEnum, { name: 'SenderAction' });
 registerEnumType(SealingStatusEnum, { name: 'SealingStatus' });
@@ -105,6 +112,38 @@ export class FieldModel {
   @Field(() => String, { nullable: true }) label!: string | null;
   @Field(() => String, { nullable: true }) placeholder!: string | null;
   @Field(() => Int, { nullable: true }) maxLength!: number | null;
+}
+
+@ObjectType('SenderField', {
+  description:
+    'FR-05-050..052: a value the sender fills before sending. Placements with the same key share the value and settings.',
+})
+export class SenderFieldModel {
+  @Field(() => ID) id!: string;
+  @Field(() => ID) documentId!: string;
+  @Field(() => String, { description: 'FR-05-052: stable across label renames' }) key!: string;
+  @Field(() => SenderFieldTypeEnum) type!: SenderFieldType;
+  @Field(() => Int) page!: number;
+  @Field(() => Float) x!: number;
+  @Field(() => Float) y!: number;
+  @Field(() => Float) width!: number;
+  @Field(() => Float) height!: number;
+  @Field(() => Boolean) required!: boolean;
+  @Field(() => String) label!: string;
+  @Field(() => String, { nullable: true }) placeholder!: string | null;
+  @Field(() => Int, { nullable: true }) maxLength!: number | null;
+  @Field(() => Boolean) multiline!: boolean;
+  @Field(() => Float, { nullable: true }) minValue!: number | null;
+  @Field(() => Float, { nullable: true }) maxValue!: number | null;
+  @Field(() => Int, { nullable: true }) decimals!: number | null;
+  @Field(() => [String], { nullable: true }) options!: string[] | null;
+  @Field(() => String, { nullable: true }) defaultValue!: string | null;
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "Canonical form: Número with '.' and its decimals, Fecha as YYYY-MM-DD. Always null on a template.",
+  })
+  value!: string | null;
 }
 
 @ObjectType('Envelope')
@@ -174,6 +213,10 @@ export class SendIssueModel {
   @Field(() => String, { nullable: true }) email?: string;
   @Field(() => Int, { nullable: true }) min?: number;
   @Field(() => Int, { nullable: true }) max?: number;
+  @Field(() => String, { nullable: true, description: 'senderFieldMissing: the sender field key' })
+  key?: string;
+  @Field(() => String, { nullable: true, description: 'senderFieldMissing: its label' })
+  campo?: string;
 }
 
 @ObjectType('AuditEvent', { description: 'One entry of the envelope audit trail (XR-05)' })
@@ -262,6 +305,39 @@ export class CorrectRecipientInput {
   @Field(() => String, { nullable: true }) name?: string;
   @Field(() => String, { nullable: true }) email?: string;
   @Field(() => String, { nullable: true }) phone?: string | null;
+}
+
+@InputType({ description: 'FR-05-050..052: one placement of a sender field' })
+export class SenderFieldInput {
+  @Field(() => ID, { nullable: true, description: 'Omit to create a field' }) id?: string;
+  @Field(() => ID) documentId!: string;
+  @Field(() => String, {
+    nullable: true,
+    description: 'An existing key places that value again; omit for a new key from the label',
+  })
+  key?: string | null;
+  @Field(() => SenderFieldTypeEnum) type!: SenderFieldType;
+  @Field(() => Int) page!: number;
+  @Field(() => Float) x!: number;
+  @Field(() => Float) y!: number;
+  @Field(() => Float) width!: number;
+  @Field(() => Float) height!: number;
+  @Field(() => String) label!: string;
+  @Field(() => Boolean, { nullable: true }) required?: boolean;
+  @Field(() => String, { nullable: true }) placeholder?: string | null;
+  @Field(() => Int, { nullable: true }) maxLength?: number | null;
+  @Field(() => Boolean, { nullable: true }) multiline?: boolean | null;
+  @Field(() => Float, { nullable: true }) minValue?: number | null;
+  @Field(() => Float, { nullable: true }) maxValue?: number | null;
+  @Field(() => Int, { nullable: true }) decimals?: number | null;
+  @Field(() => [String], { nullable: true }) options?: string[] | null;
+  @Field(() => String, { nullable: true }) defaultValue?: string | null;
+}
+
+@InputType({ description: 'FR-05-059: a sender value by key; blank clears it' })
+export class SenderValueInput {
+  @Field(() => String) key!: string;
+  @Field(() => String, { nullable: true }) value!: string | null;
 }
 
 @InputType()

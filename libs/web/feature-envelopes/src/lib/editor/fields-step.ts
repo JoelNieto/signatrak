@@ -56,6 +56,10 @@ const TYPE_ICONS: Record<FieldType, IconName> = {
   date_signed: 'calendar',
   text: 'textbox',
   checkbox: 'checkbox',
+  // Sender fields (FR-05-050); placed from their own palette in a later change.
+  date: 'calendar',
+  number: 'type',
+  dropdown: 'chevron-down',
 };
 
 interface Gesture {

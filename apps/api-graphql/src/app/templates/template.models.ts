@@ -4,6 +4,8 @@ import {
   FieldTypeEnum,
   PageSizeModel,
   RecipientTypeEnum,
+  SenderFieldModel,
+  SenderValueInput,
   VerificationMethodEnum,
 } from '../envelopes/envelope.models';
 
@@ -96,6 +98,7 @@ export class TemplateDetailModel extends TemplateModel {
   @Field(() => [TemplateDocumentModel]) documents!: TemplateDocumentModel[];
   @Field(() => [TemplateRoleModel]) roles!: TemplateRoleModel[];
   @Field(() => [TemplateFieldModel]) fields!: TemplateFieldModel[];
+  @Field(() => [SenderFieldModel], { description: 'FR-05-050' }) senderFields!: SenderFieldModel[];
 }
 
 @ObjectType('DroppedRole')
@@ -186,4 +189,9 @@ export class RoleFillInput {
 export class UseTemplateInput {
   @Field(() => [RoleFillInput]) fills!: RoleFillInput[];
   @Field(() => Boolean, { nullable: true, description: 'BR-03-05' }) confirmSignerAndCopy?: boolean;
+  @Field(() => [SenderValueInput], {
+    nullable: true,
+    description: 'FR-05-053, FR-05-059: sender values by key; a key left out takes its default',
+  })
+  fields?: SenderValueInput[];
 }

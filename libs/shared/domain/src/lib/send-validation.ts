@@ -13,6 +13,13 @@ export interface DraftForSend {
   fields: readonly { recipientId: string; type: FieldType }[];
   expiryDays: number;
   message?: string | null;
+  /** FR-05-054: one entry per sender field placement; placements of a key share the value. */
+  senderFields?: readonly {
+    key: string;
+    label: string | null;
+    required: boolean;
+    value: string | null;
+  }[];
 }
 
 /** Issue codes map to i18n keys under `send.*`. */
@@ -26,6 +33,8 @@ export type SendIssue =
   | { code: 'missingSignature'; recipientId: string; nombre: string }
   | { code: 'invalidExpiry'; min: number; max: number }
   | { code: 'messageTooLong'; max: number }
+  /** FR-05-054: a required sender value is still empty. */
+  | { code: 'senderFieldMissing'; key: string; campo: string }
   /** A document is still being processed (FR-03-003); added by the server. */
   | { code: 'documentsProcessing' };
 
@@ -81,6 +90,13 @@ export function validateForSend(draft: DraftForSend): SendIssue[] {
   }
   if ((draft.message?.length ?? 0) > LIMITS.maxMessageLength) {
     issues.push({ code: 'messageTooLong', max: LIMITS.maxMessageLength });
+  }
+
+  const reported = new Set<string>();
+  for (const f of draft.senderFields ?? []) {
+    if (!f.required || (f.value ?? '').trim() !== '' || reported.has(f.key)) continue;
+    reported.add(f.key);
+    issues.push({ code: 'senderFieldMissing', key: f.key, campo: f.label ?? f.key });
   }
 
   return issues;

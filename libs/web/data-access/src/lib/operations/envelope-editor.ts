@@ -45,6 +45,8 @@ const EnvelopeWorkspaceQuery = graphql(`
         email
         min
         max
+        key
+        campo
       }
       documents {
         id

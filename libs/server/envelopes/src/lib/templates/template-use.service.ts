@@ -29,6 +29,7 @@ import {
 } from '@signatrak/shared/domain';
 import { DocumentsService } from '../documents.service';
 import { checkDuplicates, normalizeRecipient, type CleanRecipient } from '../draft-editor.service';
+import { readSenderValues, type SenderValueInput } from '../sender-fields';
 import { loadTemplate, recordTemplateEvent } from './template-access';
 import { TemplatesService } from './templates.service';
 
@@ -44,6 +45,11 @@ export interface UseTemplateInput {
   fills: RoleFill[];
   /** BR-03-05: the sender confirmed the same person is both Firmante and Copia. */
   confirmSignerAndCopy?: boolean;
+  /**
+   * FR-05-053, FR-05-059: sender values by key. A key left out takes its
+   * default; required ones may stay empty until send (FR-05-054).
+   */
+  fields?: readonly SenderValueInput[];
 }
 
 export interface DroppedRole {
@@ -85,6 +91,8 @@ export class TemplateUseService {
       throw new RuleViolation('templateIncomplete', { gaps: source.gaps });
 
     const people = this.fillRoles(source.roles, input);
+    // BR-05-11: checked before anything is copied, naming the key.
+    const given = readSenderValues(input.fields ?? [], source.senderFields);
     const kept = new Set(people.map((p) => p.role.id));
     const droppedRoles: DroppedRole[] = source.roles
       .filter((r) => !kept.has(r.id))
@@ -189,6 +197,36 @@ export class TemplateUseService {
               label: f.label,
               placeholder: f.placeholder,
               maxLength: f.maxLength,
+            })),
+          );
+        }
+
+        if (source.senderFields.length > 0) {
+          await tx.insert(fields).values(
+            source.senderFields.map((f) => ({
+              organizationId: actor.organizationId,
+              envelopeId: row.id,
+              documentId: docIds.get(f.documentId) as string,
+              filledBy: 'sender' as const,
+              recipientId: null,
+              key: f.key,
+              type: f.type,
+              page: f.page,
+              x: f.x,
+              y: f.y,
+              width: f.width,
+              height: f.height,
+              required: f.required,
+              label: f.label,
+              placeholder: f.placeholder,
+              maxLength: f.maxLength,
+              multiline: f.multiline,
+              minValue: f.minValue,
+              maxValue: f.maxValue,
+              decimals: f.decimals,
+              options: f.options,
+              defaultValue: f.defaultValue,
+              value: given.has(f.key) ? (given.get(f.key) ?? null) : f.defaultValue,
             })),
           );
         }

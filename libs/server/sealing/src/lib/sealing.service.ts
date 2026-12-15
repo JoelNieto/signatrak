@@ -42,10 +42,12 @@ import {
 } from '@signatrak/server/pdf';
 import {
   afterSealFailure,
+  formatSenderValue,
   maskEmail,
   maskPhone,
   verificationCodeFrom,
   type SealFailureReason,
+  type SenderFieldType,
 } from '@signatrak/shared/domain';
 import { translate } from '@signatrak/shared/i18n';
 import { SealKeys } from './seal-keys.provider';
@@ -258,6 +260,20 @@ export class SealingService {
           if ((f.type === 'signature' || f.type === 'initials') && f.adoptedSignatureId) {
             const png = images.get(f.adoptedSignatureId);
             return png ? { ...box, kind: 'image', png } : null;
+          }
+          // FR-05-057: sender values as printed: Fecha dd/mm/aaaa, Número with es-PA separators.
+          if (f.filledBy === 'sender') {
+            return f.value
+              ? {
+                  ...box,
+                  kind: 'text',
+                  text: formatSenderValue(
+                    { type: f.type as SenderFieldType, decimals: f.decimals },
+                    f.value,
+                  ),
+                  multiline: f.multiline,
+                }
+              : null;
           }
           if (f.type === 'checkbox') return f.value === 'true' ? { ...box, kind: 'check' } : null;
           return f.value ? { ...box, kind: 'text', text: f.value } : null;

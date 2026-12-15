@@ -38,6 +38,8 @@ const ISSUE_STEP: Record<string, Step> = {
   missingSignature: 'campos',
   invalidExpiry: 'revisar',
   messageTooLong: 'revisar',
+  // FR-05-054: sender values are filled in Revisar y enviar.
+  senderFieldMissing: 'revisar',
 };
 
 /** Where a link from the review goes: a step, and in Campos a page and a signer. */
@@ -347,7 +349,7 @@ export class ReviewStep {
 
   protected issueText(issue: Workspace['sendIssues'][number]): string {
     const params: MessageParams = {};
-    for (const k of ['nombre', 'email', 'min', 'max'] as const) {
+    for (const k of ['nombre', 'email', 'min', 'max', 'campo'] as const) {
       const v = issue[k];
       if (v !== null && v !== undefined) params[k] = v;
     }
