@@ -205,7 +205,8 @@ export interface ReviewLink {
                 <li>
                   {{ d.name }} ·
                   <span class="text-ink-muted">{{
-                    'documents.pages' | t: { n: d.pageCount ?? 0 }
+                    (d.pageCount === 1 ? 'documents.pagesOne' : 'documents.pages')
+                      | t: { n: d.pageCount ?? 0 }
                   }}</span>
                 </li>
               }

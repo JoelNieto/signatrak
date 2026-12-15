@@ -118,7 +118,14 @@ const STEP_LABELS: Record<Step, MessageKey> = {
           <div [attr.data-step-direction]="direction()">
             @switch (current()) {
               @case ('documentos') {
-                <st-documents-step data-step-panel class="block" [envelope]="env" />
+                <st-documents-step
+                  data-step-panel
+                  class="block"
+                  [envelope]="env"
+                  (openPage)="
+                    go('campos', { documento: $event.documentId, pagina: '' + $event.page })
+                  "
+                />
               }
               @case ('destinatarios') {
                 <st-recipients-step data-step-panel class="block" [envelope]="env" />
