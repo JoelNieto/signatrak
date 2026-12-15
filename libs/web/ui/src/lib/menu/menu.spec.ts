@@ -16,6 +16,18 @@ import { MenuComponent, MenuItemDirective, MenuTriggerDirective } from './menu';
 })
 class Host {}
 
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MenuComponent, MenuItemDirective, MenuTriggerDirective],
+  template: `
+    <st-menu label="Fila" fixed>
+      <button stMenuTrigger type="button">Abrir</button>
+      <button stMenuItem type="button">Uno</button>
+    </st-menu>
+  `,
+})
+class FixedHost {}
+
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 describe('st-menu', () => {
@@ -63,5 +75,34 @@ describe('st-menu', () => {
     items[1].click();
     await render();
     expect(panel.hidden).toBe(true);
+  });
+
+  it('fixed: sits against the viewport under the trigger, above it near the bottom, and closes on scroll', async () => {
+    const fixture = TestBed.createComponent(FixedHost);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const trigger = root.querySelector('[stMenuTrigger]') as HTMLButtonElement;
+    const panel = root.querySelector('[role="menu"]') as HTMLElement;
+    const at = (top: number) =>
+      (trigger.getBoundingClientRect = () =>
+        ({ top, bottom: top + 36, left: 0, right: innerWidth - 20 }) as DOMRect);
+
+    at(100);
+    trigger.click();
+    fixture.detectChanges();
+    expect(panel.className).toContain('fixed');
+    expect(panel.style.top).toBe('140px');
+    expect(panel.style.right).toBe('20px');
+
+    dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    expect(panel.hidden).toBe(true);
+
+    at(innerHeight - 50);
+    trigger.click();
+    fixture.detectChanges();
+    expect(panel.style.top).toBe('');
+    expect(panel.style.bottom).toBe('54px');
   });
 });

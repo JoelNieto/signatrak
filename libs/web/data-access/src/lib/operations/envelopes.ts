@@ -5,7 +5,7 @@ import type { EnvelopeFilterInput } from '../gql/graphql';
 import { GraphqlClient } from '../graphql-client';
 import { queryKeys } from '../query-keys';
 
-export const ENVELOPE_LIST_PAGE_SIZE = 25;
+export const ENVELOPE_LIST_PAGE_SIZE = 10;
 
 const EnvelopeListQuery = graphql(`
   query EnvelopeList($filter: EnvelopeFilterInput, $page: Int!, $pageSize: Int!) {
@@ -20,6 +20,7 @@ const EnvelopeListQuery = graphql(`
         senderId
         lastActivityAt
         canSign
+        allowedActions
         recipients {
           id
           name

@@ -514,6 +514,7 @@ export class EnvelopeDetailPage {
   private readonly signing = inject(MemberSigning);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
+  private readonly toasts = inject(ToastService);
 
   protected readonly sealedParts = [
     { part: 'documents', label: 'seal.download.documents' },
@@ -560,12 +561,11 @@ export class EnvelopeDetailPage {
     // The command palette offers the last envelopes opened.
     trackRecentEnvelope(this.envelope);
     // Confirmations ("Enviamos el sobre…", "Extendimos…") show as a toast (navigation audit, motion).
-    const toasts = inject(ToastService);
     effect(() => {
       const text = this.notice();
       if (!text) return;
       untracked(() => {
-        toasts.show(text);
+        this.toasts.show(text);
         this.notice.set(null);
       });
     });
@@ -744,6 +744,8 @@ export class EnvelopeDetailPage {
   protected async deleteDraft(): Promise<void> {
     await this.run(async () => {
       await this.commands.deleteDraft(this.id());
+      // A toast, not the notice: this page is gone once Inicio opens.
+      this.toasts.show(translate('detail.deleted'));
       await this.router.navigate(['/']);
     });
   }
