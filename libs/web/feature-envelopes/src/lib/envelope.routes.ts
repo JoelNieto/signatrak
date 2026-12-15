@@ -12,7 +12,7 @@ export const envelopeRoutes: Routes = [
     path: 'sobres/:id/editar',
     title: 'title.editor',
     // The editor works without the sidebar; Cerrar returns to the list.
-    data: { shell: 'focus', closeTo: '/' },
+    data: { shell: 'focus' },
     loadComponent: () => import('./editor/envelope-editor.page').then((m) => m.EnvelopeEditorPage),
   },
   // FRD-05
@@ -24,7 +24,7 @@ export const envelopeRoutes: Routes = [
   {
     path: 'plantillas/:id/editar',
     title: 'title.templateEditor',
-    data: { shell: 'focus', closeTo: '/plantillas' },
+    data: { shell: 'focus' },
     loadComponent: () =>
       import('./templates/template-editor.page').then((m) => m.TemplateEditorPage),
   },

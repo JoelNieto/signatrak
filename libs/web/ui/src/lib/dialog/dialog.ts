@@ -16,6 +16,8 @@ import {
 @Component({
   selector: 'st-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // No box of its own: a closed dialog takes no gap in a flex column, an open one is in the top layer.
+  host: { class: 'contents' },
   template: `
     <dialog
       #dialog

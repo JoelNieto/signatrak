@@ -27,10 +27,8 @@ import { Sidebar } from './sidebar';
 
 /** Route data read by the shell. */
 export interface ShellRouteData {
-  /** `focus`: the editors take the whole window, with only a Cerrar bar. */
+  /** `focus`: the editors take the whole window and draw their own bar, Cerrar included. */
   shell?: 'focus';
-  /** Where Cerrar goes in focus mode. */
-  closeTo?: string;
 }
 
 function deepest(snapshot: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
@@ -70,28 +68,8 @@ function deepest(snapshot: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
         <st-sidebar />
       }
       <div class="flex min-w-0 flex-1 flex-col">
-        @if (focus()) {
-          <header
-            class="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-3 border-b border-line bg-surface-raised px-3"
-            style="view-transition-name: st-focus-bar"
-            data-focus-bar
-          >
-            <a
-              [routerLink]="closeTo()"
-              class="flex h-9 items-center gap-2 rounded-md px-2 text-label text-ink-muted focus-ring hover:bg-surface-sunken hover:text-ink"
-              data-close-focus
-            >
-              <st-icon name="x" />
-              {{ 'shell.closeEditor' | t }}
-            </a>
-            <img
-              src="/logos/signatrak-mark-color.svg"
-              alt=""
-              height="24"
-              class="ml-auto h-6 w-auto"
-            />
-          </header>
-        } @else if (layout.mode() === 'phone') {
+        <!-- Focus mode: the editor draws its own bar (Cerrar, name, steps). -->
+        @if (!focus() && layout.mode() === 'phone') {
           <st-phone-bar />
         }
         <main
@@ -121,7 +99,6 @@ export class SenderShell {
 
   private readonly data = signal<ShellRouteData>({});
   protected readonly focus = computed(() => this.data().shell === 'focus');
-  protected readonly closeTo = computed(() => this.data().closeTo ?? '/');
 
   constructor() {
     // FR-03-060: lists and sidebar counts follow changes made anywhere in the organization.

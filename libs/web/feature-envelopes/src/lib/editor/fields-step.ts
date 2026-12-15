@@ -314,7 +314,7 @@ interface Gesture {
         <div class="flex min-h-0">
           @if (railOpen() && pages().length > 0) {
             <st-page-navigator
-              class="max-h-[calc(100vh-14rem)] w-36 shrink-0 overflow-y-auto border-r border-line bg-surface"
+              class="max-h-[calc(100dvh-10rem)] w-36 shrink-0 overflow-y-auto border-r border-line bg-surface"
               [pages]="pages()"
               [fields]="fields()"
               [colours]="colours()"
@@ -325,7 +325,7 @@ interface Gesture {
           <!-- The pages scroll inside the workspace, so the palette and the selected field stay in view. -->
           <div
             #scroller
-            class="relative flex max-h-[calc(100vh-14rem)] min-h-[32rem] min-w-0 flex-1 flex-col items-center gap-8 overflow-auto p-6"
+            class="relative flex max-h-[calc(100dvh-10rem)] min-h-[32rem] min-w-0 flex-1 flex-col items-center gap-8 overflow-auto p-6"
             (scroll)="onScroll()"
           >
             @for (doc of envelope().documents; track doc.id) {
