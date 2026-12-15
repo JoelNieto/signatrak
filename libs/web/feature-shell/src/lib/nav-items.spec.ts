@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentNavId, navSections } from './nav-items';
+import { currentNavId, envelopeViewItems, navSections } from './nav-items';
 import { shellModeFor } from './shell-layout';
 import { pageTitle } from './title-strategy';
 import { initials } from './active-organization';
@@ -8,19 +8,17 @@ const ids = (role: Parameters<typeof navSections>[0]) =>
   navSections(role).flatMap((s) => s.items.map((i) => i.id));
 
 describe('navSections', () => {
-  it('lists every envelope view with its count, then Plantillas (FR-03-061, FR-05)', () => {
+  it('one Sobres entry, counting what waits for my signature, then Plantillas (FR-03-061)', () => {
     const [envelopes] = navSections('member');
-    expect(envelopes.items.map((i) => [i.id, i.countKey ?? null])).toEqual([
-      ['all', 'all'],
-      ['needsMySignature', 'needsMySignature'],
-      ['waitingForOthers', 'waitingForOthers'],
-      ['drafts', 'drafts'],
-      ['completed', 'completed'],
-      ['expiredOrDeclined', 'expiredOrDeclined'],
-      ['templates', null],
-    ]);
-    expect(envelopes.items[1].queryParams).toEqual({ vista: 'requieren-mi-firma' });
-    expect(envelopes.items[1].urgent).toBe(true);
+    expect(envelopes.label).toBeNull();
+    expect(envelopes.items.map((i) => i.id)).toEqual(['envelopes', 'templates']);
+    expect(envelopes.items[0]).toMatchObject({
+      label: 'envelopes.title',
+      path: '/',
+      countKey: 'needsMySignature',
+      urgent: true,
+    });
+    expect(envelopes.items[0].queryParams).toBeUndefined();
   });
 
   it('FR-02: Configuración y marca only for the Owner and Admins', () => {
@@ -32,15 +30,26 @@ describe('navSections', () => {
   });
 });
 
+describe('envelopeViewItems', () => {
+  it('FR-03-061: every view, by its ?vista= address, for the command palette', () => {
+    const views = envelopeViewItems();
+    expect(views.map((v) => [v.id, v.queryParams?.['vista']])).toEqual([
+      ['needsMySignature', 'requieren-mi-firma'],
+      ['waitingForOthers', 'esperando-a-otros'],
+      ['drafts', 'borradores'],
+      ['completed', 'completados'],
+      ['expiredOrDeclined', 'vencidos-o-rechazados'],
+    ]);
+  });
+});
+
 describe('currentNavId', () => {
   it('marks exactly one destination for each address', () => {
-    expect(currentNavId('/', null)).toBe('all');
-    expect(currentNavId('/', 'borradores')).toBe('drafts');
-    expect(currentNavId('/', 'no-existe')).toBe('all');
-    expect(currentNavId('/plantillas', null)).toBe('templates');
-    expect(currentNavId('/organizacion/marca', null)).toBe('settings');
-    expect(currentNavId('/sobres/abc', null)).toBeNull();
-    expect(currentNavId('/perfil', null)).toBeNull();
+    expect(currentNavId('/')).toBe('envelopes');
+    expect(currentNavId('/sobres/abc')).toBe('envelopes');
+    expect(currentNavId('/plantillas')).toBe('templates');
+    expect(currentNavId('/organizacion/marca')).toBe('settings');
+    expect(currentNavId('/perfil')).toBeNull();
   });
 });
 

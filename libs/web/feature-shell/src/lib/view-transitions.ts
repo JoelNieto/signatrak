@@ -2,24 +2,26 @@ import { inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { Router, type ActivatedRouteSnapshot, type ViewTransitionInfo } from '@angular/router';
 
-/** The address without its fragment: path segments of every level, then the query. */
-export function viewKey(snapshot: ActivatedRouteSnapshot): string {
+/** The page an address shows: the path segments of every level, without query or fragment. */
+export function pageKey(snapshot: ActivatedRouteSnapshot): string {
   const parts: string[] = [];
   for (let r: ActivatedRouteSnapshot | null = snapshot; r; r = r.firstChild) {
     parts.push(r.url.map((u) => u.path).join('/'));
   }
-  return `${parts.filter(Boolean).join('/')}?${JSON.stringify(snapshot.queryParams)}`;
+  return parts.filter(Boolean).join('/');
 }
 
 /**
  * Router view transitions (navigation audit, motion): marks Back so the page
- * settles from above (motion.css), and skips the animation when only the
- * fragment changes (account menu anchors on Mi perfil).
+ * settles from above (motion.css). The cross-fade is for going to another
+ * page; when only the query or fragment changes (the Sobres view tabs, the
+ * editor's ?paso=, Mi perfil anchors) the page updates in place, and any
+ * motion is the page's own (e.g. the step slide).
  */
 export function onShellViewTransition({ transition, from, to }: ViewTransitionInfo): void {
   const router = inject(Router);
   const root = inject(DOCUMENT).documentElement;
-  if (viewKey(from) === viewKey(to)) {
+  if (pageKey(from) === pageKey(to)) {
     transition.skipTransition();
     return;
   }

@@ -1,5 +1,7 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
+  ElementRef,
   Component,
   computed,
   effect,
@@ -8,6 +10,7 @@ import {
   linkedSignal,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { injectQuery } from '@tanstack/angular-query';
@@ -17,8 +20,8 @@ import {
   EnvelopeQueries,
   ENVELOPE_LIST_PAGE_SIZE,
   MemberSigning,
+  ENVELOPE_VIEWS,
   quickFilterForView,
-  viewForQuickFilter,
   type EnvelopeQuickFilter,
 } from '@signatrak/web/data-access';
 import {
@@ -33,12 +36,32 @@ import {
 import { formatDateTime, translate, type MessageKey } from '@signatrak/shared/i18n';
 import { envelopeMorphName } from '../motion/morph';
 
-const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
-  { value: 'needsMySignature', label: 'envelopes.filter.needsMySignature' },
-  { value: 'waitingForOthers', label: 'envelopes.filter.waitingForOthers' },
-  { value: 'completed', label: 'envelopes.filter.completed' },
-  { value: 'drafts', label: 'envelopes.filter.drafts' },
-  { value: 'expiredOrDeclined', label: 'envelopes.filter.expiredOrDeclined' },
+const VIEW_LABELS: Record<EnvelopeQuickFilter, MessageKey> = {
+  needsMySignature: 'envelopes.filter.needsMySignature',
+  waitingForOthers: 'envelopes.filter.waitingForOthers',
+  drafts: 'envelopes.filter.drafts',
+  completed: 'envelopes.filter.completed',
+  expiredOrDeclined: 'envelopes.filter.expiredOrDeclined',
+};
+
+interface ViewTab {
+  /** null: Todos, the unfiltered list. */
+  slug: string | null;
+  quick: EnvelopeQuickFilter | null;
+  label: MessageKey;
+  /** The count asks something of this member. */
+  urgent: boolean;
+}
+
+/** FR-03-061: Todos, then each view in the order of ENVELOPE_VIEWS. */
+const VIEW_TABS: ViewTab[] = [
+  { slug: null, quick: null, label: 'envelopes.filter.all', urgent: false },
+  ...ENVELOPE_VIEWS.map((v) => ({
+    slug: v.slug,
+    quick: v.quick,
+    label: VIEW_LABELS[v.quick],
+    urgent: v.quick === 'needsMySignature',
+  })),
 ];
 
 /** Inicio / Sobres (FR-03-060..062). */
@@ -58,7 +81,7 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
   template: `
     <div class="page flex flex-col gap-8">
       <header class="flex flex-wrap items-center justify-between gap-4">
-        <h1 class="text-heading-lg" data-list-heading>{{ heading() | t }}</h1>
+        <h1 class="text-heading-lg" data-list-heading>{{ 'envelopes.title' | t }}</h1>
         <!--
           FR-05-034, audit N7: one "Nuevo sobre" split button (Subir documentos / Desde plantilla).
           From 768 px the sidebar carries it, so the page shows it on phones only.
@@ -109,6 +132,52 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
         </p>
       }
 
+      <!--
+        FR-03-061: the views as pill tabs. They are links (the view lives in ?vista=), so the
+        address can be shared and Back returns to the previous view.
+      -->
+      <nav
+        #viewTabs
+        class="-mx-4 -mt-4 overflow-x-auto px-4 sm:-mx-6 sm:px-6"
+        [attr.aria-label]="'envelopes.views' | t"
+        data-view-tabs
+      >
+        <ul class="flex w-max gap-2 py-1">
+          @for (tab of tabs; track tab.slug) {
+            <li>
+              <a
+                class="flex h-9 items-center gap-2 rounded-pill border px-3.5 text-label whitespace-nowrap focus-ring transition-colors duration-(--motion-fast)"
+                [class]="
+                  quick() === tab.quick
+                    ? 'border-brand bg-brand-subtle text-brand'
+                    : 'border-line bg-surface text-ink-muted hover:bg-surface-raised hover:text-ink'
+                "
+                routerLink="/"
+                [queryParams]="{ vista: tab.slug }"
+                [attr.aria-current]="quick() === tab.quick ? 'page' : null"
+                [attr.data-view]="tab.quick ?? 'all'"
+              >
+                {{ tab.label | t }}
+                @if (countOf(tab.quick); as n) {
+                  <span
+                    class="min-w-5 rounded-pill px-1.5 text-center text-caption"
+                    [class]="
+                      tab.urgent
+                        ? 'bg-brand text-on-brand'
+                        : quick() === tab.quick
+                          ? 'bg-surface text-brand'
+                          : 'bg-surface-sunken text-ink-muted'
+                    "
+                    data-view-count
+                    >{{ n > 999 ? '999+' : n }}</span
+                  >
+                }
+              </a>
+            </li>
+          }
+        </ul>
+      </nav>
+
       <div class="flex flex-col gap-4">
         <!-- Audit A3: label, search icon and a clear button. -->
         <div class="flex flex-col gap-1 sm:max-w-sm">
@@ -136,29 +205,6 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
               </button>
             }
           </div>
-        </div>
-
-        <!-- From 768 px the sidebar lists the views; the chips stay for phones. -->
-        <div
-          class="flex flex-wrap gap-2 md:hidden"
-          role="group"
-          [attr.aria-label]="'envelopes.title' | t"
-        >
-          @for (f of quickFilters; track f.value) {
-            <button
-              type="button"
-              class="h-9 rounded-pill border px-3 text-label focus-ring"
-              [class]="
-                quick() === f.value
-                  ? 'border-brand bg-brand-subtle text-brand'
-                  : 'border-line bg-surface text-ink-muted hover:bg-surface-raised'
-              "
-              [attr.aria-pressed]="quick() === f.value"
-              (click)="toggleQuick(f.value)"
-            >
-              {{ f.label | t }}
-            </button>
-          }
         </div>
       </div>
 
@@ -336,14 +382,11 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
   `,
 })
 export class EnvelopeListPage {
-  protected readonly quickFilters = QUICK_FILTERS;
+  protected readonly tabs = VIEW_TABS;
   protected readonly skeletonRows = [1, 2, 3];
-  /** `?vista=`: the sidebar's envelope views (FR-03-061). */
+  /** `?vista=`: the envelope view chosen in the tabs (FR-03-061). */
   readonly vista = input<string | undefined>();
   protected readonly quick = computed(() => quickFilterForView(this.vista()));
-  protected readonly heading = computed<MessageKey>(
-    () => QUICK_FILTERS.find((f) => f.value === this.quick())?.label ?? 'envelopes.title',
-  );
   /** Back to the first page whenever the view changes. */
   protected readonly page = linkedSignal({ source: this.quick, computation: () => 1 });
   protected readonly search = signal('');
@@ -368,11 +411,27 @@ export class EnvelopeListPage {
 
   protected readonly items = computed(() => this.envelopes.data()?.envelopes.items ?? []);
 
+  /** The same live counts the sidebar used to show, now on the tabs. */
+  private readonly counts = injectQuery(() => this.queries.counts());
+
+  protected countOf(quick: EnvelopeQuickFilter | null): number {
+    const counts = this.counts.data();
+    return counts ? counts[quick ?? 'all'] : 0;
+  }
+
   /** Rows whose status just changed under the member's eyes (live updates). */
   protected readonly flashing = signal<ReadonlySet<string>>(new Set());
   private readonly seen = new Map<string, string>();
 
+  private readonly viewTabs = viewChild<ElementRef<HTMLElement>>('viewTabs');
+
   constructor() {
+    // On narrow screens the tabs scroll sideways: keep the current one in sight.
+    afterRenderEffect(() => {
+      this.quick();
+      const current = this.viewTabs()?.nativeElement.querySelector('[aria-current="page"]');
+      current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    });
     effect(() => {
       const changed: string[] = [];
       for (const e of this.items()) {
@@ -434,15 +493,6 @@ export class EnvelopeListPage {
 
   protected signLabel(title: string): string {
     return translate('envelopes.signTitle', { titulo: title });
-  }
-
-  protected toggleQuick(value: EnvelopeQuickFilter): void {
-    const next = this.quick() === value ? null : value;
-    this.page.set(1);
-    void this.router.navigate([], {
-      queryParams: { vista: viewForQuickFilter(next) },
-      queryParamsHandling: 'merge',
-    });
   }
 
   protected clearSearch(): void {

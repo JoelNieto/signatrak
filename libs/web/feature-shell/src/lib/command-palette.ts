@@ -26,7 +26,7 @@ import {
 } from '@signatrak/web/data-access';
 import { IconComponent, TranslatePipe, type IconName } from '@signatrak/web/ui';
 import { activeOrganization, activeRole } from './active-organization';
-import { navSections } from './nav-items';
+import { envelopeViewItems, navSections } from './nav-items';
 import { rankEntries, type Rankable } from './palette-ranking';
 
 type GroupId = 'recent' | 'goTo' | 'actions' | 'envelopes' | 'templates' | 'members';
@@ -227,13 +227,24 @@ export class CommandPalette {
   /** Ir a and Acciones: everything the member's role allows (FRD-02). */
   private readonly staticEntries = computed<Entry[]>(() => {
     const m = this.member();
-    const goTo: Entry[] = navSections(activeRole(m)).flatMap((section) =>
+    const sections = navSections(activeRole(m));
+    // The envelope views stay reachable from the palette, right after Sobres (FR-03-061).
+    sections[0] = {
+      ...sections[0],
+      items: [sections[0].items[0], ...envelopeViewItems(), ...sections[0].items.slice(1)],
+    };
+    const goTo: Entry[] = sections.flatMap((section) =>
       section.items.map((item) => ({
         id: `go-${item.id}`,
         group: 'goTo' as const,
         icon: item.icon,
         label: translate(item.label),
-        keywords: section.label ? [translate(section.label)] : [],
+        keywords:
+          section.id === 'envelopes'
+            ? [translate('envelopes.title')]
+            : section.label
+              ? [translate(section.label)]
+              : [],
         run: () => this.router.navigate([item.path], { queryParams: item.queryParams ?? {} }),
       })),
     );

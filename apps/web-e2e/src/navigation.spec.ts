@@ -55,21 +55,33 @@ async function fakeGraphql(page: Page) {
   });
 }
 
-test('the sidebar shows each envelope view with its count and opens it', async ({
+test('the Sobres page shows each envelope view as a tab with its count and opens it', async ({
   page,
-  isMobile,
 }) => {
-  test.skip(isMobile, 'Phones show the views in the Más sheet.');
   await fakeGraphql(page);
   await page.goto('/');
   await expect(page).toHaveTitle('Sobres · SignaTrak');
-  const view = page.locator('[data-nav="needsMySignature"]');
-  await expect(view).toContainText('Requieren mi firma');
-  await expect(view.locator('[data-nav-count]')).toHaveText('2');
-  await view.click();
+  const tab = page.locator('[data-view="needsMySignature"]');
+  await expect(tab).toContainText('Requieren mi firma');
+  await expect(tab.locator('[data-view-count]')).toHaveText('2');
+  await expect(page.locator('[data-view="all"]')).toHaveAttribute('aria-current', 'page');
+  await tab.click();
   await expect(page).toHaveURL(/\?vista=requieren-mi-firma$/);
-  await expect(page.locator('h1')).toHaveText('Requieren mi firma');
-  await expect(view).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('h1')).toHaveText('Sobres');
+  await expect(tab).toHaveAttribute('aria-current', 'page');
+});
+
+test('the sidebar has one Sobres entry, counting what waits for my signature', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Phones list the destinations in the Más sheet.');
+  await fakeGraphql(page);
+  await page.goto('/?vista=borradores');
+  const sobres = page.locator('[data-nav="envelopes"]');
+  await expect(sobres).toHaveAttribute('aria-current', 'page');
+  await expect(sobres.locator('[data-nav-count]')).toHaveText('2');
+  await expect(page.locator('[data-nav="needsMySignature"]')).toHaveCount(0);
 });
 
 test('Ctrl K finds an envelope and opens it', async ({ page }) => {
