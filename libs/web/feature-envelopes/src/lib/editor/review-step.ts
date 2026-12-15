@@ -23,6 +23,8 @@ import {
 import { LIMITS } from '@signatrak/shared/domain';
 import { translate, type MessageKey, type MessageParams } from '@signatrak/shared/i18n';
 import type { Step, Workspace } from './workspace';
+import { flattenPages } from './page-navigation';
+import { PageNavigator } from './page-navigator';
 
 /** Which step fixes each send issue (FR-03-040: "links to fix them"). */
 const ISSUE_STEP: Record<string, Step> = {
@@ -38,15 +40,45 @@ const ISSUE_STEP: Record<string, Step> = {
   messageTooLong: 'revisar',
 };
 
+/** Where a link from the review goes: a step, and in Campos a page and a signer. */
+export interface ReviewLink {
+  step: Step;
+  documento?: string;
+  /** A page number, or "ultima" for the envelope's last page. */
+  pagina?: string;
+  firmante?: string;
+}
+
 /** Paso 4 — Revisar y enviar (FR-03-030..033, FR-03-040..042). */
 @Component({
   selector: 'st-review-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonDirective, IconComponent, InputDirective, TranslatePipe],
+  imports: [ButtonDirective, IconComponent, InputDirective, PageNavigator, TranslatePipe],
   template: `
     <!-- FR-03-033: message and settings on the left, the summary and send on the right. -->
     <div class="grid gap-8 lg:grid-cols-3">
       <div class="flex flex-col gap-6 lg:col-span-2">
+        <!-- Every page with its fields, in each signer's colour; a page opens in Campos. -->
+        @if (pages().length > 0) {
+          <section
+            class="flex flex-col gap-4 rounded-lg border border-line p-6"
+            data-review-preview
+          >
+            <div class="flex flex-col gap-1">
+              <h2 class="text-heading-md">{{ 'review.preview' | t }}</h2>
+              <p class="text-body-sm text-ink-muted">{{ 'review.previewHint' | t }}</p>
+            </div>
+            <st-page-navigator
+              layout="grid"
+              class="-m-3 max-h-[36rem] overflow-y-auto"
+              [pages]="pages()"
+              [fields]="envelope().fields"
+              [colours]="colours()"
+              [current]="-1"
+              (pick)="openPage($event)"
+            />
+          </section>
+        }
         <section class="flex flex-col gap-4 rounded-lg border border-line p-6">
           <h2 class="text-heading-md">{{ 'review.message' | t }}</h2>
           <label class="flex flex-col gap-1">
@@ -140,7 +172,7 @@ const ISSUE_STEP: Record<string, Step> = {
                       variant="quiet"
                       size="sm"
                       type="button"
-                      (click)="goTo.emit(step)"
+                      (click)="fix(issue, step)"
                     >
                       {{ 'review.fix' | t }}
                     </button>
@@ -224,7 +256,7 @@ const ISSUE_STEP: Record<string, Step> = {
 })
 export class ReviewStep {
   readonly envelope = input.required<Workspace>();
-  readonly goTo = output<Step>();
+  readonly goTo = output<ReviewLink>();
 
   protected readonly limits = LIMITS;
   protected readonly maxMessage = LIMITS.maxMessageLength;
@@ -245,6 +277,29 @@ export class ReviewStep {
   protected readonly defaultSubject = computed(() =>
     translate('send.defaultSubject', { titulo: this.envelope().title }),
   );
+
+  protected readonly pages = computed(() => flattenPages(this.envelope().documents));
+  protected readonly colours = computed(
+    () => new Map(this.envelope().recipients.map((r) => [r.id, r.colour] as const)),
+  );
+
+  /** A thumbnail opens its page in Campos. */
+  protected openPage(index: number): void {
+    const p = this.pages()[index];
+    if (p) this.goTo.emit({ step: 'campos', documento: p.documentId, pagina: String(p.page) });
+  }
+
+  /**
+   * FR-03-040: each issue links to where it is fixed. A signer without a Firma
+   * opens Campos with them selected, on the last page, where a signature usually goes.
+   */
+  protected fix(issue: Workspace['sendIssues'][number], step: Step): void {
+    if (issue.code === 'missingSignature' && issue.recipientId) {
+      this.goTo.emit({ step, pagina: 'ultima', firmante: issue.recipientId });
+    } else {
+      this.goTo.emit({ step });
+    }
+  }
 
   protected tone(colour: string | null) {
     return signerTone(colour);

@@ -20,7 +20,7 @@ import { translate, type MessageKey } from '@signatrak/shared/i18n';
 import { DocumentsStep } from './documents-step';
 import { RecipientsStep } from './recipients-step';
 import { FieldsStep } from './fields-step';
-import { ReviewStep } from './review-step';
+import { ReviewStep, type ReviewLink } from './review-step';
 import { EditorBar, type EditorBarStep } from './editor-bar';
 import { countLabel } from './step-summary';
 import { STEPS, type Step } from './workspace';
@@ -127,6 +127,8 @@ const STEP_LABELS: Record<Step, MessageKey> = {
                   class="block"
                   [envelope]="env"
                   [canEditSigners]="true"
+                  [openAt]="openAt()"
+                  [openFor]="firmante() ?? null"
                   (editSigners)="signersOpen.set(true)"
                 />
               }
@@ -135,7 +137,7 @@ const STEP_LABELS: Record<Step, MessageKey> = {
                   data-step-panel
                   class="block"
                   [envelope]="env"
-                  (goTo)="go($event)"
+                  (goTo)="go($event.step, $event)"
                 />
               }
             }
@@ -194,6 +196,17 @@ export class EnvelopeEditorPage {
   /** Route params, bound by the router (withComponentInputBinding). */
   readonly id = input.required<string>();
   readonly paso = input<string | undefined>();
+  /** A link into Campos: which page to open ("ultima" for the last) and which signer to select. */
+  readonly documento = input<string | undefined>();
+  readonly pagina = input<string | undefined>();
+  readonly firmante = input<string | undefined>();
+  protected readonly openAt = computed(() => {
+    const pagina = this.pagina();
+    if (pagina === 'ultima') return 'last' as const;
+    const documentId = this.documento();
+    const page = Number(pagina);
+    return documentId && page >= 1 ? { documentId, page } : null;
+  });
 
   protected readonly steps = STEPS;
   protected readonly current = computed<Step>(() =>
@@ -242,8 +255,16 @@ export class EnvelopeEditorPage {
     return translate(m.key, m.params);
   });
 
-  protected go(step: Step): void {
-    void this.router.navigate([], { queryParams: { paso: step } });
+  /** Changing step drops any link into Campos; a review link sets one. */
+  protected go(step: Step, link: Partial<ReviewLink> = {}): void {
+    void this.router.navigate([], {
+      queryParams: {
+        paso: step,
+        documento: link.documento,
+        pagina: link.pagina,
+        firmante: link.firmante,
+      },
+    });
   }
 
   /** FR-03-057 */

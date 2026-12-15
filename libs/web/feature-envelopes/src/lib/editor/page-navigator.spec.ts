@@ -33,13 +33,14 @@ const field = (page: number, recipientId: string): EditorField =>
     required: true,
   }) as EditorField;
 
-function render(current = 0) {
+function render(current = 0, layout: 'rail' | 'grid' = 'rail', list = pages) {
   TestBed.overrideComponent(PageNavigator, {
     remove: { imports: [PageImage] },
     add: { imports: [StubPageImage] },
   });
   const fixture = TestBed.createComponent(PageNavigator);
-  fixture.componentRef.setInput('pages', pages);
+  fixture.componentRef.setInput('pages', list);
+  fixture.componentRef.setInput('layout', layout);
   fixture.componentRef.setInput('fields', [field(2, 'ana'), field(2, 'beto')]);
   fixture.componentRef.setInput(
     'colours',
@@ -84,5 +85,12 @@ describe('PageNavigator', () => {
     fixture.componentInstance.pick.subscribe((i) => picked.push(i));
     fixture.nativeElement.querySelectorAll('[data-thumb]')[2].click();
     expect(picked).toEqual([2]);
+  });
+
+  it('as the review grid, names even a single document and marks no page current', () => {
+    const one = flattenPages([{ id: 'd1', name: 'Contrato.pdf', pages: [LETTER, LETTER] }]);
+    const el: HTMLElement = render(-1, 'grid', one).nativeElement;
+    expect(el.querySelector('h3')?.textContent?.trim()).toBe('Contrato.pdf');
+    expect(el.querySelectorAll('[aria-current]')).toHaveLength(0);
   });
 });
