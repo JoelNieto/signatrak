@@ -14,6 +14,8 @@ export interface NavItem {
   countKey?: keyof Omit<EnvelopeCounts, '__typename'>;
   /** Highlighted count: the view asks something of this member. */
   urgent?: boolean;
+  /** How the count is read out; defaults to "{n} sobres". */
+  countLabel?: MessageKey;
 }
 
 export interface NavSection {
@@ -22,6 +24,7 @@ export interface NavSection {
   items: NavItem[];
 }
 
+/** The envelope views, as tabs on the Sobres page and entries in the command palette. */
 const VIEW_ITEMS: Record<
   (typeof ENVELOPE_VIEWS)[number]['quick'],
   Omit<NavItem, 'id' | 'path' | 'queryParams' | 'countKey'>
@@ -33,20 +36,34 @@ const VIEW_ITEMS: Record<
   expiredOrDeclined: { label: 'envelopes.filter.expiredOrDeclined', icon: 'alert' },
 };
 
+/** Each envelope view (FR-03-061) as a destination: the palette's "Ir a" lists them. */
+export function envelopeViewItems(): NavItem[] {
+  return ENVELOPE_VIEWS.map((v) => ({
+    id: v.quick,
+    path: '/',
+    queryParams: { vista: v.slug },
+    countKey: v.quick,
+    ...VIEW_ITEMS[v.quick],
+  }));
+}
+
 /**
- * The sidebar, rail and command palette destinations, by role. Configuración y
- * marca is for the Owner and Admins (FRD-02); Desarrolladores waits for FRD-08.
+ * The sidebar, rail and Más sheet destinations, by role. One "Sobres" entry:
+ * its views are tabs on the page (FR-03-061), and its count is what waits for
+ * this member's signature. Configuración y marca is for the Owner and Admins
+ * (FRD-02); Desarrolladores waits for FRD-08.
  */
 export function navSections(role: MemberRole | null): NavSection[] {
   const envelopes: NavItem[] = [
-    { id: 'all', label: 'shell.nav.allEnvelopes', icon: 'inbox', path: '/', countKey: 'all' },
-    ...ENVELOPE_VIEWS.map((v) => ({
-      id: v.quick,
+    {
+      id: 'envelopes',
+      label: 'envelopes.title',
+      icon: 'inbox',
       path: '/',
-      queryParams: { vista: v.slug },
-      countKey: v.quick,
-      ...VIEW_ITEMS[v.quick],
-    })),
+      countKey: 'needsMySignature',
+      countLabel: 'shell.nav.needsMySignatureCount',
+      urgent: true,
+    },
     { id: 'templates', label: 'templates.title', icon: 'layout', path: '/plantillas' },
   ];
   const organization: NavItem[] = [
@@ -61,17 +78,15 @@ export function navSections(role: MemberRole | null): NavSection[] {
     });
   }
   return [
-    { id: 'envelopes', label: 'shell.nav.envelopes', items: envelopes },
+    { id: 'envelopes', label: null, items: envelopes },
     { id: 'organization', label: 'shell.organization', items: organization },
   ];
 }
 
 /** Which item the current address belongs to, so exactly one is marked current. */
-export function currentNavId(path: string, vista: string | null): string | null {
-  if (path === '/' || path === '') {
-    return ENVELOPE_VIEWS.find((v) => v.slug === vista)?.quick ?? 'all';
-  }
-  if (path.startsWith('/sobres/')) return null;
+export function currentNavId(path: string): string | null {
+  // The views are tabs on the Sobres page, so every one of them is "Sobres".
+  if (path === '/' || path === '' || path.startsWith('/sobres/')) return 'envelopes';
   if (path.startsWith('/plantillas')) return 'templates';
   if (path.startsWith('/organizacion/miembros')) return 'members';
   if (path.startsWith('/organizacion/configuracion')) return 'settings';

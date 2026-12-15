@@ -10,8 +10,8 @@ import { activeRole } from './active-organization';
 import { currentNavId, navSections, type NavItem } from './nav-items';
 
 /**
- * The destinations: envelope views with their counts, Plantillas, and the
- * organization pages. The sidebar shows it full or as a rail of icons; the
+ * The destinations: Sobres (with what waits for this member's signature),
+ * Plantillas, and the organization pages. The sidebar shows it full or as a rail of icons; the
  * phone's Más sheet shows it full.
  */
 @Component({
@@ -75,7 +75,9 @@ import { currentNavId, navSections, type NavItem } from './nav-items';
                       data-nav-count
                       >{{ n > 999 ? '999+' : n }}</span
                     >
-                    <span class="sr-only">{{ 'shell.nav.count' | t: { n } }}</span>
+                    <span class="sr-only">{{
+                      item.countLabel ?? 'shell.nav.count' | t: { n }
+                    }}</span>
                   }
                 }
               </a>
@@ -109,7 +111,7 @@ export class NavList {
   protected readonly current = computed(() => {
     const tree = this.router.parseUrl(this.url());
     const path = '/' + (tree.root.children['primary']?.segments.map((s) => s.path).join('/') ?? '');
-    return currentNavId(path, tree.queryParams['vista'] ?? null);
+    return currentNavId(path);
   });
 
   protected countOf(item: NavItem): number {
@@ -120,6 +122,6 @@ export class NavList {
   protected accessibleName(item: NavItem): string {
     const label = translate(item.label);
     const n = this.countOf(item);
-    return n ? `${label}, ${translate('shell.nav.count', { n })}` : label;
+    return n ? `${label}, ${translate(item.countLabel ?? 'shell.nav.count', { n })}` : label;
   }
 }

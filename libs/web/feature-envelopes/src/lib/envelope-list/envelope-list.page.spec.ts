@@ -63,32 +63,75 @@ describe('EnvelopeListPage', () => {
     expect(text).toContain('12/12/2026 21:05');
   });
 
-  it('FR-03-061: the ?vista= view sets the quick filter and names the page', async () => {
+  it('FR-03-061: the ?vista= view sets the quick filter and marks its tab', async () => {
     const fixture = TestBed.createComponent(EnvelopeListPage);
     fixture.componentRef.setInput('vista', 'borradores');
     fixture.detectChanges();
     await vi.waitFor(() =>
-      expect(request).toHaveBeenLastCalledWith(
+      expect(request).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ filter: { quick: 'drafts' } }),
       ),
     );
-    const heading = (fixture.nativeElement as HTMLElement).querySelector('[data-list-heading]');
-    expect(heading?.textContent?.trim()).toBe('Borradores');
+    const root = fixture.nativeElement as HTMLElement;
+    // One Sobres page: the heading stays, the tab says which view this is.
+    expect(root.querySelector('[data-list-heading]')?.textContent?.trim()).toBe('Sobres');
+    expect(root.querySelector('[data-view="drafts"]')?.getAttribute('aria-current')).toBe('page');
+    expect(root.querySelector('[data-view="all"]')?.getAttribute('aria-current')).toBeNull();
   });
 
-  it('FR-03-061: a chip switches the view through the address', async () => {
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  it('FR-03-061: Todos, then each view, as links to its ?vista= address', () => {
     const fixture = TestBed.createComponent(EnvelopeListPage);
     fixture.detectChanges();
-    const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
-      (b) => b.textContent?.includes('Borradores'),
+    const tabs = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>(
+        '[data-view-tabs] a',
+      ),
+    ];
+    expect(tabs.map((a) => a.textContent?.trim())).toEqual([
+      'Todos',
+      'Requieren mi firma',
+      'Esperando a otros',
+      'Borradores',
+      'Completados',
+      'Vencidos o rechazados',
+    ]);
+    expect(tabs[0].getAttribute('aria-current')).toBe('page');
+    expect(tabs[3].getAttribute('href')).toBe('/?vista=borradores');
+  });
+
+  it('FR-03-061: each tab shows its count, highlighting what waits for my signature', async () => {
+    request.mockImplementation((doc: unknown) =>
+      Promise.resolve(
+        JSON.stringify(doc).includes('EnvelopeCounts')
+          ? {
+              envelopeCounts: {
+                all: 12,
+                needsMySignature: 2,
+                waitingForOthers: 5,
+                drafts: 0,
+                completed: 3,
+                expiredOrDeclined: 1,
+              },
+            }
+          : page,
+      ),
     );
-    button?.click();
-    expect(navigate).toHaveBeenCalledWith([], {
-      queryParams: { vista: 'borradores' },
-      queryParamsHandling: 'merge',
+    const fixture = TestBed.createComponent(EnvelopeListPage);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const count = (view: string) =>
+      root.querySelector(`[data-view="${view}"] [data-view-count]`)?.textContent?.trim();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(count('all')).toBe('12');
     });
+    expect(count('needsMySignature')).toBe('2');
+    expect(
+      root.querySelector('[data-view="needsMySignature"] [data-view-count]')?.className,
+    ).toContain('bg-brand');
+    // An empty view shows no count.
+    expect(count('drafts')).toBeUndefined();
   });
 
   it('shows an error with a retry instead of the empty state when loading fails', async () => {
