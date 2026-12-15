@@ -10,7 +10,13 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { injectQuery } from '@tanstack/angular-query';
 import { describeError, TemplateCommands, TemplateQueries } from '@signatrak/web/data-access';
-import { ButtonDirective, IconComponent, InputDirective, TranslatePipe } from '@signatrak/web/ui';
+import {
+  ButtonDirective,
+  DialogComponent,
+  IconComponent,
+  InputDirective,
+  TranslatePipe,
+} from '@signatrak/web/ui';
 import { LIMITS } from '@signatrak/shared/domain';
 import { translate, type MessageKey } from '@signatrak/shared/i18n';
 import { DocumentsStep } from '../editor/documents-step';
@@ -41,6 +47,7 @@ const STEP_LABELS: Record<Step, MessageKey> = {
   imports: [
     RouterLink,
     ButtonDirective,
+    DialogComponent,
     InputDirective,
     IconComponent,
     TranslatePipe,
@@ -131,6 +138,9 @@ const STEP_LABELS: Record<Step, MessageKey> = {
                   class="block"
                   [envelope]="model()!"
                   savedLabel="templates.editor.saved"
+                  [canEditSigners]="true"
+                  addSignersLabel="fields.addRoles"
+                  (editSigners)="rolesOpen.set(true)"
                 />
               }
               @case ('ajustes') {
@@ -143,6 +153,23 @@ const STEP_LABELS: Record<Step, MessageKey> = {
               }
             }
           </div>
+
+          <!-- Roles stays step 2; from Campos the same table opens here (FR-05-010..013). -->
+          <st-dialog
+            size="wide"
+            [open]="rolesOpen()"
+            [heading]="'stepper.roles' | t"
+            (closed)="rolesOpen.set(false)"
+          >
+            @if (rolesOpen()) {
+              <st-roles-step [template]="t" data-roles-dialog />
+            }
+            <div class="flex justify-end">
+              <button stButton type="button" (click)="rolesOpen.set(false)">
+                {{ 'action.done' | t }}
+              </button>
+            </div>
+          </st-dialog>
 
           <footer
             class="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-4 py-4 sm:-mx-6 sm:px-6"
@@ -192,6 +219,8 @@ export class TemplateEditorPage {
     computation: (i, previous) => (previous && i < previous.source ? 'back' : 'forward'),
   });
   protected readonly saveError = signal<string | null>(null);
+  /** The roles editor, opened from the Campos step. */
+  protected readonly rolesOpen = signal(false);
 
   private readonly router = inject(Router);
   private readonly queries = inject(TemplateQueries);

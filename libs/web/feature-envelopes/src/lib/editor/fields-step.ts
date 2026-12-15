@@ -98,7 +98,7 @@ interface Gesture {
               (click)="openSigners()"
             >
               <st-icon name="users" />
-              {{ 'fields.addSigners' | t }}
+              {{ addSignersLabel() | t }}
             </button>
           } @else {
             <p class="text-body-sm text-ink-muted">{{ 'fields.noSigners' | t }}</p>
@@ -407,6 +407,8 @@ export class FieldsStep implements OnInit {
   readonly savedLabel = input<MessageKey>('draft.saved');
   /** The envelope editor lets the sender change recipients from here; templates edit roles elsewhere. */
   readonly canEditSigners = input(false);
+  /** The empty state's button: recipients for an envelope, roles for a template. */
+  readonly addSignersLabel = input<MessageKey>('fields.addSigners');
   /** Asks the page to open the recipients editor, once pending field changes are saved. */
   readonly editSigners = output<void>();
 
