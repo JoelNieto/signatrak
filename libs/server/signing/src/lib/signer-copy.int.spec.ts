@@ -33,11 +33,18 @@ afterAll(() => handle.pool.end());
 /** Both signers signed and the envelope is Completado; sealed when `sealedAt` is given. */
 async function completed(sealedAt?: Date): Promise<SentEnvelope> {
   const e = await sentEnvelope(db, org, [{ name: 'Ana' }, { name: 'Beto' }]);
-  const signedAt = new Date('2026-12-14T15:00:00Z');
-  await db
-    .update(recipients)
-    .set({ status: 'signed', signedAt })
-    .where(eq(recipients.envelopeId, e.envelope.id));
+  // Ana signs first: same routing order, so the copy lists signers by when they signed.
+  for (const [name, signedAt] of [
+    ['Ana', new Date('2026-12-14T15:00:00Z')],
+    ['Beto', new Date('2026-12-14T16:00:00Z')],
+  ] as const) {
+    const signer = e.signers.find((s) => s.name === name);
+    if (!signer) throw new Error(`No signer ${name}`);
+    await db
+      .update(recipients)
+      .set({ status: 'signed', signedAt })
+      .where(eq(recipients.id, signer.id));
+  }
   await db.update(envelopes).set({ status: 'completed' }).where(eq(envelopes.id, e.envelope.id));
   if (sealedAt) {
     await db.insert(completedArtifacts).values({

@@ -82,4 +82,22 @@ describe('field editor state', () => {
     h.assignIds(new Map([[f.key, 'srv-1']]));
     expect(h.undo()[0].id).toBe('srv-1');
   });
+
+  it('FR-03-015: the fields of a removed signer leave every snapshot, so undo cannot restore them', () => {
+    const a = placeField({ ...base, type: 'signature' }, { x: 100, y: 100 }, LETTER);
+    const b = placeField(
+      { ...base, recipientId: 'r2', type: 'initials' },
+      { x: 300, y: 100 },
+      LETTER,
+    );
+    const h = new FieldHistory([]);
+    h.push([a]);
+    h.push([a, b]);
+    h.push([a, { ...b, x: 10 }]);
+    h.undo();
+    expect(h.retain((f) => f.recipientId !== 'r2')).toEqual([a]);
+    expect(h.redo()).toEqual([a]);
+    expect(h.undo()).toEqual([a]);
+    expect(h.undo()).toEqual([a]);
+  });
 });

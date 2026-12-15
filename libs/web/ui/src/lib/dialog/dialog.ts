@@ -19,7 +19,10 @@ import {
   template: `
     <dialog
       #dialog
-      class="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-lg border border-line bg-surface p-0 text-ink shadow-float backdrop:bg-ink/40"
+      class="m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg border border-line bg-surface p-0 text-ink shadow-float backdrop:bg-ink/40"
+      [class]="
+        size() === 'wide' ? 'w-[min(72rem,calc(100vw-2rem))]' : 'w-[min(32rem,calc(100vw-2rem))]'
+      "
       [attr.aria-labelledby]="'dlg-' + id"
       (close)="closed.emit()"
     >
@@ -35,6 +38,8 @@ export class DialogComponent {
   protected readonly id = DialogComponent.next++;
   readonly open = input(false);
   readonly heading = input.required<string>();
+  /** `wide` for a form that needs room (72 rem), e.g. the recipients list in the field editor. */
+  readonly size = input<'default' | 'wide'>('default');
   readonly closed = output<void>();
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 

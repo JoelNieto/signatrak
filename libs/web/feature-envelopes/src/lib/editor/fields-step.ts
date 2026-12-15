@@ -3,10 +3,13 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   OnInit,
+  output,
   signal,
+  untracked,
 } from '@angular/core';
 import { describeError } from '@signatrak/web/data-access';
 import {
@@ -85,10 +88,37 @@ interface Gesture {
     >
       <aside class="flex flex-col gap-6 border-r border-line p-6">
         @if (signers().length === 0) {
-          <p class="text-body-sm text-ink-muted">{{ 'fields.noSigners' | t }}</p>
+          @if (canEditSigners()) {
+            <p class="text-body-sm text-ink-muted">{{ 'fields.noSignersHere' | t }}</p>
+            <button
+              stButton
+              variant="secondary"
+              type="button"
+              data-edit-signers
+              (click)="openSigners()"
+            >
+              <st-icon name="users" />
+              {{ 'fields.addSigners' | t }}
+            </button>
+          } @else {
+            <p class="text-body-sm text-ink-muted">{{ 'fields.noSigners' | t }}</p>
+          }
         } @else {
           <fieldset class="flex flex-col gap-2">
-            <legend class="mb-2 text-label">{{ 'fields.signerFor' | t }}</legend>
+            <legend class="mb-2 flex w-full items-center justify-between gap-2 text-label">
+              {{ 'fields.signerFor' | t }}
+              <!-- The recipients can change here without going back to Destinatarios. -->
+              @if (canEditSigners()) {
+                <button
+                  type="button"
+                  class="-my-1 rounded-sm px-1 py-1 text-body-sm font-normal text-brand underline-offset-2 hover:underline focus-ring"
+                  data-edit-signers
+                  (click)="openSigners()"
+                >
+                  {{ 'fields.editSigners' | t }}
+                </button>
+              }
+            </legend>
             @for (s of signers(); track s.id; let i = $index) {
               <label
                 class="flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-body-sm focus-ring-within"
@@ -375,6 +405,10 @@ export class FieldsStep implements OnInit {
   readonly envelope = input.required<EditorModel>();
   /** What "saved" reads as: a draft, or a template. */
   readonly savedLabel = input<MessageKey>('draft.saved');
+  /** The envelope editor lets the sender change recipients from here; templates edit roles elsewhere. */
+  readonly canEditSigners = input(false);
+  /** Asks the page to open the recipients editor, once pending field changes are saved. */
+  readonly editSigners = output<void>();
 
   protected readonly fieldTypes = FIELD_TYPES;
   protected readonly typeIcons = TYPE_ICONS;
@@ -415,6 +449,12 @@ export class FieldsStep implements OnInit {
   });
 
   constructor() {
+    // The signers can change under the editor (added, removed, made Copia): keep the selection
+    // valid and drop fields the server deleted with their signer (FR-03-015).
+    effect(() => {
+      const ids = new Set(this.signers().map((s) => s.id));
+      untracked(() => this.syncSigners(ids));
+    });
     const onMove = (e: PointerEvent) => this.onGestureMove(e);
     const onUp = () => this.endGesture();
     window.addEventListener('pointermove', onMove);
@@ -437,6 +477,29 @@ export class FieldsStep implements OnInit {
     this.saved = initial;
     this.fields.set(initial);
     this.signerId.set(this.signers()[0]?.id ?? null);
+  }
+
+  /** Saves what is pending first, so no field is saved for a signer the sender then removes. */
+  protected async openSigners(): Promise<void> {
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = undefined;
+    }
+    await this.save();
+    this.editSigners.emit();
+  }
+
+  private syncSigners(ids: ReadonlySet<string>): void {
+    if (!this.signerId() || !ids.has(this.signerId() as string)) {
+      this.signerId.set(this.signers()[0]?.id ?? null);
+    }
+    const keep = (f: EditorField) => ids.has(f.recipientId);
+    if (this.history.current.every(keep) && this.saved.every(keep)) return;
+    this.fields.set(this.history.retain(keep));
+    this.saved = this.saved.filter(keep);
+    if (this.selected() === null) this.selectedKey.set(null);
+    this.canUndo.set(this.history.canUndo);
+    this.canRedo.set(this.history.canRedo);
   }
 
   /* ───────────── rendering helpers ───────────── */
