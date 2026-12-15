@@ -22,6 +22,7 @@ import { RecipientsStep } from './recipients-step';
 import { FieldsStep } from './fields-step';
 import { ReviewStep, type ReviewLink } from './review-step';
 import { EditorBar, type EditorBarStep } from './editor-bar';
+import { SignerPreview, type PreviewField } from './signer-preview';
 import { countLabel } from './step-summary';
 import { STEPS, type Step } from './workspace';
 import { EditorBackend, EnvelopeEditorBackend } from './editor-backend';
@@ -63,6 +64,7 @@ const STEP_LABELS: Record<Step, MessageKey> = {
     FieldsStep,
     ReviewStep,
     EditorBar,
+    SignerPreview,
   ],
   template: `
     <div class="flex w-full flex-col gap-6 px-4 pb-6 sm:px-6">
@@ -129,6 +131,8 @@ const STEP_LABELS: Record<Step, MessageKey> = {
                   [canEditSigners]="true"
                   [openAt]="openAt()"
                   [openFor]="firmante() ?? null"
+                  [canPreview]="true"
+                  (preview)="preview.set($event)"
                   (editSigners)="signersOpen.set(true)"
                 />
               }
@@ -138,6 +142,7 @@ const STEP_LABELS: Record<Step, MessageKey> = {
                   class="block"
                   [envelope]="env"
                   (goTo)="go($event.step, $event)"
+                  (previewAs)="preview.set({ signerId: $event, fields: env.fields })"
                 />
               }
             }
@@ -158,6 +163,28 @@ const STEP_LABELS: Record<Step, MessageKey> = {
             }
             <div class="flex justify-end">
               <button stButton type="button" (click)="signersOpen.set(false)">
+                {{ 'action.done' | t }}
+              </button>
+            </div>
+          </st-dialog>
+
+          <!-- Vista previa como firmante, from Campos (its fields as they stand) or Revisar. -->
+          <st-dialog
+            size="wide"
+            [open]="!!preview()"
+            [heading]="'preview.title' | t"
+            (closed)="preview.set(null)"
+          >
+            @if (preview(); as p) {
+              <st-signer-preview
+                [envelope]="env"
+                [fields]="p.fields"
+                [initialSigner]="p.signerId"
+                data-preview-dialog
+              />
+            }
+            <div class="flex justify-end">
+              <button stButton type="button" (click)="preview.set(null)">
                 {{ 'action.done' | t }}
               </button>
             </div>
@@ -233,6 +260,11 @@ export class EnvelopeEditorPage {
   protected readonly confirmDelete = signal(false);
   /** The recipients editor, opened from the Campos step. */
   protected readonly signersOpen = signal(false);
+  /** The signer preview, open with whose eyes and which fields. */
+  protected readonly preview = signal<{
+    signerId: string | null;
+    fields: readonly PreviewField[];
+  } | null>(null);
   protected readonly deleting = signal(false);
   protected readonly deleteError = signal<string | null>(null);
 

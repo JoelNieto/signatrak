@@ -219,6 +219,21 @@ interface Gesture {
               {{ 'action.redo' | t }}
             </button>
           </div>
+          @if (canPreview()) {
+            <button
+              stButton
+              variant="quiet"
+              size="sm"
+              type="button"
+              [title]="'preview.title' | t"
+              [disabled]="signers().length === 0"
+              (click)="openPreview()"
+              data-open-preview
+            >
+              <st-icon name="eye" [size]="16" />
+              <span class="sr-only xl:not-sr-only">{{ 'preview.open' | t }}</span>
+            </button>
+          }
           <!-- Where am I: the document and the page, with ‹ › across documents. -->
           @if (pages().length > 0) {
             <div class="flex items-center gap-1 text-body-sm" data-page-nav>
@@ -507,6 +522,10 @@ export class FieldsStep implements OnInit {
   readonly openAt = input<{ documentId: string; page: number } | 'last' | null>(null);
   /** The signer selected on opening, so new fields are theirs (a missing Firma, FR-03-040). */
   readonly openFor = input<string | null>(null);
+  /** Offers "Vista previa": the pages as the selected signer will see them. */
+  readonly canPreview = input(false);
+  /** The selected signer and the fields as they stand now, unsaved ones included. */
+  readonly preview = output<{ signerId: string | null; fields: readonly EditorField[] }>();
   /** What "saved" reads as: a draft, or a template. */
   readonly savedLabel = input<MessageKey>('draft.saved');
   /** The envelope editor lets the sender change recipients from here; templates edit roles elsewhere. */
@@ -632,6 +651,10 @@ export class FieldsStep implements OnInit {
         afterNextRender(() => this.goToPage(target, true), { injector: this.injector });
       }
     }
+  }
+
+  protected openPreview(): void {
+    this.preview.emit({ signerId: this.signerId(), fields: this.fields() });
   }
 
   /** Saves what is pending first, so no field is saved for a signer the sender then removes. */

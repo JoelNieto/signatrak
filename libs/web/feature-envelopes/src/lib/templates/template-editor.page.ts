@@ -18,6 +18,7 @@ import { FieldsStep } from '../editor/fields-step';
 import { EditorBackend, TemplateEditorBackend } from '../editor/editor-backend';
 import { EditorBar, type EditorBarStep } from '../editor/editor-bar';
 import { countLabel } from '../editor/step-summary';
+import { SignerPreview, type PreviewField } from '../editor/signer-preview';
 import { RolesStep } from './roles-step';
 import { TemplateSettingsStep } from './template-settings-step';
 import { editorModelOf } from './template-model';
@@ -50,6 +51,7 @@ const STEP_LABELS: Record<Step, MessageKey> = {
     FieldsStep,
     TemplateSettingsStep,
     EditorBar,
+    SignerPreview,
   ],
   template: `
     <div class="flex w-full flex-col gap-6 px-4 pb-6 sm:px-6">
@@ -111,6 +113,8 @@ const STEP_LABELS: Record<Step, MessageKey> = {
                   [canEditSigners]="true"
                   addSignersLabel="fields.addRoles"
                   (editSigners)="rolesOpen.set(true)"
+                  [canPreview]="true"
+                  (preview)="preview.set($event)"
                 />
               }
               @case ('ajustes') {
@@ -125,6 +129,27 @@ const STEP_LABELS: Record<Step, MessageKey> = {
           </div>
 
           <!-- Roles stays step 2; from Campos the same table opens here (FR-05-010..013). -->
+          <!-- Vista previa: the pages as each role's signer will see them. -->
+          <st-dialog
+            size="wide"
+            [open]="!!preview()"
+            [heading]="'preview.title' | t"
+            (closed)="preview.set(null)"
+          >
+            @if (preview(); as p) {
+              <st-signer-preview
+                [envelope]="model()!"
+                [fields]="p.fields"
+                [initialSigner]="p.signerId"
+              />
+            }
+            <div class="flex justify-end">
+              <button stButton type="button" (click)="preview.set(null)">
+                {{ 'action.done' | t }}
+              </button>
+            </div>
+          </st-dialog>
+
           <st-dialog
             size="wide"
             [open]="rolesOpen()"
@@ -164,6 +189,11 @@ export class TemplateEditorPage {
   protected readonly saveError = signal<string | null>(null);
   /** The roles editor, opened from the Campos step. */
   protected readonly rolesOpen = signal(false);
+  /** The signer preview, open with whose eyes and which fields. */
+  protected readonly preview = signal<{
+    signerId: string | null;
+    fields: readonly PreviewField[];
+  } | null>(null);
 
   private readonly router = inject(Router);
   private readonly queries = inject(TemplateQueries);
