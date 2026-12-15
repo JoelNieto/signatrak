@@ -17,6 +17,7 @@ import {
 } from '@signatrak/web/data-access';
 import {
   ButtonDirective,
+  DialogComponent,
   IconComponent,
   InputDirective,
   StatusBadge,
@@ -59,6 +60,7 @@ const STEP_LABELS: Record<Step, MessageKey> = {
   imports: [
     RouterLink,
     ButtonDirective,
+    DialogComponent,
     InputDirective,
     IconComponent,
     StatusBadge,
@@ -89,19 +91,33 @@ const STEP_LABELS: Record<Step, MessageKey> = {
           </div>
         } @else {
           <header class="flex flex-col gap-4 border-b border-line pb-4">
-            <label class="flex max-w-2xl flex-col gap-1">
-              <span class="text-label">{{ 'editor.titleLabel' | t }}</span>
-              <span class="flex items-center gap-3">
-                <input
-                  stInput
-                  class="text-heading-md"
-                  [value]="env.title"
-                  (change)="saveTitle($event)"
-                  maxlength="200"
-                />
-                <st-status-badge [status]="env.status" />
-              </span>
-            </label>
+            <div class="flex flex-wrap items-end justify-between gap-3">
+              <label class="flex max-w-2xl flex-1 flex-col gap-1">
+                <span class="text-label">{{ 'editor.titleLabel' | t }}</span>
+                <span class="flex items-center gap-3">
+                  <input
+                    stInput
+                    class="text-heading-md"
+                    [value]="env.title"
+                    (change)="saveTitle($event)"
+                    maxlength="200"
+                  />
+                  <st-status-badge [status]="env.status" />
+                </span>
+              </label>
+              <!-- FR-03-057: a draft can be deleted, with its files, from where it is edited. -->
+              <button
+                stButton
+                variant="quiet"
+                type="button"
+                class="text-danger"
+                data-delete-draft
+                (click)="confirmDelete.set(true)"
+              >
+                <st-icon name="trash" />
+                {{ 'action.deleteDraft' | t }}
+              </button>
+            </div>
             <nav [attr.aria-label]="'editor.steps' | t">
               <ol class="flex flex-wrap gap-2">
                 @for (s of steps; track s; let i = $index) {
@@ -189,6 +205,31 @@ const STEP_LABELS: Record<Step, MessageKey> = {
               <span></span>
             }
           </footer>
+
+          <st-dialog
+            [open]="confirmDelete()"
+            [heading]="'action.deleteDraft' | t"
+            (closed)="confirmDelete.set(false)"
+          >
+            <p>{{ 'detail.deleteConfirm' | t }}</p>
+            @if (deleteError()) {
+              <p class="text-body-sm text-danger" role="alert">{{ deleteError() }}</p>
+            }
+            <div class="flex justify-end gap-2">
+              <button stButton variant="secondary" type="button" (click)="confirmDelete.set(false)">
+                {{ 'action.cancel' | t }}
+              </button>
+              <button
+                stButton
+                variant="danger"
+                type="button"
+                [loading]="deleting()"
+                (click)="deleteDraft()"
+              >
+                {{ 'action.deleteDraft' | t }}
+              </button>
+            </div>
+          </st-dialog>
         }
       }
     </div>
@@ -211,6 +252,9 @@ export class EnvelopeEditorPage {
     computation: (i, previous) => (previous && i < previous.source ? 'back' : 'forward'),
   });
   protected readonly saveError = signal<string | null>(null);
+  protected readonly confirmDelete = signal(false);
+  protected readonly deleting = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
 
   private readonly router = inject(Router);
   protected readonly droppedNotes = droppedNotesFrom(
@@ -233,6 +277,21 @@ export class EnvelopeEditorPage {
 
   protected go(step: Step): void {
     void this.router.navigate([], { queryParams: { paso: step } });
+  }
+
+  /** FR-03-057 */
+  protected async deleteDraft(): Promise<void> {
+    this.deleting.set(true);
+    try {
+      await this.commands.deleteDraft(this.id());
+      this.confirmDelete.set(false);
+      await this.router.navigate(['/']);
+    } catch (error) {
+      const m = describeError(error);
+      this.deleteError.set(translate(m.key, m.params));
+    } finally {
+      this.deleting.set(false);
+    }
   }
 
   protected async saveTitle(event: Event): Promise<void> {
