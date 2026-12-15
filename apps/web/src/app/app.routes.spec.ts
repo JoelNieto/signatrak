@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { UrlSegment, UrlSegmentGroup } from '@angular/router';
 import { appRoutes, AUTH_PATHS } from './app.routes';
-import { SenderShell } from './sender-shell';
+import { SenderShell } from '@signatrak/web/feature-shell';
 
 describe('appRoutes', () => {
   it('keeps the signer ceremony outside the sender shell and lazy', () => {

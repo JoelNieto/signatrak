@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+  untracked,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { injectQuery } from '@tanstack/angular-query';
 import {
@@ -7,10 +17,21 @@ import {
   EnvelopeQueries,
   ENVELOPE_LIST_PAGE_SIZE,
   MemberSigning,
+  quickFilterForView,
+  viewForQuickFilter,
   type EnvelopeQuickFilter,
 } from '@signatrak/web/data-access';
-import { ButtonDirective, StatusBadge, TranslatePipe } from '@signatrak/web/ui';
+import {
+  ButtonDirective,
+  IconComponent,
+  MenuComponent,
+  MenuItemDirective,
+  MenuTriggerDirective,
+  StatusBadge,
+  TranslatePipe,
+} from '@signatrak/web/ui';
 import { formatDateTime, translate, type MessageKey } from '@signatrak/shared/i18n';
+import { envelopeMorphName } from '../motion/morph';
 
 const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
   { value: 'needsMySignature', label: 'envelopes.filter.needsMySignature' },
@@ -24,32 +45,60 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
 @Component({
   selector: 'st-envelope-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ButtonDirective, StatusBadge, TranslatePipe],
+  imports: [
+    ButtonDirective,
+    IconComponent,
+    MenuComponent,
+    MenuItemDirective,
+    MenuTriggerDirective,
+    RouterLink,
+    StatusBadge,
+    TranslatePipe,
+  ],
   template: `
-    <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6">
+    <div class="page flex flex-col gap-8">
       <header class="flex flex-wrap items-center justify-between gap-4">
-        <h1 class="text-heading-lg">{{ 'envelopes.title' | t }}</h1>
-        <div class="flex flex-wrap items-center gap-2">
-          <!-- FR-05-034: start from a template instead of uploading. -->
-          <a
-            stButton
-            variant="secondary"
-            routerLink="/plantillas"
-            [queryParams]="{ elegir: 1 }"
-            data-from-template
-          >
+        <h1 class="text-heading-lg" data-list-heading>{{ heading() | t }}</h1>
+        <!--
+          FR-05-034, audit N7: one "Nuevo sobre" split button (Subir documentos / Desde plantilla).
+          From 768 px the sidebar carries it, so the page shows it on phones only.
+        -->
+        <st-menu
+          class="md:hidden"
+          [label]="'shell.newEnvelope.menu' | t"
+          placement="below-end"
+          panelClass="w-60"
+        >
+          <div stMenuAnchor class="flex">
+            <button
+              stButton
+              variant="primary"
+              type="button"
+              class="rounded-r-none!"
+              [loading]="creating()"
+              (click)="newEnvelope()"
+            >
+              {{ 'envelopes.new' | t }}
+            </button>
+            <button
+              stMenuTrigger
+              stButton
+              type="button"
+              class="rounded-l-none! border-l border-on-brand/30 px-2!"
+              [attr.aria-label]="'shell.newEnvelope.menu' | t"
+            >
+              <st-icon name="chevron-down" />
+            </button>
+          </div>
+          <button stMenuItem type="button" (click)="newEnvelope()">
+            <st-icon name="upload" />
+            {{ 'shell.newEnvelope.upload' | t }}
+          </button>
+          <a stMenuItem routerLink="/plantillas" [queryParams]="{ elegir: 1 }" data-from-template>
+            <st-icon name="layout" />
             {{ 'templates.newEnvelope.fromTemplate' | t }}
           </a>
-          <button
-            stButton
-            variant="primary"
-            type="button"
-            [loading]="creating()"
-            (click)="newEnvelope()"
-          >
-            {{ 'envelopes.new' | t }}
-          </button>
-        </div>
+        </st-menu>
       </header>
       @if (createError()) {
         <p
@@ -61,17 +110,40 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
       }
 
       <div class="flex flex-col gap-4">
-        <label class="flex flex-col gap-1 sm:max-w-sm">
-          <span class="text-label">{{ 'envelopes.search' | t }}</span>
-          <input
-            type="search"
-            class="h-11 rounded-sm border border-line-control bg-surface px-3 text-body focus-ring"
-            [value]="search()"
-            (input)="onSearch($event)"
-          />
-        </label>
+        <!-- Audit A3: label, search icon and a clear button. -->
+        <div class="flex flex-col gap-1 sm:max-w-sm">
+          <label class="text-label" for="st-envelope-search">{{ 'envelopes.search' | t }}</label>
+          <div class="relative">
+            <st-icon
+              name="search"
+              class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-muted"
+            />
+            <input
+              id="st-envelope-search"
+              type="search"
+              class="h-11 w-full rounded-sm border border-line-control bg-surface pr-10 pl-10 text-body focus-ring [&::-webkit-search-cancel-button]:hidden"
+              [value]="search()"
+              (input)="onSearch($event)"
+            />
+            @if (search()) {
+              <button
+                type="button"
+                class="absolute top-1/2 right-1 grid size-9 -translate-y-1/2 place-items-center rounded-sm text-ink-muted focus-ring hover:text-ink"
+                [attr.aria-label]="'action.clearSearch' | t"
+                (click)="clearSearch()"
+              >
+                <st-icon name="x" />
+              </button>
+            }
+          </div>
+        </div>
 
-        <div class="flex flex-wrap gap-2" role="group" [attr.aria-label]="'envelopes.title' | t">
+        <!-- From 768 px the sidebar lists the views; the chips stay for phones. -->
+        <div
+          class="flex flex-wrap gap-2 md:hidden"
+          role="group"
+          [attr.aria-label]="'envelopes.title' | t"
+        >
           @for (f of quickFilters; track f.value) {
             <button
               type="button"
@@ -90,7 +162,60 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
         </div>
       </div>
 
-      <div class="overflow-x-auto rounded-lg border border-line">
+      <!-- Audit R1: cards on phones (XR-08: view and sign), the table from 768 px. -->
+      <ul class="flex flex-col gap-3 md:hidden" data-envelope-cards>
+        @if (envelopes.isPending()) {
+          @for (row of skeletonRows; track row) {
+            <li class="h-24 animate-pulse rounded-lg bg-surface-sunken"></li>
+          }
+        } @else if (!envelopes.isError()) {
+          @for (envelope of items(); track envelope.id) {
+            <li
+              class="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4"
+              [attr.data-flash]="flashing().has(envelope.id) ? '' : null"
+              [style.--st-flash]="flashColour(envelope.status)"
+            >
+              <a
+                class="self-start text-label focus-ring hover:underline"
+                style="view-transition-class: st-morph"
+                [style.view-transition-name]="morphName(envelope.id)"
+                [routerLink]="
+                  envelope.status === 'draft'
+                    ? ['/sobres', envelope.id, 'editar']
+                    : ['/sobres', envelope.id]
+                "
+                >{{ envelope.title }}</a
+              >
+              <p class="truncate text-body-sm text-ink-muted">
+                {{ recipientNames(envelope.recipients) }}
+              </p>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <st-status-badge [status]="envelope.status" />
+                <span class="text-caption text-ink-muted">{{
+                  format(envelope.lastActivityAt)
+                }}</span>
+              </div>
+              @if (envelope.canSign) {
+                <button
+                  stButton
+                  type="button"
+                  [loading]="signingId() === envelope.id"
+                  [attr.aria-label]="signLabel(envelope.title)"
+                  (click)="sign(envelope.id)"
+                >
+                  {{ 'action.sign' | t }}
+                </button>
+              }
+            </li>
+          } @empty {
+            <li class="rounded-lg border border-line p-6 text-center text-ink-muted">
+              {{ 'envelopes.empty' | t }}
+            </li>
+          }
+        }
+      </ul>
+
+      <div class="hidden overflow-x-auto rounded-lg border border-line md:block">
         <table class="w-full text-left text-body-sm">
           <thead class="bg-surface-sunken text-label text-ink-muted">
             <tr>
@@ -127,10 +252,18 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
               </tr>
             } @else {
               @for (envelope of items(); track envelope.id) {
-                <tr class="border-t border-line hover:bg-surface-raised">
+                <!-- Motion: a live status change briefly tints the row. -->
+                <tr
+                  class="border-t border-line hover:bg-surface-raised"
+                  [attr.data-flash]="flashing().has(envelope.id) ? '' : null"
+                  [style.--st-flash]="flashColour(envelope.status)"
+                >
                   <td class="px-4 py-3 font-medium">
+                    <!-- Motion: the title morphs into the detail page's heading. -->
                     <a
-                      class="focus-ring hover:underline"
+                      class="inline-block focus-ring hover:underline"
+                      style="view-transition-class: st-morph"
+                      [style.view-transition-name]="morphName(envelope.id)"
                       [routerLink]="
                         envelope.status === 'draft'
                           ? ['/sobres', envelope.id, 'editar']
@@ -205,9 +338,15 @@ const QUICK_FILTERS: { value: EnvelopeQuickFilter; label: MessageKey }[] = [
 export class EnvelopeListPage {
   protected readonly quickFilters = QUICK_FILTERS;
   protected readonly skeletonRows = [1, 2, 3];
-  protected readonly quick = signal<EnvelopeQuickFilter | null>(null);
+  /** `?vista=`: the sidebar's envelope views (FR-03-061). */
+  readonly vista = input<string | undefined>();
+  protected readonly quick = computed(() => quickFilterForView(this.vista()));
+  protected readonly heading = computed<MessageKey>(
+    () => QUICK_FILTERS.find((f) => f.value === this.quick())?.label ?? 'envelopes.title',
+  );
+  /** Back to the first page whenever the view changes. */
+  protected readonly page = linkedSignal({ source: this.quick, computation: () => 1 });
   protected readonly search = signal('');
-  protected readonly page = signal(1);
 
   private readonly filter = computed(() => ({
     quick: this.quick() ?? undefined,
@@ -228,6 +367,36 @@ export class EnvelopeListPage {
   }));
 
   protected readonly items = computed(() => this.envelopes.data()?.envelopes.items ?? []);
+
+  /** Rows whose status just changed under the member's eyes (live updates). */
+  protected readonly flashing = signal<ReadonlySet<string>>(new Set());
+  private readonly seen = new Map<string, string>();
+
+  constructor() {
+    effect(() => {
+      const changed: string[] = [];
+      for (const e of this.items()) {
+        const before = this.seen.get(e.id);
+        if (before && before !== e.status) changed.push(e.id);
+        this.seen.set(e.id, e.status);
+      }
+      if (changed.length === 0) return;
+      untracked(() => this.flashing.set(new Set([...this.flashing(), ...changed])));
+      setTimeout(() => {
+        const next = new Set(this.flashing());
+        changed.forEach((id) => next.delete(id));
+        this.flashing.set(next);
+      }, 1000);
+    });
+  }
+
+  protected flashColour(status: string): string {
+    if (status === 'completed') return 'var(--success-subtle)';
+    if (status === 'declined' || status === 'expired' || status === 'voided') {
+      return 'var(--danger-subtle)';
+    }
+    return 'var(--brand-subtle)';
+  }
   protected readonly pageCount = computed(() =>
     Math.ceil((this.envelopes.data()?.envelopes.total ?? 0) / ENVELOPE_LIST_PAGE_SIZE),
   );
@@ -268,13 +437,26 @@ export class EnvelopeListPage {
   }
 
   protected toggleQuick(value: EnvelopeQuickFilter): void {
-    this.quick.set(this.quick() === value ? null : value);
+    const next = this.quick() === value ? null : value;
+    this.page.set(1);
+    void this.router.navigate([], {
+      queryParams: { vista: viewForQuickFilter(next) },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  protected clearSearch(): void {
+    this.search.set('');
     this.page.set(1);
   }
 
   protected onSearch(event: Event): void {
     this.search.set((event.target as HTMLInputElement).value);
     this.page.set(1);
+  }
+
+  protected morphName(id: string): string {
+    return envelopeMorphName(id);
   }
 
   protected recipientNames(recipients: readonly { name: string }[]): string {

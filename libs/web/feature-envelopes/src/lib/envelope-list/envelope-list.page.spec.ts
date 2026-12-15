@@ -63,13 +63,9 @@ describe('EnvelopeListPage', () => {
     expect(text).toContain('12/12/2026 21:05');
   });
 
-  it('sends the quick filter when one is chosen (FR-03-061)', async () => {
+  it('FR-03-061: the ?vista= view sets the quick filter and names the page', async () => {
     const fixture = TestBed.createComponent(EnvelopeListPage);
-    fixture.detectChanges();
-    const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
-      (b) => b.textContent?.includes('Borradores'),
-    );
-    button?.click();
+    fixture.componentRef.setInput('vista', 'borradores');
     fixture.detectChanges();
     await vi.waitFor(() =>
       expect(request).toHaveBeenLastCalledWith(
@@ -77,6 +73,22 @@ describe('EnvelopeListPage', () => {
         expect.objectContaining({ filter: { quick: 'drafts' } }),
       ),
     );
+    const heading = (fixture.nativeElement as HTMLElement).querySelector('[data-list-heading]');
+    expect(heading?.textContent?.trim()).toBe('Borradores');
+  });
+
+  it('FR-03-061: a chip switches the view through the address', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(EnvelopeListPage);
+    fixture.detectChanges();
+    const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      (b) => b.textContent?.includes('Borradores'),
+    );
+    button?.click();
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { vista: 'borradores' },
+      queryParamsHandling: 'merge',
+    });
   });
 
   it('shows an error with a retry instead of the empty state when loading fails', async () => {

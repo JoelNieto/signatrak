@@ -1,10 +1,19 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { injectQuery } from '@tanstack/angular-query';
 import {
   describeError,
   EnvelopeCommands,
   EnvelopeWorkspaceQueries,
+  trackRecentEnvelope,
 } from '@signatrak/web/data-access';
 import {
   ButtonDirective,
@@ -133,22 +142,28 @@ const STEP_LABELS: Record<Step, MessageKey> = {
             }
           </header>
 
-          <main>
+          <!-- The shell owns <main>; a new step slides in from the side it comes from. -->
+          <div [attr.data-step-direction]="direction()">
             @switch (current()) {
               @case ('documentos') {
-                <st-documents-step [envelope]="env" />
+                <st-documents-step data-step-panel class="block" [envelope]="env" />
               }
               @case ('destinatarios') {
-                <st-recipients-step [envelope]="env" />
+                <st-recipients-step data-step-panel class="block" [envelope]="env" />
               }
               @case ('campos') {
-                <st-fields-step [envelope]="env" />
+                <st-fields-step data-step-panel class="block" [envelope]="env" />
               }
               @case ('revisar') {
-                <st-review-step [envelope]="env" (goTo)="go($event)" />
+                <st-review-step
+                  data-step-panel
+                  class="block"
+                  [envelope]="env"
+                  (goTo)="go($event)"
+                />
               }
             }
-          </main>
+          </div>
 
           <!-- Sticky, so Atrás and Continuar stay in reach on long pages. -->
           <footer
@@ -190,6 +205,11 @@ export class EnvelopeEditorPage {
     (STEPS as readonly string[]).includes(this.paso() ?? '') ? (this.paso() as Step) : 'documentos',
   );
   protected readonly index = computed(() => STEPS.indexOf(this.current()));
+  /** Atrás (or an earlier step) slides in from the left. */
+  protected readonly direction = linkedSignal<number, 'forward' | 'back'>({
+    source: this.index,
+    computation: (i, previous) => (previous && i < previous.source ? 'back' : 'forward'),
+  });
   protected readonly saveError = signal<string | null>(null);
 
   private readonly router = inject(Router);
@@ -201,6 +221,11 @@ export class EnvelopeEditorPage {
 
   protected readonly workspace = injectQuery(() => this.queries.workspace(this.id()));
   protected readonly envelope = computed(() => this.workspace.data()?.envelope);
+  constructor() {
+    // The command palette offers the last envelopes opened.
+    trackRecentEnvelope(this.envelope);
+  }
+
   protected readonly loadError = computed(() => {
     const m = describeError(this.workspace.error());
     return translate(m.key, m.params);

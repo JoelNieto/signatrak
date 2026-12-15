@@ -10,6 +10,7 @@ export const queryKeys = {
     lists: () => [...queryKeys.envelopes.all, 'list'] as const,
     list: (filter: EnvelopeFilterInput, page: number) =>
       [...queryKeys.envelopes.lists(), filter, page] as const,
+    counts: () => [...queryKeys.envelopes.lists(), 'counts'] as const,
     details: () => [...queryKeys.envelopes.all, 'detail'] as const,
     detail: (id: string) => [...queryKeys.envelopes.details(), id] as const,
   },

@@ -106,6 +106,18 @@ type Envelope {
   voidedAt: DateTime
 }
 
+"""
+Envelopes in each sidebar view; same rules as the quick filters (FR-03-061)
+"""
+type EnvelopeCounts {
+  all: Int!
+  completed: Int!
+  drafts: Int!
+  expiredOrDeclined: Int!
+  needsMySignature: Int!
+  waitingForOthers: Int!
+}
+
 input EnvelopeFilterInput {
   from: DateTime
   quick: EnvelopeQuickFilter
@@ -402,6 +414,7 @@ type PageSize {
 
 type Query {
   envelope(id: ID!): Envelope!
+  envelopeCounts: EnvelopeCounts!
   envelopes(filter: EnvelopeFilterInput, page: Int! = 1, pageSize: Int! = 25): EnvelopePage!
   invitations: [Invitation!]!
   me: Me!

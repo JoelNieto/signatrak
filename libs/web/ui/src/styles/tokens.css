@@ -222,6 +222,19 @@
   }
 }
 
+/* One page width for every member page (audit finding L1): 1104 px of content. */
+@utility page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: calc(1104px + 3rem);
+  padding-inline: 1rem;
+  padding-block: 2rem 3rem;
+  @media (width >= 640px) {
+    padding-inline: 1.5rem;
+    padding-block: 2.5rem 4rem;
+  }
+}
+
 @layer base {
   html {
     background: var(--surface);

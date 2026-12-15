@@ -9,7 +9,13 @@ import {
   type TemplateListQuery,
   type TemplateScope,
 } from '@signatrak/web/data-access';
-import { ButtonDirective, DialogComponent, InputDirective, TranslatePipe } from '@signatrak/web/ui';
+import {
+  ButtonDirective,
+  DialogComponent,
+  IconComponent,
+  InputDirective,
+  TranslatePipe,
+} from '@signatrak/web/ui';
 import { LIMITS } from '@signatrak/shared/domain';
 import { formatDateTime, translate } from '@signatrak/shared/i18n';
 import { Confirmation } from '../editor/confirm';
@@ -25,12 +31,13 @@ type TemplateRow = TemplateListQuery['templates'][number];
     RouterLink,
     ButtonDirective,
     DialogComponent,
+    IconComponent,
     InputDirective,
     TranslatePipe,
     UseTemplateDialog,
   ],
   template: `
-    <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6">
+    <div class="page flex flex-col gap-8">
       <header class="flex flex-wrap items-center justify-between gap-4">
         <h1 class="text-heading-lg">{{ 'templates.title' | t }}</h1>
         <button stButton type="button" (click)="creating.set(true)" data-new-template>
@@ -74,10 +81,33 @@ type TemplateRow = TemplateListQuery['templates'][number];
             </button>
           }
         </div>
-        <label class="flex flex-col gap-1 sm:max-w-sm">
-          <span class="text-label">{{ 'templates.search' | t }}</span>
-          <input stInput type="search" [value]="search()" (input)="onSearch($event)" />
-        </label>
+        <div class="flex flex-col gap-1 sm:max-w-sm">
+          <label class="text-label" for="st-template-search">{{ 'templates.search' | t }}</label>
+          <div class="relative">
+            <st-icon
+              name="search"
+              class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-muted"
+            />
+            <input
+              stInput
+              id="st-template-search"
+              type="search"
+              class="w-full pr-10 pl-10 [&::-webkit-search-cancel-button]:hidden"
+              [value]="search()"
+              (input)="onSearch($event)"
+            />
+            @if (search()) {
+              <button
+                type="button"
+                class="absolute top-1/2 right-1 grid size-9 -translate-y-1/2 place-items-center rounded-sm text-ink-muted focus-ring hover:text-ink"
+                [attr.aria-label]="'action.clearSearch' | t"
+                (click)="search.set('')"
+              >
+                <st-icon name="x" />
+              </button>
+            }
+          </div>
+        </div>
       </div>
 
       <div class="overflow-x-auto rounded-lg border border-line">
@@ -85,10 +115,12 @@ type TemplateRow = TemplateListQuery['templates'][number];
           <thead class="bg-surface-sunken text-label text-ink-muted">
             <tr>
               <th class="px-4 py-3">{{ 'templates.column.name' | t }}</th>
-              <th class="px-4 py-3">{{ 'templates.column.roles' | t }}</th>
-              <th class="px-4 py-3">{{ 'templates.column.owner' | t }}</th>
-              <th class="px-4 py-3">{{ 'templates.column.updated' | t }}</th>
-              <th class="px-4 py-3 text-right">{{ 'templates.column.used' | t }}</th>
+              <th class="hidden px-4 py-3 md:table-cell">{{ 'templates.column.roles' | t }}</th>
+              <th class="hidden px-4 py-3 md:table-cell">{{ 'templates.column.owner' | t }}</th>
+              <th class="hidden px-4 py-3 md:table-cell">{{ 'templates.column.updated' | t }}</th>
+              <th class="hidden px-4 py-3 text-right md:table-cell">
+                {{ 'templates.column.used' | t }}
+              </th>
               <th class="px-4 py-3">
                 <span class="sr-only">{{ 'templates.column.actions' | t }}</span>
               </th>
@@ -146,10 +178,15 @@ type TemplateRow = TemplateListQuery['templates'][number];
                       <p class="mt-1 text-ink-muted">{{ t.description }}</p>
                     }
                   </td>
-                  <td class="px-4 py-3 text-ink-muted">{{ roleNames(t) }}</td>
-                  <td class="px-4 py-3 text-ink-muted">{{ t.ownerName }}</td>
-                  <td class="px-4 py-3 text-ink-muted">{{ format(t.updatedAt) }}</td>
-                  <td class="px-4 py-3 text-right tabular-nums">{{ t.timesUsed }}</td>
+                  <!-- Audit R1: on phones the row keeps the name and its actions. -->
+                  <td class="hidden px-4 py-3 text-ink-muted md:table-cell">{{ roleNames(t) }}</td>
+                  <td class="hidden px-4 py-3 text-ink-muted md:table-cell">{{ t.ownerName }}</td>
+                  <td class="hidden px-4 py-3 text-ink-muted md:table-cell">
+                    {{ format(t.updatedAt) }}
+                  </td>
+                  <td class="hidden px-4 py-3 text-right tabular-nums md:table-cell">
+                    {{ t.timesUsed }}
+                  </td>
                   <td class="px-4 py-3">
                     <div class="flex justify-end gap-1 whitespace-nowrap">
                       <button

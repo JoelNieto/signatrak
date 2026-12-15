@@ -142,6 +142,18 @@ export class EnvelopePageModel {
   @Field(() => Int) pageSize!: number;
 }
 
+@ObjectType('EnvelopeCounts', {
+  description: 'Envelopes in each sidebar view; same rules as the quick filters (FR-03-061)',
+})
+export class EnvelopeCountsModel {
+  @Field(() => Int) all!: number;
+  @Field(() => Int) needsMySignature!: number;
+  @Field(() => Int) waitingForOthers!: number;
+  @Field(() => Int) completed!: number;
+  @Field(() => Int) drafts!: number;
+  @Field(() => Int) expiredOrDeclined!: number;
+}
+
 @InputType()
 export class EnvelopeFilterInput {
   @Field(() => QuickFilterEnum, { nullable: true }) quick?: QuickFilter;

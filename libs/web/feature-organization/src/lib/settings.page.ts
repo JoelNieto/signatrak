@@ -29,8 +29,8 @@ type Organization = OrganizationQuery['organization'];
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ButtonDirective, InputDirective, RouterLink, TranslatePipe],
   template: `
-    <div class="mx-auto flex max-w-3xl flex-col gap-5 p-4 sm:p-6">
-      <h1 class="text-heading-lg">{{ 'org.settings.title' | t }}</h1>
+    <div class="flex max-w-3xl flex-col gap-5">
+      <h2 class="text-heading-md" id="st-org-general">{{ 'org.settings.title' | t }}</h2>
       @if (!manager()) {
         <p class="text-body text-ink-muted" role="status">{{ 'org.settings.adminsOnly' | t }}</p>
       } @else if (org(); as o) {

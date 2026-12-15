@@ -1,19 +1,17 @@
-import type { Routes } from '@angular/router';
-import { BrandPage } from './brand.page';
+import { inject } from '@angular/core';
+import { Router, type Routes } from '@angular/router';
 import { MembersPage } from './members.page';
-import { OrganizationLayout } from './organization-layout';
-import { OrganizationSettingsPage } from './settings.page';
+import { SettingsAndBrandPage } from './settings-and-brand.page';
 
 /** `/organizacion/*`, inside the sender shell (FRD-02 "Screens and messages"). */
 export const organizationRoutes: Routes = [
+  { path: 'miembros', component: MembersPage, title: 'org.nav.members' },
+  { path: 'configuracion', component: SettingsAndBrandPage, title: 'org.nav.settingsAndBrand' },
+  // Marca now lives on the settings page; old links land on its section.
   {
-    path: '',
-    component: OrganizationLayout,
-    children: [
-      { path: 'miembros', component: MembersPage },
-      { path: 'configuracion', component: OrganizationSettingsPage },
-      { path: 'marca', component: BrandPage },
-      { path: '', pathMatch: 'full', redirectTo: 'miembros' },
-    ],
+    path: 'marca',
+    redirectTo: () =>
+      inject(Router).createUrlTree(['/organizacion/configuracion'], { fragment: 'marca' }),
   },
+  { path: '', pathMatch: 'full', redirectTo: 'miembros' },
 ];

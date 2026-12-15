@@ -42,6 +42,21 @@ export class EnvelopeLiveUpdates {
     destroyRef.onDestroy(dispose);
   }
 
+  /** FR-03-060: any envelope of the organization changed; lists and view counts refetch. */
+  watchLists(destroyRef: DestroyRef = inject(DestroyRef)): void {
+    const dispose = this.ws().subscribe(
+      { query: 'subscription EnvelopeListUpdated { envelopeListUpdated { envelopeId } }' },
+      {
+        next: () => {
+          void this.queryClient.invalidateQueries({ queryKey: queryKeys.envelopes.lists() });
+        },
+        error: () => undefined,
+        complete: () => undefined,
+      },
+    );
+    destroyRef.onDestroy(dispose);
+  }
+
   /** FR-07-050: the bell's unread count, pushed when it changes. */
   watchUnreadNotifications(
     onCount: (count: number) => void,

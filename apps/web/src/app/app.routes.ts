@@ -1,6 +1,6 @@
 import type { Route, UrlSegment } from '@angular/router';
 import { requireMember, requireMemberChild } from './member.guard';
-import { SenderShell } from './sender-shell';
+import { SenderShell } from '@signatrak/web/feature-shell';
 
 /** FRD-01 account screens: their first path segment. */
 export const AUTH_PATHS = [

@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { injectQuery } from '@tanstack/angular-query';
 import { describeError, TemplateCommands, TemplateQueries } from '@signatrak/web/data-access';
@@ -108,22 +116,33 @@ const STEP_LABELS: Record<Step, MessageKey> = {
             }
           </header>
 
-          <main>
+          <!-- The shell owns <main>; a new step slides in from the side it comes from. -->
+          <div [attr.data-step-direction]="direction()">
             @switch (current()) {
               @case ('documentos') {
-                <st-documents-step [envelope]="model()!" />
+                <st-documents-step data-step-panel class="block" [envelope]="model()!" />
               }
               @case ('roles') {
-                <st-roles-step [template]="t" />
+                <st-roles-step data-step-panel class="block" [template]="t" />
               }
               @case ('campos') {
-                <st-fields-step [envelope]="model()!" savedLabel="templates.editor.saved" />
+                <st-fields-step
+                  data-step-panel
+                  class="block"
+                  [envelope]="model()!"
+                  savedLabel="templates.editor.saved"
+                />
               }
               @case ('ajustes') {
-                <st-template-settings-step [template]="t" (done)="finish()" />
+                <st-template-settings-step
+                  data-step-panel
+                  class="block"
+                  [template]="t"
+                  (done)="finish()"
+                />
               }
             }
-          </main>
+          </div>
 
           <footer
             class="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-4 py-4 sm:-mx-6 sm:px-6"
@@ -167,6 +186,11 @@ export class TemplateEditorPage {
     (STEPS as readonly string[]).includes(this.paso() ?? '') ? (this.paso() as Step) : 'documentos',
   );
   protected readonly index = computed(() => STEPS.indexOf(this.current()));
+  /** Atrás (or an earlier step) slides in from the left. */
+  protected readonly direction = linkedSignal<number, 'forward' | 'back'>({
+    source: this.index,
+    computation: (i, previous) => (previous && i < previous.source ? 'back' : 'forward'),
+  });
   protected readonly saveError = signal<string | null>(null);
 
   private readonly router = inject(Router);

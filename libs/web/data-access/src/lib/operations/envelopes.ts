@@ -32,6 +32,19 @@ const EnvelopeListQuery = graphql(`
   }
 `);
 
+const EnvelopeCountsQuery = graphql(`
+  query EnvelopeCounts {
+    envelopeCounts {
+      all
+      needsMySignature
+      waitingForOthers
+      completed
+      drafts
+      expiredOrDeclined
+    }
+  }
+`);
+
 /**
  * Query options for the envelope list. Inject once in a component and
  * call the methods inside `injectQuery(() => ...)`: the options function is
@@ -46,6 +59,15 @@ export class EnvelopeQueries {
       queryKey: queryKeys.envelopes.list(filter, page),
       queryFn: () =>
         this.client.request(EnvelopeListQuery, { filter, page, pageSize: ENVELOPE_LIST_PAGE_SIZE }),
+    });
+  }
+
+  /** The sidebar's view counts; under the list key, so list invalidation refreshes them. */
+  counts() {
+    return queryOptions({
+      queryKey: queryKeys.envelopes.counts(),
+      queryFn: async () => (await this.client.request(EnvelopeCountsQuery)).envelopeCounts,
+      staleTime: 30_000,
     });
   }
 }

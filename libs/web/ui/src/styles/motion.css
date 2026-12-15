@@ -1,0 +1,176 @@
+/*
+ * Motion (navigation audit, phase 4; docs/design/navigation.md). Motion says
+ * where you are going: short, eased, opacity and transform only (plus the
+ * sidebar's width), never on page load. Under prefers-reduced-motion every
+ * transition is instant (rule at the end). Seal gold never animates.
+ */
+
+:root {
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@keyframes st-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes st-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes st-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--st-rise, 8px));
+  }
+}
+@keyframes st-sink-out {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--st-rise, 8px) * -0.5));
+  }
+}
+@keyframes st-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--st-slide, 24px));
+  }
+}
+@keyframes st-sidebar-out {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes st-sidebar-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes st-bar-in {
+  from {
+    transform: translateY(-100%);
+  }
+}
+@keyframes st-bar-out {
+  to {
+    transform: translateY(-100%);
+  }
+}
+@keyframes st-flash {
+  from {
+    background-color: var(--st-flash, var(--brand-subtle));
+  }
+}
+
+/* Route changes (router withViewTransitions): content cross-fades and rises 8 px. */
+::view-transition-old(root) {
+  animation: st-sink-out var(--motion-fast) var(--ease-exit) both;
+}
+::view-transition-new(root) {
+  animation: st-rise-in var(--motion-base) var(--ease-standard) both;
+}
+/* Back: the page settles from above instead. */
+html[data-nav-direction='back'] {
+  --st-rise: -8px;
+}
+
+/* The sidebar keeps still between sections; entering focus mode slides it out. */
+::view-transition-group(st-sidebar) {
+  animation-duration: var(--motion-slow);
+  animation-timing-function: var(--ease-standard);
+}
+::view-transition-old(st-sidebar):only-child {
+  animation: st-sidebar-out var(--motion-slow) var(--ease-exit) both;
+}
+::view-transition-new(st-sidebar):only-child {
+  animation: st-sidebar-in var(--motion-slow) var(--ease-standard) both;
+}
+::view-transition-new(st-focus-bar):only-child {
+  animation: st-bar-in var(--motion-slow) var(--ease-standard) both;
+}
+::view-transition-old(st-focus-bar):only-child {
+  animation: st-bar-out var(--motion-slow) var(--ease-exit) both;
+}
+
+/* List row → detail header: the title and badge morph. */
+::view-transition-group(*.st-morph) {
+  animation-duration: var(--motion-slow);
+  animation-timing-function: var(--ease-standard);
+}
+
+/* Menus and popovers: fade and scale from 0.96 at the trigger's corner. */
+[data-menu-panel],
+[data-popover] {
+  transition:
+    opacity var(--motion-fast) var(--ease-standard),
+    scale var(--motion-fast) var(--ease-standard),
+    display var(--motion-fast) allow-discrete;
+  transform-origin: top left;
+}
+[data-menu-panel][class*='right-0'] {
+  transform-origin: top right;
+}
+[data-menu-panel][class*='bottom-full'] {
+  transform-origin: bottom left;
+}
+[data-menu-panel][hidden] {
+  display: none;
+  opacity: 0;
+  scale: 0.96;
+}
+@starting-style {
+  [data-menu-panel]:not([hidden]),
+  [data-popover] {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+/* Dialogs (st-dialog, the Más sheet, the palette): backdrop fades, the box rises 8 px. */
+dialog[open] {
+  animation: st-rise-in var(--motion-base) var(--ease-standard);
+}
+dialog[open]::backdrop {
+  animation: st-fade-in var(--motion-base) var(--ease-standard);
+}
+dialog[data-sheet][open] {
+  --st-rise: 100%;
+}
+
+/* Editor and signer ceremony steps slide by direction (data-step-direction). */
+[data-step-panel] {
+  animation: st-slide-in var(--motion-base) var(--ease-standard);
+}
+[data-step-direction='back'] [data-step-panel] {
+  --st-slide: -24px;
+}
+
+/* A live status change briefly tints the row. */
+[data-flash] {
+  animation: st-flash 1s var(--ease-exit);
+}
+
+/* Toasts slide up 16 px. */
+[data-toast] {
+  --st-rise: 16px;
+  animation: st-rise-in var(--motion-base) var(--ease-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

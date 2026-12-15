@@ -9,12 +9,12 @@ import { VerifyEmailPage } from './verify-email.page';
 
 /** FRD-01 and FRD-02 "Screens and messages": the account screens, outside the sender shell. */
 export const authRoutes: Routes = [
-  { path: 'crear-cuenta', component: SignUpPage },
-  { path: 'verificar-correo', component: VerifyEmailPage },
-  { path: 'iniciar-sesion', component: SignInPage },
-  { path: 'iniciar-sesion/codigo', component: SecondFactorPage },
-  { path: 'restablecer', component: ResetPasswordPage },
-  { path: 'sin-organizacion', component: NoOrganizationPage },
+  { path: 'crear-cuenta', component: SignUpPage, title: 'title.signUp' },
+  { path: 'verificar-correo', component: VerifyEmailPage, title: 'title.verifyEmail' },
+  { path: 'iniciar-sesion', component: SignInPage, title: 'title.signIn' },
+  { path: 'iniciar-sesion/codigo', component: SecondFactorPage, title: 'title.secondFactor' },
+  { path: 'restablecer', component: ResetPasswordPage, title: 'title.resetPassword' },
+  { path: 'sin-organizacion', component: NoOrganizationPage, title: 'title.noOrganization' },
   // FRD-02: the invitation link.
-  { path: 'invitacion/:token', component: InvitationPage },
+  { path: 'invitacion/:token', component: InvitationPage, title: 'title.invitation' },
 ];

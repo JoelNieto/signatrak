@@ -56,7 +56,9 @@ test('FR-01-012: the app sends a signed-out visitor to sign in, then back', asyn
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page.locator('[data-member-name]')).toHaveText('Ana Duarte');
 
-  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  // The sidebar's account menu holds Cerrar sesión.
+  await page.locator('[data-account-menu]').click();
+  await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click();
   await expect(page).toHaveURL(/\/iniciar-sesion$/);
 });
 

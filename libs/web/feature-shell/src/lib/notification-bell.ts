@@ -4,6 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   inject,
+  input,
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -24,7 +25,7 @@ const TEXT: Record<Item['kind'], MessageKey> = {
 };
 
 /**
- * FR-07-050, FR-07-051: the bell in the app bar. The count is live; opening
+ * FR-07-050, FR-07-051: the bell in the sidebar (or the phone's top bar). The count is live; opening
  * the list marks what it shows as read.
  */
 @Component({
@@ -68,7 +69,9 @@ const TEXT: Record<Item['kind'], MessageKey> = {
     @if (open()) {
       <div
         id="st-bell-panel"
-        class="absolute right-0 z-20 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface-raised shadow-float"
+        data-popover
+        class="absolute z-30 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface-raised shadow-float"
+        [class]="placement() === 'side' ? 'left-full top-0 ml-2' : 'right-0 top-full mt-2'"
         role="region"
         [attr.aria-label]="'notifications.title' | t"
       >
@@ -124,7 +127,10 @@ const TEXT: Record<Item['kind'], MessageKey> = {
 })
 export class NotificationBell {
   private readonly inbox = inject(NotificationInbox);
-  private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** `side`: opens beside the sidebar; `below`: under the phone's top bar. */
+  readonly placement = input<'side' | 'below'>('below');
 
   protected readonly unread = signal(0);
   protected readonly open = signal(false);

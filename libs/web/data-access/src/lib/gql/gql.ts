@@ -41,6 +41,7 @@ type Documents = {
     "\n  mutation SealedDownloadUrl($envelopeId: ID!, $part: SealedPart!) {\n    sealedDownloadUrl(envelopeId: $envelopeId, part: $part)\n  }\n": typeof types.SealedDownloadUrlDocument,
     "\n  mutation DuplicateEnvelope($id: ID!) {\n    duplicateEnvelope(id: $id) {\n      id\n    }\n  }\n": typeof types.DuplicateEnvelopeDocument,
     "\n  query EnvelopeList($filter: EnvelopeFilterInput, $page: Int!, $pageSize: Int!) {\n    envelopes(filter: $filter, page: $page, pageSize: $pageSize) {\n      total\n      page\n      pageSize\n      items {\n        id\n        title\n        status\n        senderId\n        lastActivityAt\n        canSign\n        recipients {\n          id\n          name\n          email\n          type\n          status\n        }\n      }\n    }\n  }\n": typeof types.EnvelopeListDocument,
+    "\n  query EnvelopeCounts {\n    envelopeCounts {\n      all\n      needsMySignature\n      waitingForOthers\n      completed\n      drafts\n      expiredOrDeclined\n    }\n  }\n": typeof types.EnvelopeCountsDocument,
     "\n  query Notifications {\n    notifications {\n      id\n      kind\n      envelopeId\n      envelopeTitle\n      signerName\n      recipientEmail\n      expiresAt\n      readAt\n      createdAt\n    }\n  }\n": typeof types.NotificationsDocument,
     "\n  query UnreadNotificationCount {\n    unreadNotificationCount\n  }\n": typeof types.UnreadNotificationCountDocument,
     "\n  mutation MarkNotificationsRead($ids: [ID!]!) {\n    markNotificationsRead(ids: $ids)\n  }\n": typeof types.MarkNotificationsReadDocument,
@@ -106,6 +107,7 @@ const documents: Documents = {
     "\n  mutation SealedDownloadUrl($envelopeId: ID!, $part: SealedPart!) {\n    sealedDownloadUrl(envelopeId: $envelopeId, part: $part)\n  }\n": types.SealedDownloadUrlDocument,
     "\n  mutation DuplicateEnvelope($id: ID!) {\n    duplicateEnvelope(id: $id) {\n      id\n    }\n  }\n": types.DuplicateEnvelopeDocument,
     "\n  query EnvelopeList($filter: EnvelopeFilterInput, $page: Int!, $pageSize: Int!) {\n    envelopes(filter: $filter, page: $page, pageSize: $pageSize) {\n      total\n      page\n      pageSize\n      items {\n        id\n        title\n        status\n        senderId\n        lastActivityAt\n        canSign\n        recipients {\n          id\n          name\n          email\n          type\n          status\n        }\n      }\n    }\n  }\n": types.EnvelopeListDocument,
+    "\n  query EnvelopeCounts {\n    envelopeCounts {\n      all\n      needsMySignature\n      waitingForOthers\n      completed\n      drafts\n      expiredOrDeclined\n    }\n  }\n": types.EnvelopeCountsDocument,
     "\n  query Notifications {\n    notifications {\n      id\n      kind\n      envelopeId\n      envelopeTitle\n      signerName\n      recipientEmail\n      expiresAt\n      readAt\n      createdAt\n    }\n  }\n": types.NotificationsDocument,
     "\n  query UnreadNotificationCount {\n    unreadNotificationCount\n  }\n": types.UnreadNotificationCountDocument,
     "\n  mutation MarkNotificationsRead($ids: [ID!]!) {\n    markNotificationsRead(ids: $ids)\n  }\n": types.MarkNotificationsReadDocument,
@@ -266,6 +268,10 @@ export function graphql(source: "\n  mutation DuplicateEnvelope($id: ID!) {\n   
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query EnvelopeList($filter: EnvelopeFilterInput, $page: Int!, $pageSize: Int!) {\n    envelopes(filter: $filter, page: $page, pageSize: $pageSize) {\n      total\n      page\n      pageSize\n      items {\n        id\n        title\n        status\n        senderId\n        lastActivityAt\n        canSign\n        recipients {\n          id\n          name\n          email\n          type\n          status\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  query EnvelopeList($filter: EnvelopeFilterInput, $page: Int!, $pageSize: Int!) {\n    envelopes(filter: $filter, page: $page, pageSize: $pageSize) {\n      total\n      page\n      pageSize\n      items {\n        id\n        title\n        status\n        senderId\n        lastActivityAt\n        canSign\n        recipients {\n          id\n          name\n          email\n          type\n          status\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query EnvelopeCounts {\n    envelopeCounts {\n      all\n      needsMySignature\n      waitingForOthers\n      completed\n      drafts\n      expiredOrDeclined\n    }\n  }\n"): (typeof documents)["\n  query EnvelopeCounts {\n    envelopeCounts {\n      all\n      needsMySignature\n      waitingForOthers\n      completed\n      drafts\n      expiredOrDeclined\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
