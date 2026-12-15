@@ -95,6 +95,26 @@ export interface FieldChange {
   progress: SignerProgress;
 }
 
+/** FR-07-031: the completed copy page, opened from the completed email for 30 days. */
+export type CompletedCopy =
+  | { state: 'sealing' }
+  | { state: 'closed'; openUntil: string }
+  | {
+      state: 'ready';
+      envelopeTitle: string;
+      organizationName: string;
+      senderName: string;
+      branding: { colour: string | null; logoUrl: string | null };
+      sealedOn: string;
+      openUntil: string;
+      verificationCode: string;
+      documents: { name: string; pageCount: number | null }[];
+      signers: { name: string; signedOn: string | null }[];
+    };
+
+export type ReadyCopy = Extract<CompletedCopy, { state: 'ready' }>;
+export type CopyPart = 'documents' | 'certificate';
+
 export interface FinishResult {
   envelopeCompleted: boolean;
   sealed: boolean;
@@ -205,5 +225,14 @@ export class SigningApi {
 
   downloadUrl(): string {
     return `${this.base}/download`;
+  }
+
+  /** FR-07-031: no session needed; the link is the credential for 30 days after sealing. */
+  completedCopy(): Promise<CompletedCopy> {
+    return this.call(this.http.get<CompletedCopy>(`${this.base}/completed-copy`));
+  }
+
+  copyPartUrl(part: CopyPart): string {
+    return `${this.base}/completed-copy/${part}`;
   }
 }

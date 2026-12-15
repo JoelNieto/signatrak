@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { ButtonDirective, TranslatePipe } from '@signatrak/web/ui';
+import type { ReadyCopy } from '../signing-api';
+import { CompletedCopyView } from '../copy/completed-copy.view';
+import { SealMark } from '../seal-mark';
 import type { MessageKey } from '@signatrak/shared/i18n';
 
 export type DoneState = 'waiting' | 'sealing' | 'sealed' | 'declined';
@@ -13,7 +16,7 @@ export type DoneState = 'waiting' | 'sealing' | 'sealed' | 'declined';
 @Component({
   selector: 'st-done-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonDirective, TranslatePipe],
+  imports: [ButtonDirective, TranslatePipe, CompletedCopyView, SealMark],
   template: `
     <h1 class="text-heading-lg outline-none" tabindex="-1" data-step-heading>
       {{ (state() === 'declined' ? 'sign.declineTitle' : 'sign.done') | t }}
@@ -30,21 +33,29 @@ export type DoneState = 'waiting' | 'sealing' | 'sealed' | 'declined';
         </figcaption>
       </figure>
     }
-    @if (detail(); as key) {
-      <p class="mt-6 text-body-lg">{{ key | t: { remitente: senderName() } }}</p>
-    }
-    @if (state() === 'sealed') {
-      <div class="mt-6 flex flex-col gap-4 rounded-md border border-seal p-5">
-        <p class="flex items-center gap-2 text-label text-seal-text">
-          <svg aria-hidden="true" viewBox="0 0 20 20" class="size-5 fill-current">
-            <path
-              d="M10 1.5l2.2 1.6 2.7-.1.8 2.6 2.2 1.6-.9 2.6.9 2.6-2.2 1.6-.8 2.6-2.7-.1L10 18.5l-2.2-1.6-2.7.1-.8-2.6-2.2-1.6.9-2.6-.9-2.6 2.2-1.6.8-2.6 2.7.1L10 1.5zm-1.2 11.3l5-5-1.1-1.1-3.9 3.9-1.8-1.8-1.1 1.1 2.9 2.9z"
-            />
-          </svg>
-          {{ 'sign.doneSealed' | t }}
-        </p>
-        <a stButton size="lg" [href]="downloadUrl()">{{ 'sign.download' | t }}</a>
-      </div>
+    @if (copy(); as c) {
+      <!-- FR-07-031: once sealed, the Listo screen is the completed copy. -->
+      <p class="mt-6 text-body-lg">{{ 'sign.doneSealed' | t }}</p>
+      <st-completed-copy-view
+        class="mt-6"
+        [copy]="c"
+        [sealedUrl]="sealedUrl()"
+        [certificateUrl]="certificateUrl()"
+      />
+    } @else {
+      @if (detail(); as key) {
+        <p class="mt-6 text-body-lg">{{ key | t: { remitente: senderName() } }}</p>
+      }
+      @if (state() === 'sealed') {
+        <!-- Past the completed copy's 30 days: the session download (FR-06-051). -->
+        <div class="mt-6 flex flex-col gap-4 rounded-md border border-seal p-5">
+          <p class="flex items-center gap-2 text-label text-seal-text">
+            <st-seal-mark class="size-5" />
+            {{ 'sign.doneSealed' | t }}
+          </p>
+          <a stButton size="lg" [href]="downloadUrl()">{{ 'sign.download' | t }}</a>
+        </div>
+      }
     }
   `,
 })
@@ -56,6 +67,10 @@ export class DoneView {
   readonly signatureUrl = input<string | null>(null);
   readonly signerName = input('');
   readonly signedOn = input('');
+  /** FR-07-031: the completed copy, once sealed and while its link is open. */
+  readonly copy = input<ReadyCopy | null>(null);
+  readonly sealedUrl = input('');
+  readonly certificateUrl = input('');
 
   protected readonly detail = computed<MessageKey | null>(() => {
     switch (this.state()) {

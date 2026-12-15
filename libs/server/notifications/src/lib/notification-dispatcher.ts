@@ -257,7 +257,10 @@ export class NotificationDispatcher {
       .select({ id: recipients.id, tokenVersion: recipients.tokenVersion })
       .from(recipients)
       .where(and(eq(recipients.id, recipientId), eq(recipients.envelopeId, envelope.id)));
-    return recipient ? this.links.linkFor(recipient.id, recipient.tokenVersion).url : null;
+    if (!recipient) return null;
+    const url = this.links.linkFor(recipient.id, recipient.tokenVersion).url;
+    // FR-07-031: the completed email opens the completed copy page, not the ceremony.
+    return n.kind === 'envelope_completed' ? `${url}/copia` : url;
   }
 
   /** FR-07-030: the sealed PDF as an attachment when it is 10 MB or smaller. */

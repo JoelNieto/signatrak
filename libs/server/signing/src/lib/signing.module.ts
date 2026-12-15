@@ -4,12 +4,14 @@ import { SignerAccess } from './signer-access';
 import { SignerIdentityService } from './signer-identity.service';
 import { SignerDocumentService } from './signer-document.service';
 import { SignerCompletionService } from './signer-completion.service';
+import { SignerCopyService } from './signer-copy.service';
 
 const services = [
   SignerAccess,
   SignerIdentityService,
   SignerDocumentService,
   SignerCompletionService,
+  SignerCopyService,
 ];
 
 /**

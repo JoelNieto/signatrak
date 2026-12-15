@@ -349,7 +349,10 @@ describe('NotificationDispatcher (FR-07-002)', () => {
     await db.transaction((tx) => notifier.enqueue(tx, [completed]));
     await dispatcher.deliver(await queuedFor(envelope.id));
     expect(mail.sent[1].attachments?.some((a) => a.contentType === 'application/pdf')).toBe(false);
-    expect(mail.sent[1].text).toContain(links.linkFor(signer.id, signer.tokenVersion).url);
+    // FR-07-031: the link opens the completed copy page, not the signing ceremony.
+    const copyUrl = `${links.linkFor(signer.id, signer.tokenVersion).url}/copia`;
+    expect(mail.sent[1].text).toContain(copyUrl);
+    expect(mail.sent[0].text).toContain(copyUrl);
   });
 
   it('FR-07-040, AC-07-12: an SMS code goes to the phone with the code only', async () => {

@@ -657,6 +657,79 @@
         ]
       }
     },
+    "/v1/signing/{token}/completed-copy": {
+      "get": {
+        "operationId": "SigningController_completedCopy_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompletedCopyDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "link.invalid"
+          },
+          "410": {
+            "description": "The link no longer works; reason is link.<problem> (FR-04-003)"
+          }
+        },
+        "tags": [
+          "signing"
+        ]
+      }
+    },
+    "/v1/signing/{token}/completed-copy/{part}": {
+      "get": {
+        "operationId": "SigningController_completedCopyPart_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Location: short-lived signed URL of the part"
+          },
+          "409": {
+            "description": "notSealed, copyLinkClosed (past 30 days)"
+          },
+          "410": {
+            "description": "The link no longer works; reason is link.<problem> (FR-04-003)"
+          }
+        },
+        "tags": [
+          "signing"
+        ]
+      }
+    },
     "/v1/envelopes/{id}/signing-session": {
       "post": {
         "operationId": "MemberSigningController_start_v1",
@@ -1745,6 +1818,92 @@
         },
         "required": [
           "declined"
+        ]
+      },
+      "CompletedCopyDocumentDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "pageCount": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "pageCount"
+        ]
+      },
+      "CompletedCopySignerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "signedOn": {
+            "type": "string",
+            "nullable": true,
+            "description": "dd/mm/aaaa, America/Panama"
+          }
+        },
+        "required": [
+          "name",
+          "signedOn"
+        ]
+      },
+      "CompletedCopyDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "sealing",
+              "closed",
+              "ready"
+            ],
+            "description": "sealing: not sealed yet; closed: past 30 days, download with a code (FR-06-051)"
+          },
+          "openUntil": {
+            "type": "string",
+            "description": "dd/mm/aaaa: the last day the link opens the copy"
+          },
+          "envelopeTitle": {
+            "type": "string"
+          },
+          "organizationName": {
+            "type": "string"
+          },
+          "senderName": {
+            "type": "string"
+          },
+          "branding": {
+            "$ref": "#/components/schemas/SignerBrandingDto"
+          },
+          "sealedOn": {
+            "type": "string",
+            "description": "dd/mm/aaaa"
+          },
+          "verificationCode": {
+            "type": "string",
+            "description": "XXXX-XXXX-XXXX, for /verificar/{code}"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompletedCopyDocumentDto"
+            }
+          },
+          "signers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompletedCopySignerDto"
+            }
+          }
+        },
+        "required": [
+          "state"
         ]
       },
       "MemberSigningStartDto": {
