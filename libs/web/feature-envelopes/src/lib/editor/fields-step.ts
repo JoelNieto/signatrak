@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -6,6 +7,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   OnInit,
   output,
@@ -498,6 +500,13 @@ interface Gesture {
 })
 export class FieldsStep implements OnInit {
   readonly envelope = input.required<EditorModel>();
+  /**
+   * Where to open, from a link elsewhere (Revisar y enviar): a document's page,
+   * or the envelope's last page, where a missing Firma usually goes.
+   */
+  readonly openAt = input<{ documentId: string; page: number } | 'last' | null>(null);
+  /** The signer selected on opening, so new fields are theirs (a missing Firma, FR-03-040). */
+  readonly openFor = input<string | null>(null);
   /** What "saved" reads as: a draft, or a template. */
   readonly savedLabel = input<MessageKey>('draft.saved');
   /** The envelope editor lets the sender change recipients from here; templates edit roles elsewhere. */
@@ -531,6 +540,7 @@ export class FieldsStep implements OnInit {
   );
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private scrollFrame = 0;
+  private readonly injector = inject(Injector);
   protected readonly tool = signal<FieldType | null>(null);
   protected readonly signerId = signal<string | null>(null);
   protected readonly selectedKey = signal<string | null>(null);
@@ -607,7 +617,21 @@ export class FieldsStep implements OnInit {
     this.history = new FieldHistory(initial);
     this.saved = initial;
     this.fields.set(initial);
-    this.signerId.set(this.signers()[0]?.id ?? null);
+    const openFor = this.openFor();
+    this.signerId.set(
+      this.signers().find((s) => s.id === openFor)?.id ?? this.signers()[0]?.id ?? null,
+    );
+    const at = this.openAt();
+    if (at) {
+      const pages = this.pages();
+      const target =
+        at === 'last'
+          ? pages.length - 1
+          : pages.findIndex((p) => p.documentId === at.documentId && p.page === at.page);
+      if (target >= 0) {
+        afterNextRender(() => this.goToPage(target, true), { injector: this.injector });
+      }
+    }
   }
 
   /** Saves what is pending first, so no field is saved for a signer the sender then removes. */
@@ -637,7 +661,7 @@ export class FieldsStep implements OnInit {
     });
   }
 
-  protected goToPage(index: number): void {
+  protected goToPage(index: number, instant = false): void {
     const target = clampPageIndex(index, this.pages().length);
     const el = this.scroller()?.nativeElement;
     const page = el?.querySelectorAll<HTMLElement>('[data-page]')[target];
@@ -646,7 +670,7 @@ export class FieldsStep implements OnInit {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     // A document's first page brings its name into view too; 24 px is the scroller's padding.
     const anchor = this.pages()[target]?.page === 1 ? (page.closest('section') ?? page) : page;
-    el.scrollTo({ top: anchor.offsetTop - 24, behavior: reduce ? 'auto' : 'smooth' });
+    el.scrollTo({ top: anchor.offsetTop - 24, behavior: reduce || instant ? 'auto' : 'smooth' });
   }
 
   protected goToDocument(documentId: string): void {

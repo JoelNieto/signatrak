@@ -14,6 +14,12 @@ import type { EditorField } from './field-editor-state';
 import type { NavPage } from './page-navigation';
 import { PageImage } from './page-image';
 
+/** What a thumbnail needs of a field: where it is and whose it is. */
+export type NavField = Pick<
+  EditorField,
+  'documentId' | 'page' | 'recipientId' | 'x' | 'y' | 'width' | 'height'
+> & { key?: string; id?: string | null };
+
 interface DocumentGroup {
   documentId: string;
   name: string;
@@ -31,15 +37,23 @@ interface DocumentGroup {
   imports: [PageImage, TranslatePipe],
   host: { class: 'block' },
   template: `
-    <nav [attr.aria-label]="'fields.pages' | t" class="flex flex-col gap-5 p-3">
+    <nav
+      [attr.aria-label]="'fields.pages' | t"
+      class="p-3"
+      [class]="layout() === 'grid' ? 'flex flex-wrap gap-x-8 gap-y-5' : 'flex flex-col gap-5'"
+    >
       @for (group of groups(); track group.documentId) {
-        <section class="flex flex-col gap-2" [attr.aria-label]="group.name">
-          @if (groups().length > 1) {
+        <section class="flex min-w-0 max-w-full flex-col gap-2" [attr.aria-label]="group.name">
+          @if (groups().length > 1 || layout() === 'grid') {
             <h3 class="truncate px-1 text-caption text-ink-muted" [title]="group.name">
               {{ group.name }}
             </h3>
           }
-          <ol class="flex flex-col gap-3">
+          <ol
+            [class]="
+              layout() === 'grid' ? 'flex flex-wrap gap-3 [&>li]:w-32' : 'flex flex-col gap-3'
+            "
+          >
             @for (p of group.pages; track p.index) {
               <li>
                 <button
@@ -61,7 +75,7 @@ interface DocumentGroup {
                   >
                     <st-page-image [documentId]="p.documentId" [page]="p.page" />
                     <!-- The page's fields, where they sit, in their signer's colour. -->
-                    @for (f of fieldsOn(p); track f.key) {
+                    @for (f of fieldsOn(p); track $index) {
                       <span
                         class="absolute rounded-[1px] border"
                         [class]="tone(f)"
@@ -90,11 +104,13 @@ interface DocumentGroup {
 })
 export class PageNavigator {
   readonly pages = input.required<readonly NavPage[]>();
-  readonly fields = input.required<readonly EditorField[]>();
+  readonly fields = input.required<readonly NavField[]>();
   /** The signer colour of each recipient (or role) id. */
   readonly colours = input.required<ReadonlyMap<string, string | null | undefined>>();
-  /** The page the editor shows, by its index across documents. */
+  /** The page the editor shows, by its index across documents; -1 for none (the review's grid). */
   readonly current = input(0);
+  /** `rail`: one column beside the editor. `grid`: every page at once, as in Revisar y enviar. */
+  readonly layout = input<'rail' | 'grid'>('rail');
   readonly pick = output<number>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -111,7 +127,7 @@ export class PageNavigator {
 
   /** Fields per page, keyed "documentId:page". */
   private readonly byPage = computed(() => {
-    const map = new Map<string, EditorField[]>();
+    const map = new Map<string, NavField[]>();
     for (const f of this.fields()) {
       const key = `${f.documentId}:${f.page}`;
       map.set(key, [...(map.get(key) ?? []), f]);
@@ -122,17 +138,18 @@ export class PageNavigator {
   constructor() {
     // Keep the current page's thumbnail in sight as the editor scrolls.
     afterRenderEffect(() => {
+      if (this.layout() !== 'rail') return;
       const index = this.current();
       const thumb = this.host.nativeElement.querySelector(`[data-thumb="${index}"]`);
       thumb?.scrollIntoView?.({ block: 'nearest' });
     });
   }
 
-  protected fieldsOn(p: NavPage): EditorField[] {
+  protected fieldsOn(p: NavPage): NavField[] {
     return this.byPage().get(`${p.documentId}:${p.page}`) ?? [];
   }
 
-  protected tone(f: EditorField): string {
+  protected tone(f: NavField): string {
     const t = signerTone(this.colours().get(f.recipientId) ?? null);
     return `${t.border} ${t.fill}`;
   }

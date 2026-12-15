@@ -353,6 +353,8 @@
   "fields.signerNumber": "Firmante {n}",
   "fields.noneSelected": "Selecciona un campo en la página para ver y cambiar sus opciones.",
   "fields.position": "Página {page} · {width} × {height} pt",
+  "review.preview": "Vista previa",
+  "review.previewHint": "Cada página con sus campos, en el color de cada firmante. Haz clic en una página para cambiarlos.",
   "review.documents": "Documentos",
   "review.recipients": "Destinatarios",
   "review.fieldsPerSigner": "{n} campos",
