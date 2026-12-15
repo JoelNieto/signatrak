@@ -64,9 +64,23 @@ export interface ReviewLink {
             class="flex flex-col gap-4 rounded-lg border border-line p-6"
             data-review-preview
           >
-            <div class="flex flex-col gap-1">
-              <h2 class="text-heading-md">{{ 'review.preview' | t }}</h2>
-              <p class="text-body-sm text-ink-muted">{{ 'review.previewHint' | t }}</p>
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="flex flex-col gap-1">
+                <h2 class="text-heading-md">{{ 'review.preview' | t }}</h2>
+                <p class="text-body-sm text-ink-muted">{{ 'review.previewHint' | t }}</p>
+              </div>
+              <button
+                stButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                [disabled]="!hasSigners()"
+                (click)="previewAs.emit(null)"
+                data-preview-as
+              >
+                <st-icon name="eye" [size]="16" />
+                {{ 'preview.openAs' | t }}
+              </button>
             </div>
             <st-page-navigator
               layout="grid"
@@ -215,20 +229,27 @@ export interface ReviewLink {
                     }
                     <span class="truncate font-medium">{{ r.name }}</span>
                   </span>
-                  <span
-                    class="shrink-0"
-                    [class]="
-                      r.type === 'signer' && fieldCount(r.id) === 0
-                        ? 'text-danger'
-                        : 'text-ink-muted'
-                    "
-                  >
-                    @if (r.type === 'signer') {
+                  @if (r.type === 'signer') {
+                    <!-- The count opens the preview through this signer's eyes. -->
+                    <button
+                      type="button"
+                      class="inline-flex shrink-0 items-center gap-1 rounded-sm underline-offset-4 focus-ring hover:underline"
+                      [class]="fieldCount(r.id) === 0 ? 'text-danger' : 'text-brand'"
+                      [title]="'preview.asNamed' | t: { nombre: r.name }"
+                      [attr.aria-label]="
+                        ('review.fieldsPerSigner' | t: { n: fieldCount(r.id) }) +
+                        ' · ' +
+                        ('preview.asNamed' | t: { nombre: r.name })
+                      "
+                      (click)="previewAs.emit(r.id)"
+                      [attr.data-preview-signer]="r.id"
+                    >
+                      <st-icon name="eye" [size]="14" />
                       {{ 'review.fieldsPerSigner' | t: { n: fieldCount(r.id) } }}
-                    } @else {
-                      {{ typeLabel(r.type) }}
-                    }
-                  </span>
+                    </button>
+                  } @else {
+                    <span class="shrink-0 text-ink-muted">{{ typeLabel(r.type) }}</span>
+                  }
                 </li>
               }
             </ol>
@@ -257,6 +278,8 @@ export interface ReviewLink {
 export class ReviewStep {
   readonly envelope = input.required<Workspace>();
   readonly goTo = output<ReviewLink>();
+  /** Opens the signer preview, for one signer or the first. */
+  readonly previewAs = output<string | null>();
 
   protected readonly limits = LIMITS;
   protected readonly maxMessage = LIMITS.maxMessageLength;
@@ -279,6 +302,9 @@ export class ReviewStep {
   );
 
   protected readonly pages = computed(() => flattenPages(this.envelope().documents));
+  protected readonly hasSigners = computed(() =>
+    this.envelope().recipients.some((r) => r.type === 'signer'),
+  );
   protected readonly colours = computed(
     () => new Map(this.envelope().recipients.map((r) => [r.id, r.colour] as const)),
   );
