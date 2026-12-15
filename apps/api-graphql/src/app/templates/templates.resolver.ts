@@ -174,7 +174,8 @@ export class TemplatesResolver {
   }
 
   @Mutation(() => [SenderFieldModel], {
-    description: "FR-05-050..052; returns all of the template's sender fields",
+    description:
+      'FR-05-050..052; returns the saved fields in request order; settings apply to every placement of a key',
   })
   async upsertTemplateSenderFields(
     @CurrentActor() actor: Actor,

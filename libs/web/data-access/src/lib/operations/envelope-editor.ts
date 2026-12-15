@@ -8,6 +8,8 @@ import type {
   FieldInput,
   RecipientInput,
   RecipientPatchInput,
+  SenderFieldInput,
+  SenderValueInput,
   UpdateEnvelopeInput,
 } from '../gql/graphql';
 import { GraphqlClient } from '../graphql-client';
@@ -91,6 +93,28 @@ const EnvelopeWorkspaceQuery = graphql(`
         label
         placeholder
         maxLength
+      }
+      senderFields {
+        id
+        documentId
+        key
+        type
+        page
+        x
+        y
+        width
+        height
+        label
+        required
+        placeholder
+        maxLength
+        multiline
+        minValue
+        maxValue
+        decimals
+        options
+        defaultValue
+        value
       }
       auditTrail {
         id
@@ -205,6 +229,21 @@ const RemoveRecipient = graphql(`
 const UpsertFields = graphql(`
   mutation UpsertFields($envelopeId: ID!, $fields: [FieldInput!]!) {
     upsertFields(envelopeId: $envelopeId, fields: $fields) {
+      id
+    }
+  }
+`);
+const UpsertSenderFields = graphql(`
+  mutation UpsertSenderFields($envelopeId: ID!, $fields: [SenderFieldInput!]!) {
+    upsertSenderFields(envelopeId: $envelopeId, fields: $fields) {
+      id
+      key
+    }
+  }
+`);
+const SetSenderFieldValues = graphql(`
+  mutation SetSenderFieldValues($envelopeId: ID!, $values: [SenderValueInput!]!) {
+    setSenderFieldValues(envelopeId: $envelopeId, values: $values) {
       id
     }
   }
@@ -365,6 +404,21 @@ export class EnvelopeCommands {
   async upsertFields(envelopeId: string, fields: FieldInput[]): Promise<string[]> {
     const { upsertFields } = await this.client.request(UpsertFields, { envelopeId, fields });
     return upsertFields.map((f) => f.id);
+  }
+  /**
+   * FR-05-050..052: sender field placements; returns each saved field's id and
+   * key in request order. Not followed by a refetch, like `upsertFields`.
+   */
+  async upsertSenderFields(
+    envelopeId: string,
+    fields: SenderFieldInput[],
+  ): Promise<{ id: string; key: string }[]> {
+    const r = await this.client.request(UpsertSenderFields, { envelopeId, fields });
+    return r.upsertSenderFields;
+  }
+  /** FR-05-054: the sender's values by key; blank clears one. */
+  setSenderFieldValues(envelopeId: string, values: SenderValueInput[]) {
+    return this.run(envelopeId, SetSenderFieldValues, { envelopeId, values });
   }
   async deleteFields(envelopeId: string, ids: string[]): Promise<number> {
     const { deleteFields } = await this.client.request(DeleteFields, { envelopeId, ids });

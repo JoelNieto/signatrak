@@ -40,6 +40,19 @@ const ENVELOPE: SignerEnvelope = {
   consented: true,
   documents: [{ id: 'd1', name: 'Contrato', order: 1, pages: [{ width: 612, height: 792 }] }],
   fields: FIELDS,
+  senderValues: [
+    {
+      documentId: 'd1',
+      page: 1,
+      x: 50,
+      y: 100,
+      width: 200,
+      height: 20,
+      label: 'Salario',
+      text: '1,200.00',
+      multiline: false,
+    },
+  ],
   signatures: { signature: null, initials: null },
   progress: {
     order: ['f-text', 'f-check', 'f-sign'],
@@ -109,6 +122,15 @@ describe('DocumentStep (FR-04-021..044)', () => {
     expect(root().querySelectorAll('[id^="field-"]')).toHaveLength(3);
     // FR-04-034: Nombre is a preview, not a control.
     expect(text()).toContain('Juan Ríos');
+  });
+
+  it('AC-05-15 / FR-05-056: sender values are printed text marked as the sender’s, not fields', () => {
+    const value = root().querySelector('[data-sender-value]') as HTMLElement;
+    expect(value.textContent).toContain('1,200.00');
+    expect(value.getAttribute('title')).toBe('Completado por el remitente: Salario');
+    expect(value.closest('button')).toBeNull();
+    // The guide counts only the signer's own fields.
+    expect(text()).toContain('Campo 1 de 3');
   });
 
   it('FR-04-024: each document links to its original PDF', () => {

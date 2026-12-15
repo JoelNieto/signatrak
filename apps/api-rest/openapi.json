@@ -1544,6 +1544,52 @@
           "adoptedSignatureId"
         ]
       },
+      "SenderValueDto": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string"
+          },
+          "page": {
+            "type": "number",
+            "description": "1-based"
+          },
+          "x": {
+            "type": "number",
+            "description": "PDF points from the top-left corner"
+          },
+          "y": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "label": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "As printed: dd/mm/aaaa, es-PA separators (FR-05-057)"
+          },
+          "multiline": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "documentId",
+          "page",
+          "x",
+          "y",
+          "width",
+          "height",
+          "label",
+          "text",
+          "multiline"
+        ]
+      },
       "AdoptedSignatureDto": {
         "type": "object",
         "properties": {
@@ -1699,6 +1745,13 @@
               "$ref": "#/components/schemas/SignerFieldDto"
             }
           },
+          "senderValues": {
+            "description": "FR-05-056: the sender’s values, read-only",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SenderValueDto"
+            }
+          },
           "signatures": {
             "$ref": "#/components/schemas/AdoptedSignaturesDto"
           },
@@ -1718,6 +1771,7 @@
           "consented",
           "documents",
           "fields",
+          "senderValues",
           "signatures",
           "progress",
           "preview"

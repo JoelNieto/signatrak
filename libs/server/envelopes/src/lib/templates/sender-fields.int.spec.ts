@@ -126,17 +126,19 @@ describe('sender fields on a template (FR-05-050..052, BR-05-10)', () => {
   it('assigns keys from the first label and keeps one value per key', async () => {
     const { first, all, template } = await jobContract();
     expect(first.map((f) => f.key)).toEqual(['puesto', 'salario', 'fecha-de-inicio']);
-    expect(all.filter((f) => f.key === 'puesto')).toHaveLength(2);
+    // The saved rows come back in request order.
+    expect(all.map((f) => [f.key, f.page])).toEqual([['puesto', 3]]);
 
     const detail = await templatesService.get(ana(), template.id);
     expect(detail.fields).toHaveLength(1);
     expect(detail.senderFields).toHaveLength(4);
+    expect(detail.senderFields.filter((f) => f.key === 'puesto')).toHaveLength(2);
   });
 
   it('keeps the key when the label is renamed and applies settings to every placement', async () => {
-    const { template, doc, all } = await jobContract();
-    const puesto = all.find((f) => f.key === 'puesto' && f.page === 1);
-    const renamed = await templatesService.upsertSenderFields(ana(), template.id, [
+    const { template, doc, first } = await jobContract();
+    const puesto = first.find((f) => f.key === 'puesto' && f.page === 1);
+    await templatesService.upsertSenderFields(ana(), template.id, [
       {
         id: puesto?.id,
         documentId: doc.id,
@@ -146,7 +148,9 @@ describe('sender fields on a template (FR-05-050..052, BR-05-10)', () => {
         ...box(1, 100),
       },
     ]);
-    const placements = renamed.filter((f) => f.key === 'puesto');
+    const placements = (await templatesService.get(ana(), template.id)).senderFields.filter(
+      (f) => f.key === 'puesto',
+    );
     expect(placements.map((f) => [f.label, f.maxLength])).toEqual([
       ['Cargo', 80],
       ['Cargo', 80],
@@ -241,8 +245,8 @@ describe('using a template with sender fields (FR-05-053, FR-05-059)', () => {
   });
 
   it('AC-05-17: a renamed label keeps answering to its key', async () => {
-    const { template, doc, all } = await jobContract();
-    const puesto = all.find((f) => f.key === 'puesto' && f.page === 1);
+    const { template, doc, first } = await jobContract();
+    const puesto = first.find((f) => f.key === 'puesto' && f.page === 1);
     await templatesService.upsertSenderFields(ana(), template.id, [
       { id: puesto?.id, documentId: doc.id, type: 'text', label: 'Cargo', ...box(1, 100) },
     ]);
@@ -343,7 +347,7 @@ describe('sender values on a draft (FR-05-054, BR-05-09, BR-05-11)', () => {
     expect(monto).toMatchObject({ key: 'monto', value: '50.00' });
 
     await editor.setSenderFieldValues(ana(), draft.id, [{ key: 'monto', value: '75.5' }]);
-    const after = await editor.upsertSenderFields(ana(), draft.id, [
+    await editor.upsertSenderFields(ana(), draft.id, [
       {
         documentId: doc.id,
         key: 'monto',
@@ -353,13 +357,13 @@ describe('sender values on a draft (FR-05-054, BR-05-09, BR-05-11)', () => {
         ...box(2, 100),
       },
     ]);
-    expect(after.map((f) => [f.page, f.value])).toEqual([
+    expect((await senderRows(draft.id)).map((f) => [f.page, f.value])).toEqual([
       [1, '75.50'],
       [2, '75.50'],
     ]);
 
     // A value the new settings no longer allow is cleared.
-    const narrowed = await editor.upsertSenderFields(ana(), draft.id, [
+    await editor.upsertSenderFields(ana(), draft.id, [
       {
         id: monto.id,
         documentId: doc.id,
@@ -370,7 +374,7 @@ describe('sender values on a draft (FR-05-054, BR-05-09, BR-05-11)', () => {
         ...box(1, 100),
       },
     ]);
-    expect(narrowed.map((f) => f.value)).toEqual([null, null]);
+    expect((await senderRows(draft.id)).map((f) => f.value)).toEqual([null, null]);
   });
 });
 

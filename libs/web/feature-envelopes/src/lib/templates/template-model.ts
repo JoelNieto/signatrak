@@ -12,6 +12,7 @@ export function editorModelOf(t: TemplateDetail): EditorModel & { routingEnabled
     documents: t.documents,
     recipients: t.roles,
     fields: t.fields.map(({ roleId, ...f }) => ({ ...f, recipientId: roleId })),
+    senderFields: t.senderFields.map((f) => ({ ...f, value: null })),
   };
 }
 

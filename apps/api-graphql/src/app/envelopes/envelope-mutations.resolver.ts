@@ -193,7 +193,8 @@ export class EnvelopeMutationsResolver {
   }
 
   @Mutation(() => [SenderFieldModel], {
-    description: "FR-05-054, FR-05-055; returns all of the envelope's sender fields",
+    description:
+      'FR-05-054, FR-05-055; returns the saved fields in request order; settings apply to every placement of a key',
   })
   async upsertSenderFields(
     @CurrentActor() actor: Actor,

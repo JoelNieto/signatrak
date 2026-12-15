@@ -63,6 +63,23 @@ export interface AdoptedSignature {
   imageUrl: string;
 }
 
+/**
+ * FR-05-056: a value the sender filled, printed on the page as text. Not a
+ * field: it cannot be selected or changed and does not count toward progress.
+ */
+export interface SenderValue {
+  documentId: string;
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  label: string;
+  /** As the sealed PDF prints it: dd/mm/aaaa, es-PA separators. */
+  text: string;
+  multiline: boolean;
+}
+
 export interface SignerProgress {
   order: string[];
   total: number;
@@ -85,6 +102,7 @@ export interface SignerEnvelope {
     pages: { width: number; height: number }[];
   }[];
   fields: SignerField[];
+  senderValues: SenderValue[];
   signatures: { signature: AdoptedSignature | null; initials: AdoptedSignature | null };
   progress: SignerProgress;
   preview: { name: string; dateSigned: string };

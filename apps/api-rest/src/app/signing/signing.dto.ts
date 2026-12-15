@@ -114,6 +114,20 @@ export class SignerFieldDto {
   @ApiProperty({ type: String, nullable: true }) adoptedSignatureId!: string | null;
 }
 
+/** FR-05-056: a value the sender filled, printed on the page; not a field. */
+export class SenderValueDto {
+  @ApiProperty() documentId!: string;
+  @ApiProperty({ description: '1-based' }) page!: number;
+  @ApiProperty({ description: 'PDF points from the top-left corner' }) x!: number;
+  @ApiProperty() y!: number;
+  @ApiProperty() width!: number;
+  @ApiProperty() height!: number;
+  @ApiProperty() label!: string;
+  @ApiProperty({ description: 'As printed: dd/mm/aaaa, es-PA separators (FR-05-057)' })
+  text!: string;
+  @ApiProperty() multiline!: boolean;
+}
+
 export class AdoptedSignatureDto {
   @ApiProperty() id!: string;
   @ApiProperty({ enum: SIGNATURE_KINDS }) kind!: string;
@@ -160,6 +174,8 @@ export class SignerEnvelopeDto {
   @ApiProperty({ type: [SignerDocumentDto] }) documents!: SignerDocumentDto[];
   @ApiProperty({ type: [SignerFieldDto], description: 'Only this signer’s own fields' })
   fields!: SignerFieldDto[];
+  @ApiProperty({ type: [SenderValueDto], description: 'FR-05-056: the sender’s values, read-only' })
+  senderValues!: SenderValueDto[];
   @ApiProperty({ type: AdoptedSignaturesDto }) signatures!: AdoptedSignaturesDto;
   @ApiProperty({ type: SignerProgressDto }) progress!: SignerProgressDto;
   @ApiProperty({ type: AutoFillPreviewDto }) preview!: AutoFillPreviewDto;

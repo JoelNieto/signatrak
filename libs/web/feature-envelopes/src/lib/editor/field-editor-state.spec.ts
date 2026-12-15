@@ -5,6 +5,8 @@ import {
   diffFields,
   FieldHistory,
   placeField,
+  SENDER,
+  senderFieldGap,
   type EditorField,
 } from './field-editor-state';
 
@@ -79,7 +81,7 @@ describe('field editor state', () => {
     const h = new FieldHistory([]);
     h.push([f]);
     h.push([{ ...f, x: 50 }]);
-    h.assignIds(new Map([[f.key, 'srv-1']]));
+    h.assignSaved(new Map([[f.key, { id: 'srv-1' }]]));
     expect(h.undo()[0].id).toBe('srv-1');
   });
 
@@ -99,5 +101,61 @@ describe('field editor state', () => {
     expect(h.redo()).toEqual([a]);
     expect(h.undo()).toEqual([a]);
     expect(h.undo()).toEqual([a]);
+  });
+
+  it('FR-05-051: a sender field starts unnamed and is not saved until it has a name (and a Lista its options)', () => {
+    const at = { x: 200, y: 200 };
+    const text = placeField({ ...base, recipientId: SENDER, type: 'text' }, at, LETTER);
+    expect(text).toMatchObject({ label: '', senderKey: null, required: true });
+    expect(senderFieldGap(text)).toBe('unnamed');
+    expect(senderFieldGap({ ...text, label: 'Puesto' })).toBeNull();
+
+    const list = placeField({ ...base, recipientId: SENDER, type: 'dropdown' }, at, LETTER);
+    expect(senderFieldGap({ ...list, label: 'Jornada', options: ['Completa'] })).toBe(
+      'needsOptions',
+    );
+    expect(senderFieldGap({ ...list, label: 'Jornada', options: ['Completa', 'Parcial'] })).toBe(
+      null,
+    );
+    // Signer fields are never held back.
+    expect(senderFieldGap(placeField({ ...base, type: 'text' }, at, LETTER))).toBeNull();
+  });
+
+  it('FR-05-052: placing a key again copies its settings and keeps its key', () => {
+    const puesto: EditorField = {
+      ...placeField({ ...base, recipientId: SENDER, type: 'text' }, { x: 200, y: 200 }, LETTER),
+      id: 'srv-1',
+      label: 'Puesto',
+      senderKey: 'puesto',
+      maxLength: 80,
+      width: 220,
+    };
+    const again = placeField(
+      { ...base, recipientId: SENDER, type: 'text', page: 3 },
+      { x: 300, y: 100 },
+      LETTER,
+      puesto,
+    );
+    expect(again).toMatchObject({
+      id: null,
+      page: 3,
+      label: 'Puesto',
+      senderKey: 'puesto',
+      maxLength: 80,
+      width: 220,
+    });
+    expect(again.key).not.toBe(puesto.key);
+  });
+
+  it('records the key the server assigned to a new sender field', () => {
+    const f = placeField(
+      { ...base, recipientId: SENDER, type: 'date' },
+      { x: 100, y: 100 },
+      LETTER,
+    );
+    const h = new FieldHistory([]);
+    h.push([{ ...f, label: 'Fecha de inicio' }]);
+    h.assignSaved(new Map([[f.key, { id: 'srv-2', senderKey: 'fecha-de-inicio' }]]));
+    expect(h.current[0]).toMatchObject({ id: 'srv-2', senderKey: 'fecha-de-inicio' });
   });
 });
