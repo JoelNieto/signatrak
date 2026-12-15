@@ -25,8 +25,10 @@ test('signer link opens the ceremony page in Spanish', async ({ page }) => {
   });
 
   await page.goto(`/firmar/${token}`);
-  await expect(page.locator('h1')).toHaveText('Contrato de arrendamiento');
-  await expect(page.getByText('Ana Pérez de Notaría Central')).toBeVisible();
+  // FR-04-002: the welcome sentence is the heading, so the title is read once.
+  await expect(page.locator('h1')).toHaveText(
+    'Ana Pérez de Notaría Central le envió «Contrato de arrendamiento» para firmar.',
+  );
   await expect(page.getByText('Firma segura con SignaTrak')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'es-PA');
 });
