@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideDataAccess, GraphqlClient } from '@signatrak/web/data-access';
+import { ToastService } from '@signatrak/web/ui';
 import { EnvelopeListPage } from './envelope-list.page';
 
 const page = {
@@ -245,7 +246,7 @@ describe('EnvelopeListPage', () => {
     expect(menuItems(root)).toEqual(['Duplicar', 'Descargar documento', 'Descargar certificado']);
   });
 
-  it('Eliminar borrador asks first, then deletes the draft', async () => {
+  it('FR-03-057: Eliminar borrador asks first, deletes the draft and says so', async () => {
     request.mockImplementation((doc: unknown) =>
       Promise.resolve(
         JSON.stringify(doc).includes('DeleteDraft')
@@ -271,6 +272,14 @@ describe('EnvelopeListPage', () => {
     confirm?.click();
     await vi.waitFor(() => expect(deletes()).toHaveLength(1));
     expect(deletes()[0][1]).toEqual({ id: 'e2' });
+    // FR-03-057: the deletion is confirmed with a toast.
+    await vi.waitFor(() =>
+      expect(
+        TestBed.inject(ToastService)
+          .toasts()
+          .map((t) => t.text),
+      ).toEqual(['Eliminamos el borrador.']),
+    );
   });
 
   it('FR-03-060: pages the list with the range, and asks the server for the page chosen', async () => {

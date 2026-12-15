@@ -36,6 +36,7 @@ import {
   MenuTriggerDirective,
   PaginationComponent,
   StatusBadge,
+  ToastService,
   TranslatePipe,
 } from '@signatrak/web/ui';
 import { formatDateTime, translate, type MessageKey } from '@signatrak/shared/i18n';
@@ -540,6 +541,7 @@ export class EnvelopeListPage {
   /** The row whose menu action is running. */
   protected readonly busyId = signal<string | null>(null);
   private readonly document = inject(DOCUMENT);
+  private readonly toasts = inject(ToastService);
 
   protected can(envelope: EnvelopeRow, action: SenderAction): boolean {
     return envelope.allowedActions.includes(action);
@@ -577,6 +579,7 @@ export class EnvelopeListPage {
     this.confirmation.ask(translate('detail.deleteConfirm'), translate('action.deleteDraft'), () =>
       this.onRow(envelope, async () => {
         await this.commands.deleteDraft(envelope.id);
+        this.toasts.show(translate('detail.deleted'));
         // The last row of a later page: show the page before it.
         if (this.items().length === 1 && this.page() > 1) this.page.set(this.page() - 1);
       }),

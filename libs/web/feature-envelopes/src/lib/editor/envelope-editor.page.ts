@@ -15,7 +15,13 @@ import {
   EnvelopeWorkspaceQueries,
   trackRecentEnvelope,
 } from '@signatrak/web/data-access';
-import { ButtonDirective, DialogComponent, StatusBadge, TranslatePipe } from '@signatrak/web/ui';
+import {
+  ButtonDirective,
+  DialogComponent,
+  StatusBadge,
+  ToastService,
+  TranslatePipe,
+} from '@signatrak/web/ui';
 import { translate, type MessageKey } from '@signatrak/shared/i18n';
 import { DocumentsStep } from './documents-step';
 import { RecipientsStep } from './recipients-step';
@@ -276,6 +282,7 @@ export class EnvelopeEditorPage {
   protected readonly deleteError = signal<string | null>(null);
 
   private readonly router = inject(Router);
+  private readonly toasts = inject(ToastService);
   protected readonly droppedNotes = droppedNotesFrom(
     this.router.getCurrentNavigation()?.extras.state as DroppedRolesState | undefined,
   );
@@ -312,6 +319,7 @@ export class EnvelopeEditorPage {
     try {
       await this.commands.deleteDraft(this.id());
       this.confirmDelete.set(false);
+      this.toasts.show(translate('detail.deleted'));
       await this.router.navigate(['/']);
     } catch (error) {
       const m = describeError(error);

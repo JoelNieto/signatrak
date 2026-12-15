@@ -448,6 +448,7 @@
   "detail.extended": "Nuevo vencimiento guardado.",
   "detail.voidedNotice": "Anulaste el sobre. Avisamos a los destinatarios.",
   "detail.deleteConfirm": "¿Eliminar este borrador? Se borran también sus documentos. No se puede deshacer.",
+  "detail.deleted": "Eliminamos el borrador.",
   "detail.draftDeletes": "Este borrador se eliminará el {fecha} si no lo editas.",
   "detail.newExpiry": "Nueva fecha de vencimiento",
   "detail.correctTitle": "Corregir destinatario",
