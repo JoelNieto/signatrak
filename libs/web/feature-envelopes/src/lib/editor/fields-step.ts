@@ -232,7 +232,7 @@ interface Gesture {
 
         <!-- The pages scroll inside the workspace, so the palette and the selected field stay in view. -->
         <div
-          class="flex max-h-[calc(100vh-14rem)] min-h-[32rem] flex-col items-center gap-8 overflow-auto p-6"
+          class="flex max-h-[calc(100dvh-10rem)] min-h-[32rem] flex-col items-center gap-8 overflow-auto p-6"
         >
           @for (doc of envelope().documents; track doc.id) {
             <section class="flex flex-col items-center gap-4">

@@ -15,19 +15,14 @@ import {
   EnvelopeWorkspaceQueries,
   trackRecentEnvelope,
 } from '@signatrak/web/data-access';
-import {
-  ButtonDirective,
-  DialogComponent,
-  IconComponent,
-  InputDirective,
-  StatusBadge,
-  TranslatePipe,
-} from '@signatrak/web/ui';
+import { ButtonDirective, DialogComponent, StatusBadge, TranslatePipe } from '@signatrak/web/ui';
 import { translate, type MessageKey } from '@signatrak/shared/i18n';
 import { DocumentsStep } from './documents-step';
 import { RecipientsStep } from './recipients-step';
 import { FieldsStep } from './fields-step';
 import { ReviewStep } from './review-step';
+import { EditorBar, type EditorBarStep } from './editor-bar';
+import { countLabel } from './step-summary';
 import { STEPS, type Step } from './workspace';
 import { EditorBackend, EnvelopeEditorBackend } from './editor-backend';
 import type { DroppedRolesState } from '../templates/template-model';
@@ -61,21 +56,20 @@ const STEP_LABELS: Record<Step, MessageKey> = {
     RouterLink,
     ButtonDirective,
     DialogComponent,
-    InputDirective,
-    IconComponent,
     StatusBadge,
     TranslatePipe,
     DocumentsStep,
     RecipientsStep,
     FieldsStep,
     ReviewStep,
+    EditorBar,
   ],
   template: `
-    <div class="flex w-full flex-col gap-6 px-4 pt-8 sm:px-6">
+    <div class="flex w-full flex-col gap-6 px-4 pb-6 sm:px-6">
       @if (workspace.isPending()) {
-        <p class="text-ink-muted" role="status">{{ 'editor.loading' | t }}</p>
+        <p class="pt-8 text-ink-muted" role="status">{{ 'editor.loading' | t }}</p>
       } @else if (workspace.isError()) {
-        <div role="alert" class="flex flex-col items-start gap-3">
+        <div role="alert" class="flex flex-col items-start gap-3 pt-8">
           <p class="text-danger">{{ loadError() }}</p>
           <button stButton variant="secondary" type="button" (click)="workspace.refetch()">
             {{ 'action.retry' | t }}
@@ -83,80 +77,40 @@ const STEP_LABELS: Record<Step, MessageKey> = {
         </div>
       } @else if (envelope(); as env) {
         @if (env.status !== 'draft') {
-          <div class="flex flex-col items-start gap-3" role="status">
+          <div class="flex flex-col items-start gap-3 pt-8" role="status">
             <p>{{ 'editor.notDraft' | t }}</p>
             <a stButton variant="secondary" [routerLink]="['/sobres', env.id]">
               {{ 'editor.viewEnvelope' | t }}
             </a>
           </div>
         } @else {
-          <header class="flex flex-col gap-4 border-b border-line pb-4">
-            <div class="flex flex-wrap items-end justify-between gap-3">
-              <label class="flex max-w-2xl flex-1 flex-col gap-1">
-                <span class="text-label">{{ 'editor.titleLabel' | t }}</span>
-                <span class="flex items-center gap-3">
-                  <input
-                    stInput
-                    class="text-heading-md"
-                    [value]="env.title"
-                    (change)="saveTitle($event)"
-                    maxlength="200"
-                  />
-                  <st-status-badge [status]="env.status" />
-                </span>
-              </label>
-              <!-- FR-03-057: a draft can be deleted, with its files, from where it is edited. -->
-              <button
-                stButton
-                variant="quiet"
-                type="button"
-                class="text-danger"
-                data-delete-draft
-                (click)="confirmDelete.set(true)"
-              >
-                <st-icon name="trash" />
-                {{ 'action.deleteDraft' | t }}
-              </button>
-            </div>
-            <nav [attr.aria-label]="'editor.steps' | t">
-              <ol class="flex flex-wrap gap-2">
-                @for (s of steps; track s; let i = $index) {
-                  <li>
-                    <a
-                      class="flex h-9 items-center gap-2 rounded-pill border px-3 text-label focus-ring"
-                      [class]="
-                        s === current()
-                          ? 'border-brand bg-brand-subtle text-brand'
-                          : 'border-line text-ink-muted hover:bg-surface-raised'
-                      "
-                      [routerLink]="[]"
-                      [queryParams]="{ paso: s }"
-                      [attr.aria-current]="s === current() ? 'step' : null"
-                    >
-                      <!-- Steps before the current one show a check, as in the design. -->
-                      @if (i < index()) {
-                        <st-icon name="check" [size]="16" class="text-success" />
-                      }
-                      <span aria-hidden="true">{{ i + 1 }}</span>
-                      {{ labels[s] | t }}
-                    </a>
-                  </li>
-                }
-              </ol>
-            </nav>
-            @if (saveError()) {
-              <p class="text-body-sm text-danger" role="alert">{{ saveError() }}</p>
-            }
-            <!-- FR-05-033: fields removed because a template role was left empty. -->
-            @for (note of droppedNotes; track note) {
-              <p
-                class="rounded-md border border-warning bg-warning-subtle px-4 py-3 text-body-sm"
-                role="status"
-              >
-                {{ note }}
-              </p>
-            }
-          </header>
+          <st-editor-bar
+            closeTo="/"
+            [name]="env.title"
+            nameLabel="editor.titleLabel"
+            [maxLength]="200"
+            [steps]="stepItems()"
+            [current]="current()"
+            stepsLabel="editor.steps"
+            removeLabel="action.deleteDraft"
+            (rename)="saveTitle($event)"
+            (go)="go($any($event))"
+            (remove)="confirmDelete.set(true)"
+          >
+            <st-status-badge class="hidden shrink-0 sm:block" [status]="env.status" />
+          </st-editor-bar>
+          @if (saveError()) {
+            <p class="text-body-sm text-danger" role="alert">{{ saveError() }}</p>
+          }
+          <!-- FR-05-033: fields removed because a template role was left empty. -->
+          @for (note of droppedNotes; track note) {
+            <p
+              class="rounded-md border border-warning bg-warning-subtle px-4 py-3 text-body-sm"
+              role="status"
+            >
+              {{ note }}
+            </p>
+          }
 
           <!-- The shell owns <main>; a new step slides in from the side it comes from. -->
           <div [attr.data-step-direction]="direction()">
@@ -186,31 +140,6 @@ const STEP_LABELS: Record<Step, MessageKey> = {
               }
             }
           </div>
-
-          <!-- Sticky, so Atrás and Continuar stay in reach on long pages. -->
-          <footer
-            class="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-4 py-4 sm:-mx-6 sm:px-6"
-          >
-            <button
-              stButton
-              variant="secondary"
-              type="button"
-              [disabled]="index() === 0"
-              (click)="go(steps[index() - 1])"
-            >
-              {{ 'action.back' | t }}
-            </button>
-            <span class="text-body-sm text-ink-muted">
-              {{ 'editor.step' | t: { n: index() + 1, total: steps.length } }}
-            </span>
-            @if (index() < steps.length - 1) {
-              <button stButton type="button" (click)="go(steps[index() + 1])">
-                {{ 'action.continue' | t }}
-              </button>
-            } @else {
-              <span></span>
-            }
-          </footer>
 
           <!--
             Destinatarios stays step 2; from Campos the same list opens here, so a signer can be
@@ -267,11 +196,21 @@ export class EnvelopeEditorPage {
   readonly paso = input<string | undefined>();
 
   protected readonly steps = STEPS;
-  protected readonly labels = STEP_LABELS;
   protected readonly current = computed<Step>(() =>
     (STEPS as readonly string[]).includes(this.paso() ?? '') ? (this.paso() as Step) : 'documentos',
   );
   protected readonly index = computed(() => STEPS.indexOf(this.current()));
+  /** The step menu: each step with what it holds so far. */
+  protected readonly stepItems = computed<EditorBarStep[]>(() => {
+    const env = this.envelope();
+    const summary: Record<Step, string | null> = {
+      documentos: env ? countLabel(env.documents.length, 'editor.summary.documents') : null,
+      destinatarios: env ? countLabel(env.recipients.length, 'editor.summary.recipients') : null,
+      campos: env ? countLabel(env.fields.length, 'editor.summary.fields') : null,
+      revisar: null,
+    };
+    return STEPS.map((id) => ({ id, label: STEP_LABELS[id], summary: summary[id] }));
+  });
   /** Atrás (or an earlier step) slides in from the left. */
   protected readonly direction = linkedSignal<number, 'forward' | 'back'>({
     source: this.index,
@@ -322,8 +261,7 @@ export class EnvelopeEditorPage {
     }
   }
 
-  protected async saveTitle(event: Event): Promise<void> {
-    const title = (event.target as HTMLInputElement).value;
+  protected async saveTitle(title: string): Promise<void> {
     try {
       await this.commands.update(this.id(), { title });
       this.saveError.set(null);
