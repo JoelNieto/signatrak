@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { describeError, PDF_MIME } from '@signatrak/web/data-access';
 import {
   ButtonDirective,
@@ -104,16 +112,6 @@ interface UploadState {
           @for (doc of envelope().documents; track doc.id; let first = $first; let last = $last) {
             <li class="flex flex-wrap items-center gap-4 rounded-md border border-line px-4 py-3">
               <span class="text-caption text-ink-muted" aria-hidden="true">{{ doc.order }}</span>
-              <!-- First-page thumbnail, as in the design. -->
-              <span
-                class="relative block w-11 shrink-0 overflow-hidden rounded-sm border border-line bg-surface"
-                [style.aspect-ratio]="thumbRatio(doc)"
-                aria-hidden="true"
-              >
-                @if (doc.pageCount) {
-                  <st-page-image [documentId]="doc.id" [page]="1" />
-                }
-              </span>
               @if (renaming() === doc.id) {
                 <form class="flex flex-1 gap-2" (submit)="rename($event, doc)">
                   <input
@@ -138,7 +136,10 @@ interface UploadState {
                 <div class="flex min-w-0 flex-1 flex-col">
                   <span class="truncate text-label">{{ doc.name }}</span>
                   <span class="text-body-sm text-ink-muted">
-                    {{ 'documents.pages' | t: { n: doc.pageCount ?? 0 } }}
+                    {{
+                      (doc.pageCount === 1 ? 'documents.pagesOne' : 'documents.pages')
+                        | t: { n: doc.pageCount ?? 0 }
+                    }}
                     @if (doc.hasExistingSignatures) {
                       · <span class="text-warning">{{ 'upload.hasSignatures' | t }}</span>
                     }
@@ -179,6 +180,37 @@ interface UploadState {
                   </button>
                 </div>
               }
+              <!-- AC-03-01: every page as a thumbnail; one opens in Campos. -->
+              @if (doc.pages?.length) {
+                <ol
+                  class="-mx-1 flex basis-full gap-3 overflow-x-auto px-1 pt-1 pb-2"
+                  [attr.aria-label]="'documents.pagesOf' | t: { nombre: doc.name }"
+                  data-doc-pages
+                >
+                  @for (size of doc.pages; track $index; let n = $index) {
+                    <li class="w-20 shrink-0">
+                      <button
+                        type="button"
+                        class="group flex w-full flex-col items-center gap-1 rounded-sm focus-ring"
+                        [attr.aria-label]="
+                          'documents.openPage' | t: { n: n + 1, total: doc.pageCount ?? 0 }
+                        "
+                        (click)="openPage.emit({ documentId: doc.id, page: n + 1 })"
+                      >
+                        <span
+                          class="relative block w-full overflow-hidden border border-line bg-surface transition-colors duration-(--motion-fast) group-hover:border-brand"
+                          [style.aspect-ratio]="size.width + ' / ' + size.height"
+                        >
+                          <st-page-image [documentId]="doc.id" [page]="n + 1" />
+                        </span>
+                        <span class="text-caption text-ink-muted tabular-nums" aria-hidden="true">{{
+                          n + 1
+                        }}</span>
+                      </button>
+                    </li>
+                  }
+                </ol>
+              }
             </li>
           }
         </ol>
@@ -213,6 +245,8 @@ interface UploadState {
 })
 export class DocumentsStep {
   readonly envelope = input.required<EditorModel>();
+  /** A page thumbnail was chosen: the editor opens it in Campos. */
+  readonly openPage = output<{ documentId: string; page: number }>();
 
   protected readonly uploads = signal<UploadState[]>([]);
   protected readonly dragging = signal(false);
@@ -223,10 +257,6 @@ export class DocumentsStep {
     () => this.envelope().documents.length >= LIMITS.maxDocumentsPerEnvelope,
   );
 
-  protected thumbRatio(doc: WorkspaceDocument): string {
-    const first = doc.pages?.[0];
-    return first ? `${first.width} / ${first.height}` : '612 / 792';
-  }
   private readonly commands = inject(EditorBackend);
 
   protected onDragOver(event: DragEvent): void {

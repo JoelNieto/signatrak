@@ -99,7 +99,12 @@ const STEP_LABELS: Record<Step, MessageKey> = {
           <div [attr.data-step-direction]="direction()">
             @switch (current()) {
               @case ('documentos') {
-                <st-documents-step data-step-panel class="block" [envelope]="model()!" />
+                <st-documents-step
+                  data-step-panel
+                  class="block"
+                  [envelope]="model()!"
+                  (openPage)="openPage($event)"
+                />
               }
               @case ('roles') {
                 <st-roles-step data-step-panel class="block" [template]="t" />
@@ -111,6 +116,7 @@ const STEP_LABELS: Record<Step, MessageKey> = {
                   [envelope]="model()!"
                   savedLabel="templates.editor.saved"
                   [canEditSigners]="true"
+                  [openAt]="openAt()"
                   addSignersLabel="fields.addRoles"
                   (editSigners)="rolesOpen.set(true)"
                   [canPreview]="true"
@@ -174,6 +180,14 @@ export class TemplateEditorPage {
   /** Route params, bound by the router (withComponentInputBinding). */
   readonly id = input.required<string>();
   readonly paso = input<string | undefined>();
+  /** A link into Campos from a page thumbnail in Documentos. */
+  readonly documento = input<string | undefined>();
+  readonly pagina = input<string | undefined>();
+  protected readonly openAt = computed(() => {
+    const documentId = this.documento();
+    const page = Number(this.pagina());
+    return documentId && page >= 1 ? { documentId, page } : null;
+  });
 
   protected readonly steps = STEPS;
   protected readonly maxName = LIMITS.maxTemplateNameLength;
@@ -221,6 +235,13 @@ export class TemplateEditorPage {
     return translate(m.key, m.params);
   });
 
+  protected openPage(at: { documentId: string; page: number }): void {
+    void this.router.navigate([], {
+      queryParams: { paso: 'campos', documento: at.documentId, pagina: at.page },
+    });
+  }
+
+  /** Changing step drops any link into Campos. */
   protected go(step: Step): void {
     void this.router.navigate([], { queryParams: { paso: step } });
   }
