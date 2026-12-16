@@ -37,7 +37,11 @@ function actorIsRecipient(userId: string, extra?: SQL): SQL {
  */
 export function visibleTo(actor: Actor): SQL {
   const tenant = eq(envelopes.organizationId, actor.organizationId);
-  if (actor.kind === 'api' || isOrgAdmin(actor)) return tenant;
+  // FRD-08 D4: a test key sees only test envelopes, a live key only live ones.
+  if (actor.kind === 'api') {
+    return and(tenant, eq(envelopes.livemode, actor.mode !== 'test')) as SQL;
+  }
+  if (isOrgAdmin(actor)) return tenant;
   return and(
     tenant,
     or(

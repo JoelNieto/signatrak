@@ -15,7 +15,7 @@ import {
   verifications,
   type Database,
 } from '@signatrak/server/db';
-import type { ServerEnv } from '@signatrak/server/core';
+import { FRESH_SESSION_SECONDS, type ServerEnv } from '@signatrak/server/core';
 import { formatDateTime, translate } from '@signatrak/shared/i18n';
 import type { AccountEmails } from './account-emails';
 import { recordSecurityEvent, type SecurityEventType } from './security-events';
@@ -38,8 +38,8 @@ export const LOCK_DURATION_MS = 15 * 60_000;
 /** BR-01-06 */
 export const SESSION_IDLE_MS = 12 * 3_600_000;
 export const SESSION_ABSOLUTE_MS = 30 * 86_400_000;
-/** BR-01-07 */
-export const FRESH_SESSION_SECONDS = 10 * 60;
+/** BR-01-07 (lives in core so FRD-08 key creation can check it too) */
+export { FRESH_SESSION_SECONDS };
 /** BR-01-08 */
 const CODE_TTL_SECONDS = 30 * 60;
 const ORGANIZATION_NAME_MAX = 120;

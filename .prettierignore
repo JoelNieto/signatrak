@@ -10,6 +10,7 @@ pnpm-lock.yaml
 # Generated: CI checks they match their generators byte for byte
 apps/api-graphql/schema.gql
 apps/api-rest/openapi.json
+apps/api-rest/openapi.public.json
 libs/web/data-access/src/lib/gql
 libs/server/db/migrations
 # Verbatim copies of decided documents

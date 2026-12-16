@@ -7,6 +7,7 @@ import {
   type Transaction,
 } from '@signatrak/server/db';
 import { DATABASE } from './tokens';
+import type { PublicEnvelope } from '@signatrak/shared/domain';
 import type { EnvelopeNotification } from './notifier';
 
 /**
@@ -48,4 +49,14 @@ export class DatabaseSealingQueue extends SealingQueue {
       .values({ organizationId: envelope.organizationId, envelopeId: envelope.envelopeId })
       .onConflictDoNothing({ target: sealingJobs.envelopeId });
   }
+}
+
+/**
+ * FR-08-043: the public envelope object a webhook carries, read without an
+ * actor (the sender job runs for the organization). Implemented by the
+ * envelopes lib; the webhook sender uses it without depending on that lib.
+ */
+export abstract class EnvelopeSnapshots {
+  /** Null when the envelope no longer exists (a deleted draft or test envelope). */
+  abstract snapshot(organizationId: string, envelopeId: string): Promise<PublicEnvelope | null>;
 }

@@ -37,3 +37,5 @@ export type TemplateSenderFieldRow = TemplateFieldRow & {
   roleId: null;
   key: string;
 };
+export type WebhookSubscriptionRow = InferSelectModel<typeof s.webhookSubscriptions>;
+export type WebhookDeliveryRow = InferSelectModel<typeof s.webhookDeliveries>;

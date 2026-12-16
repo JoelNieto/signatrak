@@ -7,6 +7,7 @@ import { NotificationsModule } from '@signatrak/server/notifications';
 import { EnvelopesModule } from '@signatrak/server/envelopes';
 import { SigningModule } from '@signatrak/server/signing';
 import { VerificationModule } from '@signatrak/server/sealing';
+import { IntegrationsModule } from '@signatrak/server/integrations';
 import { HealthController } from './common/health.controller';
 import { UploadsController } from './uploads/uploads.controller';
 import { DocumentsController } from './documents/documents.controller';
@@ -19,6 +20,10 @@ import { VerifyController } from './verify/verify.controller';
 import { SessionController } from './session/session.controller';
 import { InvitationsController } from './invitations/invitations.controller';
 import { OrganizationController } from './organization/organization.controller';
+import { MeController } from './public/me.controller';
+import { PublicTemplatesController } from './public/templates.controller';
+import { PublicEnvelopesController } from './public/envelopes.controller';
+import { PublicWebhooksController } from './public/webhooks.controller';
 
 @Module({
   imports: [
@@ -30,7 +35,9 @@ import { OrganizationController } from './organization/organization.controller';
     // The signing flow hands routing to the envelopes lib (FR-04-042).
     SigningModule.register({ routing: [EnvelopesModule] }),
     VerificationModule,
-    // Default limit; endpoints tighten it with @Throttle (FRD-08 per-endpoint limits).
+    // FRD-08: API keys, per-key limits, idempotency and problem+json for the public API.
+    IntegrationsModule.register({ envelopes: [EnvelopesModule] }),
+    // Per-IP default for app and signer routes; public API routes skip it for per-key limits (FR-08-065).
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120 }]),
   ],
   controllers: [
@@ -42,11 +49,16 @@ import { OrganizationController } from './organization/organization.controller';
     FlatPreviewController,
     SigningController,
     MemberSigningController,
-    SealedFilesController,
     VerifyController,
     SessionController,
     InvitationsController,
     OrganizationController,
+    MeController,
+    PublicTemplatesController,
+    PublicEnvelopesController,
+    PublicWebhooksController,
+    // Shares GET /v1/envelopes/{id}/download between the app and API keys.
+    SealedFilesController,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

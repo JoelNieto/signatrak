@@ -12,6 +12,7 @@ const NotificationsQuery = graphql(`
       signerName
       recipientEmail
       expiresAt
+      subject
       readAt
       createdAt
     }

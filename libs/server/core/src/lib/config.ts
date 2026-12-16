@@ -4,6 +4,8 @@ const DEV_SIGNING_SECRET = 'development-only-signing-secret-do-not-use';
 const DEV_AUTH_SECRET = 'development-only-better-auth-secret-do-not-use';
 /** 32 bytes, base64: encrypts queued notifications outside production only. */
 const DEV_NOTIFICATIONS_KEY = Buffer.from('development-only-notifications-k').toString('base64');
+const DEV_WEBHOOK_SECRETS_KEY = Buffer.from('development-only-webhook-secrets').toString('base64');
+const DEV_API_KEY_PEPPER = 'development-only-api-key-pepper-do-not-use';
 
 /** Environment shared by both API apps. Validated once at boot; invalid config fails fast. */
 export const serverEnvSchema = z
@@ -35,6 +37,13 @@ export const serverEnvSchema = z
      */
     SEAL_CERTIFICATE_PEM: z.string().optional(),
     SEAL_PRIVATE_KEY_PEM: z.string().optional(),
+    /**
+     * FRD-08 D4: the separate seal for test envelopes, as PEM. When missing, a
+     * self-issued "sello de prueba" is made at boot in every environment: test
+     * envelopes never verify, so a seal that changes per restart is harmless.
+     */
+    SEAL_TEST_CERTIFICATE_PEM: z.string().optional(),
+    SEAL_TEST_PRIVATE_KEY_PEM: z.string().optional(),
     /** Where the certificate's QR code and link point (FR-06-033); defaults to WEB_ORIGIN/verificar. */
     VERIFY_URL: z.string().url().optional(),
     /**
@@ -67,6 +76,19 @@ export const serverEnvSchema = z
     TWILIO_FROM: z.string().min(1).optional(),
     /** Development only: Mailpit's web address; emails land there (docker-compose). */
     MAILPIT_URL: z.string().url().optional(),
+    /**
+     * FR-08-002: HMAC key for API key secrets. Rotating it invalidates every
+     * API key. Required in production (min 32 chars).
+     */
+    API_KEY_PEPPER: z.string().min(32).default(DEV_API_KEY_PEPPER),
+    /**
+     * FR-08-041: AES-256 key, base64, for webhook signing secrets. Rotating it
+     * makes every subscription's secret unreadable. Required in production.
+     */
+    WEBHOOK_SECRETS_KEY: z
+      .string()
+      .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64')
+      .default(DEV_WEBHOOK_SECRETS_KEY),
     /** BR-01-01: check new passwords against Have I Been Pwned. Off only in tests without network. */
     PASSWORD_BREACH_CHECK: z
       .enum(['true', 'false'])
@@ -88,6 +110,17 @@ export const serverEnvSchema = z
     (env) => env.NODE_ENV !== 'production' || env.NOTIFICATIONS_KEY !== DEV_NOTIFICATIONS_KEY,
     {
       path: ['NOTIFICATIONS_KEY'],
+      message: 'must be set in production',
+    },
+  )
+  .refine((env) => env.NODE_ENV !== 'production' || env.API_KEY_PEPPER !== DEV_API_KEY_PEPPER, {
+    path: ['API_KEY_PEPPER'],
+    message: 'must be set in production',
+  })
+  .refine(
+    (env) => env.NODE_ENV !== 'production' || env.WEBHOOK_SECRETS_KEY !== DEV_WEBHOOK_SECRETS_KEY,
+    {
+      path: ['WEBHOOK_SECRETS_KEY'],
       message: 'must be set in production',
     },
   )

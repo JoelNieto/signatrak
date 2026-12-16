@@ -1,0 +1,120 @@
+/*
+ * Rendered guide Markdown (FR-08-069..072). Only design-system tokens: the
+ * CSS variables and type scale from libs/web/ui/src/styles/tokens.css.
+ */
+.st-prose {
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 26px;
+}
+.st-prose > * + * {
+  margin-top: 16px;
+}
+.st-prose h1 {
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.st-prose h2 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 80px;
+}
+.st-prose h3 {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  margin-top: 28px;
+  scroll-margin-top: 80px;
+}
+.st-prose p,
+.st-prose li {
+  color: var(--ink);
+}
+.st-prose ul,
+.st-prose ol {
+  padding-left: 24px;
+}
+.st-prose ul {
+  list-style: disc;
+}
+.st-prose ol {
+  list-style: decimal;
+}
+.st-prose li + li {
+  margin-top: 6px;
+}
+.st-prose a {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.st-prose a:hover {
+  color: var(--brand-hover);
+}
+.st-prose a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.st-prose strong {
+  font-weight: 600;
+}
+.st-prose :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 1px 5px;
+}
+.st-prose pre {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 20px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+  overflow-x: auto;
+}
+.st-prose pre code {
+  font-family: inherit;
+}
+.st-prose blockquote {
+  border-left: 3px solid var(--info);
+  background: var(--info-subtle);
+  border-radius: 6px;
+  padding: 10px 14px;
+}
+.st-prose blockquote > * + * {
+  margin-top: 8px;
+}
+.st-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+.st-prose th,
+.st-prose td {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.st-prose th {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+.st-prose hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+}

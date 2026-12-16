@@ -19,4 +19,7 @@ export * from './lib/member-notifications';
 export * from './lib/sms';
 export * from './lib/templates';
 export * from './lib/sender-fields';
+export * from './lib/api';
+export * from './lib/webhooks';
+export * from './lib/public-objects';
 export * from './lib/flat-preview';

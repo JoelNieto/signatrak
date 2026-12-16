@@ -51,7 +51,7 @@ export function envelopeViewItems(): NavItem[] {
  * The sidebar, rail and Más sheet destinations, by role. One "Sobres" entry:
  * its views are tabs on the page (FR-03-061), and its count is what waits for
  * this member's signature. Configuración y marca is for the Owner and Admins
- * (FRD-02); Desarrolladores waits for FRD-08.
+ * (FRD-02), and so is Desarrolladores (FRD-08 API keys).
  */
 export function navSections(role: MemberRole | null): NavSection[] {
   const envelopes: NavItem[] = [
@@ -76,6 +76,12 @@ export function navSections(role: MemberRole | null): NavSection[] {
       icon: 'sliders',
       path: '/organizacion/configuracion',
     });
+    organization.push({
+      id: 'developers',
+      label: 'org.nav.developers',
+      icon: 'code',
+      path: '/organizacion/desarrolladores',
+    });
   }
   return [
     { id: 'envelopes', label: null, items: envelopes },
@@ -91,5 +97,6 @@ export function currentNavId(path: string): string | null {
   if (path.startsWith('/organizacion/miembros')) return 'members';
   if (path.startsWith('/organizacion/configuracion')) return 'settings';
   if (path.startsWith('/organizacion/marca')) return 'settings';
+  if (path.startsWith('/organizacion/desarrolladores')) return 'developers';
   return null;
 }

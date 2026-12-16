@@ -20,6 +20,16 @@
             "input": "apps/web/public"
           },
           {
+            "glob": "*.md",
+            "input": "libs/web/feature-docs/src/guides",
+            "output": "docs-content"
+          },
+          {
+            "glob": "standalone.js",
+            "input": "node_modules/@scalar/api-reference/dist/browser",
+            "output": "docs-content/scalar"
+          },
+          {
             "glob": "*-latin-400-normal.woff2",
             "input": "node_modules/@fontsource/dancing-script/files",
             "output": "fonts"

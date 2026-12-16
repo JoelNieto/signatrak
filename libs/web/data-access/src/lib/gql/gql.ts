@@ -17,6 +17,21 @@ type Documents = {
     "\n  mutation UpdateProfile($input: UpdateProfileInput!) {\n    updateProfile(input: $input) {\n      id\n      name\n      email\n      twoFactorEnabled\n      twoFactorRequired\n      activeOrganizationId\n      organizations {\n        id\n        name\n        role\n      }\n      notificationPreferences {\n        recipientSigned\n        envelopeCompleted\n        expiringSoon\n      }\n      smsAvailable\n    }\n  }\n": typeof types.UpdateProfileDocument,
     "\n  mutation UpdateNotificationPreferences($input: NotificationPreferencesInput!) {\n    updateNotificationPreferences(input: $input) {\n      id\n      notificationPreferences {\n        recipientSigned\n        envelopeCompleted\n        expiringSoon\n      }\n    }\n  }\n": typeof types.UpdateNotificationPreferencesDocument,
     "\n  query SecurityEvents {\n    securityEvents {\n      id\n      type\n      ip\n      userAgent\n      occurredAt\n    }\n  }\n": typeof types.SecurityEventsDocument,
+    "\n  query ApiKeys {\n    apiKeys {\n      id\n      name\n      mode\n      prefix\n      scopes\n      sendAs {\n        userId\n        name\n        active\n      }\n      createdBy {\n        userId\n        name\n      }\n      createdAt\n      lastUsedAt\n      revokedAt\n    }\n  }\n": typeof types.ApiKeysDocument,
+    "\n  query IntegrationEvents {\n    integrationEvents {\n      id\n      type\n      actorName\n      ip\n      subject\n      occurredAt\n    }\n  }\n": typeof types.IntegrationEventsDocument,
+    "\n  mutation CreateApiKey($input: CreateApiKeyInput!) {\n    createApiKey(input: $input) {\n      secret\n      key {\n        id\n        prefix\n      }\n    }\n  }\n": typeof types.CreateApiKeyDocument,
+    "\n  mutation RenameApiKey($id: ID!, $name: String!) {\n    renameApiKey(id: $id, name: $name) {\n      id\n      name\n    }\n  }\n": typeof types.RenameApiKeyDocument,
+    "\n  mutation ChangeApiKeySendAs($id: ID!, $userId: ID!) {\n    changeApiKeySendAs(id: $id, userId: $userId) {\n      id\n    }\n  }\n": typeof types.ChangeApiKeySendAsDocument,
+    "\n  mutation RevokeApiKey($id: ID!) {\n    revokeApiKey(id: $id) {\n      id\n      revokedAt\n    }\n  }\n": typeof types.RevokeApiKeyDocument,
+    "\n  query Webhooks {\n    webhooks {\n      id\n      url\n      description\n      events\n      modes\n      status\n      failingSince\n      lastSuccessAt\n      disabledAt\n      previousSecretExpiresAt\n      createdAt\n    }\n  }\n": typeof types.WebhooksDocument,
+    "\n  query WebhookDeliveries($webhookId: ID!, $cursor: String) {\n    webhookDeliveries(webhookId: $webhookId, limit: 25, cursor: $cursor) {\n      nextCursor\n      items {\n        id\n        eventId\n        type\n        livemode\n        status\n        attempts\n        lastStatus\n        lastError\n        lastDurationMs\n        nextAttemptAt\n        deliveredAt\n        createdAt\n      }\n    }\n  }\n": typeof types.WebhookDeliveriesDocument,
+    "\n  mutation CreateWebhook($input: WebhookInput!) {\n    createWebhook(input: $input) {\n      secret\n      webhook {\n        id\n      }\n    }\n  }\n": typeof types.CreateWebhookDocument,
+    "\n  mutation UpdateWebhook($id: ID!, $input: WebhookInput!) {\n    updateWebhook(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateWebhookDocument,
+    "\n  mutation SetWebhookActive($id: ID!, $active: Boolean!) {\n    setWebhookActive(id: $id, active: $active) {\n      id\n      status\n    }\n  }\n": typeof types.SetWebhookActiveDocument,
+    "\n  mutation DeleteWebhook($id: ID!) {\n    deleteWebhook(id: $id)\n  }\n": typeof types.DeleteWebhookDocument,
+    "\n  mutation RotateWebhookSecret($id: ID!) {\n    rotateWebhookSecret(id: $id) {\n      secret\n      webhook {\n        id\n      }\n    }\n  }\n": typeof types.RotateWebhookSecretDocument,
+    "\n  mutation TestWebhook($id: ID!) {\n    testWebhook(id: $id) {\n      id\n    }\n  }\n": typeof types.TestWebhookDocument,
+    "\n  mutation ReplayWebhookDelivery($webhookId: ID!, $deliveryId: ID!) {\n    replayWebhookDelivery(webhookId: $webhookId, deliveryId: $deliveryId) {\n      id\n    }\n  }\n": typeof types.ReplayWebhookDeliveryDocument,
     "\n  query EnvelopeWorkspace($id: ID!) {\n    envelope(id: $id) {\n      id\n      title\n      subject\n      message\n      status\n      senderId\n      routingEnabled\n      expiryDays\n      expiresAt\n      reminderEnabled\n      reminderIntervalDays\n      sentAt\n      completedAt\n      voidedAt\n      voidReason\n      lastActivityAt\n      sourceTemplateId\n      sourceTemplateName\n      draftDeletesAt\n      allowedActions\n      canSign\n      sendIssues {\n        code\n        recipientId\n        nombre\n        email\n        min\n        max\n        key\n        campo\n      }\n      documents {\n        id\n        name\n        order\n        pageCount\n        pages {\n          width\n          height\n        }\n        hasExistingSignatures\n      }\n      recipients {\n        id\n        type\n        name\n        email\n        phone\n        routingOrder\n        verificationMethod\n        status\n        colour\n        sentAt\n        viewedAt\n        signedAt\n        declinedAt\n        declineReason\n        lastReminderAt\n        deliveryStatus\n      }\n      fields {\n        id\n        documentId\n        recipientId\n        type\n        page\n        x\n        y\n        width\n        height\n        required\n        label\n        placeholder\n        maxLength\n        options\n      }\n      senderFields {\n        id\n        documentId\n        key\n        type\n        page\n        x\n        y\n        width\n        height\n        label\n        required\n        placeholder\n        maxLength\n        multiline\n        minValue\n        maxValue\n        decimals\n        options\n        defaultValue\n        value\n      }\n      auditTrail {\n        id\n        type\n        occurredAt\n        actorKind\n        actorName\n        ip\n        userAgent\n        recipientId\n      }\n      auditChainValid\n      sealing {\n        status\n        sealedAt\n        verificationCode\n      }\n    }\n  }\n": typeof types.EnvelopeWorkspaceDocument,
     "\n  query PageImage($documentId: ID!, $page: Int!) {\n    pageImageUrl(documentId: $documentId, page: $page)\n  }\n": typeof types.PageImageDocument,
     "\n  query RecipientSuggestions($query: String!) {\n    recipientSuggestions(query: $query) {\n      name\n      email\n    }\n  }\n": typeof types.RecipientSuggestionsDocument,
@@ -44,7 +59,7 @@ type Documents = {
     "\n  mutation DuplicateEnvelope($id: ID!) {\n    duplicateEnvelope(id: $id) {\n      id\n    }\n  }\n": typeof types.DuplicateEnvelopeDocument,
     "\n  query EnvelopeList($filter: EnvelopeFilterInput, $page: Int!, $pageSize: Int!) {\n    envelopes(filter: $filter, page: $page, pageSize: $pageSize) {\n      total\n      page\n      pageSize\n      items {\n        id\n        title\n        status\n        senderId\n        lastActivityAt\n        canSign\n        allowedActions\n        recipients {\n          id\n          name\n          email\n          type\n          status\n        }\n      }\n    }\n  }\n": typeof types.EnvelopeListDocument,
     "\n  query EnvelopeCounts {\n    envelopeCounts {\n      all\n      needsMySignature\n      waitingForOthers\n      completed\n      drafts\n      expiredOrDeclined\n    }\n  }\n": typeof types.EnvelopeCountsDocument,
-    "\n  query Notifications {\n    notifications {\n      id\n      kind\n      envelopeId\n      envelopeTitle\n      signerName\n      recipientEmail\n      expiresAt\n      readAt\n      createdAt\n    }\n  }\n": typeof types.NotificationsDocument,
+    "\n  query Notifications {\n    notifications {\n      id\n      kind\n      envelopeId\n      envelopeTitle\n      signerName\n      recipientEmail\n      expiresAt\n      subject\n      readAt\n      createdAt\n    }\n  }\n": typeof types.NotificationsDocument,
     "\n  query UnreadNotificationCount {\n    unreadNotificationCount\n  }\n": typeof types.UnreadNotificationCountDocument,
     "\n  mutation MarkNotificationsRead($ids: [ID!]!) {\n    markNotificationsRead(ids: $ids)\n  }\n": typeof types.MarkNotificationsReadDocument,
     "\n  mutation MarkAllNotificationsRead {\n    markAllNotificationsRead\n  }\n": typeof types.MarkAllNotificationsReadDocument,
@@ -86,6 +101,21 @@ const documents: Documents = {
     "\n  mutation UpdateProfile($input: UpdateProfileInput!) {\n    updateProfile(input: $input) {\n      id\n      name\n      email\n      twoFactorEnabled\n      twoFactorRequired\n      activeOrganizationId\n      organizations {\n        id\n        name\n        role\n      }\n      notificationPreferences {\n        recipientSigned\n        envelopeCompleted\n        expiringSoon\n      }\n      smsAvailable\n    }\n  }\n": types.UpdateProfileDocument,
     "\n  mutation UpdateNotificationPreferences($input: NotificationPreferencesInput!) {\n    updateNotificationPreferences(input: $input) {\n      id\n      notificationPreferences {\n        recipientSigned\n        envelopeCompleted\n        expiringSoon\n      }\n    }\n  }\n": types.UpdateNotificationPreferencesDocument,
     "\n  query SecurityEvents {\n    securityEvents {\n      id\n      type\n      ip\n      userAgent\n      occurredAt\n    }\n  }\n": types.SecurityEventsDocument,
+    "\n  query ApiKeys {\n    apiKeys {\n      id\n      name\n      mode\n      prefix\n      scopes\n      sendAs {\n        userId\n        name\n        active\n      }\n      createdBy {\n        userId\n        name\n      }\n      createdAt\n      lastUsedAt\n      revokedAt\n    }\n  }\n": types.ApiKeysDocument,
+    "\n  query IntegrationEvents {\n    integrationEvents {\n      id\n      type\n      actorName\n      ip\n      subject\n      occurredAt\n    }\n  }\n": types.IntegrationEventsDocument,
+    "\n  mutation CreateApiKey($input: CreateApiKeyInput!) {\n    createApiKey(input: $input) {\n      secret\n      key {\n        id\n        prefix\n      }\n    }\n  }\n": types.CreateApiKeyDocument,
+    "\n  mutation RenameApiKey($id: ID!, $name: String!) {\n    renameApiKey(id: $id, name: $name) {\n      id\n      name\n    }\n  }\n": types.RenameApiKeyDocument,
+    "\n  mutation ChangeApiKeySendAs($id: ID!, $userId: ID!) {\n    changeApiKeySendAs(id: $id, userId: $userId) {\n      id\n    }\n  }\n": types.ChangeApiKeySendAsDocument,
+    "\n  mutation RevokeApiKey($id: ID!) {\n    revokeApiKey(id: $id) {\n      id\n      revokedAt\n    }\n  }\n": types.RevokeApiKeyDocument,
+    "\n  query Webhooks {\n    webhooks {\n      id\n      url\n      description\n      events\n      modes\n      status\n      failingSince\n      lastSuccessAt\n      disabledAt\n      previousSecretExpiresAt\n      createdAt\n    }\n  }\n": types.WebhooksDocument,
+    "\n  query WebhookDeliveries($webhookId: ID!, $cursor: String) {\n    webhookDeliveries(webhookId: $webhookId, limit: 25, cursor: $cursor) {\n      nextCursor\n      items {\n        id\n        eventId\n        type\n        livemode\n        status\n        attempts\n        lastStatus\n        lastError\n        lastDurationMs\n        nextAttemptAt\n        deliveredAt\n        createdAt\n      }\n    }\n  }\n": types.WebhookDeliveriesDocument,
+    "\n  mutation CreateWebhook($input: WebhookInput!) {\n    createWebhook(input: $input) {\n      secret\n      webhook {\n        id\n      }\n    }\n  }\n": types.CreateWebhookDocument,
+    "\n  mutation UpdateWebhook($id: ID!, $input: WebhookInput!) {\n    updateWebhook(id: $id, input: $input) {\n      id\n    }\n  }\n": types.UpdateWebhookDocument,
+    "\n  mutation SetWebhookActive($id: ID!, $active: Boolean!) {\n    setWebhookActive(id: $id, active: $active) {\n      id\n      status\n    }\n  }\n": types.SetWebhookActiveDocument,
+    "\n  mutation DeleteWebhook($id: ID!) {\n    deleteWebhook(id: $id)\n  }\n": types.DeleteWebhookDocument,
+    "\n  mutation RotateWebhookSecret($id: ID!) {\n    rotateWebhookSecret(id: $id) {\n      secret\n      webhook {\n        id\n      }\n    }\n  }\n": types.RotateWebhookSecretDocument,
+    "\n  mutation TestWebhook($id: ID!) {\n    testWebhook(id: $id) {\n      id\n    }\n  }\n": types.TestWebhookDocument,
+    "\n  mutation ReplayWebhookDelivery($webhookId: ID!, $deliveryId: ID!) {\n    replayWebhookDelivery(webhookId: $webhookId, deliveryId: $deliveryId) {\n      id\n    }\n  }\n": types.ReplayWebhookDeliveryDocument,
     "\n  query EnvelopeWorkspace($id: ID!) {\n    envelope(id: $id) {\n      id\n      title\n      subject\n      message\n      status\n      senderId\n      routingEnabled\n      expiryDays\n      expiresAt\n      reminderEnabled\n      reminderIntervalDays\n      sentAt\n      completedAt\n      voidedAt\n      voidReason\n      lastActivityAt\n      sourceTemplateId\n      sourceTemplateName\n      draftDeletesAt\n      allowedActions\n      canSign\n      sendIssues {\n        code\n        recipientId\n        nombre\n        email\n        min\n        max\n        key\n        campo\n      }\n      documents {\n        id\n        name\n        order\n        pageCount\n        pages {\n          width\n          height\n        }\n        hasExistingSignatures\n      }\n      recipients {\n        id\n        type\n        name\n        email\n        phone\n        routingOrder\n        verificationMethod\n        status\n        colour\n        sentAt\n        viewedAt\n        signedAt\n        declinedAt\n        declineReason\n        lastReminderAt\n        deliveryStatus\n      }\n      fields {\n        id\n        documentId\n        recipientId\n        type\n        page\n        x\n        y\n        width\n        height\n        required\n        label\n        placeholder\n        maxLength\n        options\n      }\n      senderFields {\n        id\n        documentId\n        key\n        type\n        page\n        x\n        y\n        width\n        height\n        label\n        required\n        placeholder\n        maxLength\n        multiline\n        minValue\n        maxValue\n        decimals\n        options\n        defaultValue\n        value\n      }\n      auditTrail {\n        id\n        type\n        occurredAt\n        actorKind\n        actorName\n        ip\n        userAgent\n        recipientId\n      }\n      auditChainValid\n      sealing {\n        status\n        sealedAt\n        verificationCode\n      }\n    }\n  }\n": types.EnvelopeWorkspaceDocument,
     "\n  query PageImage($documentId: ID!, $page: Int!) {\n    pageImageUrl(documentId: $documentId, page: $page)\n  }\n": types.PageImageDocument,
     "\n  query RecipientSuggestions($query: String!) {\n    recipientSuggestions(query: $query) {\n      name\n      email\n    }\n  }\n": types.RecipientSuggestionsDocument,
@@ -113,7 +143,7 @@ const documents: Documents = {
     "\n  mutation DuplicateEnvelope($id: ID!) {\n    duplicateEnvelope(id: $id) {\n      id\n    }\n  }\n": types.DuplicateEnvelopeDocument,
     "\n  query EnvelopeList($filter: EnvelopeFilterInput, $page: Int!, $pageSize: Int!) {\n    envelopes(filter: $filter, page: $page, pageSize: $pageSize) {\n      total\n      page\n      pageSize\n      items {\n        id\n        title\n        status\n        senderId\n        lastActivityAt\n        canSign\n        allowedActions\n        recipients {\n          id\n          name\n          email\n          type\n          status\n        }\n      }\n    }\n  }\n": types.EnvelopeListDocument,
     "\n  query EnvelopeCounts {\n    envelopeCounts {\n      all\n      needsMySignature\n      waitingForOthers\n      completed\n      drafts\n      expiredOrDeclined\n    }\n  }\n": types.EnvelopeCountsDocument,
-    "\n  query Notifications {\n    notifications {\n      id\n      kind\n      envelopeId\n      envelopeTitle\n      signerName\n      recipientEmail\n      expiresAt\n      readAt\n      createdAt\n    }\n  }\n": types.NotificationsDocument,
+    "\n  query Notifications {\n    notifications {\n      id\n      kind\n      envelopeId\n      envelopeTitle\n      signerName\n      recipientEmail\n      expiresAt\n      subject\n      readAt\n      createdAt\n    }\n  }\n": types.NotificationsDocument,
     "\n  query UnreadNotificationCount {\n    unreadNotificationCount\n  }\n": types.UnreadNotificationCountDocument,
     "\n  mutation MarkNotificationsRead($ids: [ID!]!) {\n    markNotificationsRead(ids: $ids)\n  }\n": types.MarkNotificationsReadDocument,
     "\n  mutation MarkAllNotificationsRead {\n    markAllNotificationsRead\n  }\n": types.MarkAllNotificationsReadDocument,
@@ -178,6 +208,66 @@ export function graphql(source: "\n  mutation UpdateNotificationPreferences($inp
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query SecurityEvents {\n    securityEvents {\n      id\n      type\n      ip\n      userAgent\n      occurredAt\n    }\n  }\n"): (typeof documents)["\n  query SecurityEvents {\n    securityEvents {\n      id\n      type\n      ip\n      userAgent\n      occurredAt\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query ApiKeys {\n    apiKeys {\n      id\n      name\n      mode\n      prefix\n      scopes\n      sendAs {\n        userId\n        name\n        active\n      }\n      createdBy {\n        userId\n        name\n      }\n      createdAt\n      lastUsedAt\n      revokedAt\n    }\n  }\n"): (typeof documents)["\n  query ApiKeys {\n    apiKeys {\n      id\n      name\n      mode\n      prefix\n      scopes\n      sendAs {\n        userId\n        name\n        active\n      }\n      createdBy {\n        userId\n        name\n      }\n      createdAt\n      lastUsedAt\n      revokedAt\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query IntegrationEvents {\n    integrationEvents {\n      id\n      type\n      actorName\n      ip\n      subject\n      occurredAt\n    }\n  }\n"): (typeof documents)["\n  query IntegrationEvents {\n    integrationEvents {\n      id\n      type\n      actorName\n      ip\n      subject\n      occurredAt\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CreateApiKey($input: CreateApiKeyInput!) {\n    createApiKey(input: $input) {\n      secret\n      key {\n        id\n        prefix\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation CreateApiKey($input: CreateApiKeyInput!) {\n    createApiKey(input: $input) {\n      secret\n      key {\n        id\n        prefix\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RenameApiKey($id: ID!, $name: String!) {\n    renameApiKey(id: $id, name: $name) {\n      id\n      name\n    }\n  }\n"): (typeof documents)["\n  mutation RenameApiKey($id: ID!, $name: String!) {\n    renameApiKey(id: $id, name: $name) {\n      id\n      name\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ChangeApiKeySendAs($id: ID!, $userId: ID!) {\n    changeApiKeySendAs(id: $id, userId: $userId) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation ChangeApiKeySendAs($id: ID!, $userId: ID!) {\n    changeApiKeySendAs(id: $id, userId: $userId) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RevokeApiKey($id: ID!) {\n    revokeApiKey(id: $id) {\n      id\n      revokedAt\n    }\n  }\n"): (typeof documents)["\n  mutation RevokeApiKey($id: ID!) {\n    revokeApiKey(id: $id) {\n      id\n      revokedAt\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Webhooks {\n    webhooks {\n      id\n      url\n      description\n      events\n      modes\n      status\n      failingSince\n      lastSuccessAt\n      disabledAt\n      previousSecretExpiresAt\n      createdAt\n    }\n  }\n"): (typeof documents)["\n  query Webhooks {\n    webhooks {\n      id\n      url\n      description\n      events\n      modes\n      status\n      failingSince\n      lastSuccessAt\n      disabledAt\n      previousSecretExpiresAt\n      createdAt\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query WebhookDeliveries($webhookId: ID!, $cursor: String) {\n    webhookDeliveries(webhookId: $webhookId, limit: 25, cursor: $cursor) {\n      nextCursor\n      items {\n        id\n        eventId\n        type\n        livemode\n        status\n        attempts\n        lastStatus\n        lastError\n        lastDurationMs\n        nextAttemptAt\n        deliveredAt\n        createdAt\n      }\n    }\n  }\n"): (typeof documents)["\n  query WebhookDeliveries($webhookId: ID!, $cursor: String) {\n    webhookDeliveries(webhookId: $webhookId, limit: 25, cursor: $cursor) {\n      nextCursor\n      items {\n        id\n        eventId\n        type\n        livemode\n        status\n        attempts\n        lastStatus\n        lastError\n        lastDurationMs\n        nextAttemptAt\n        deliveredAt\n        createdAt\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CreateWebhook($input: WebhookInput!) {\n    createWebhook(input: $input) {\n      secret\n      webhook {\n        id\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation CreateWebhook($input: WebhookInput!) {\n    createWebhook(input: $input) {\n      secret\n      webhook {\n        id\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateWebhook($id: ID!, $input: WebhookInput!) {\n    updateWebhook(id: $id, input: $input) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateWebhook($id: ID!, $input: WebhookInput!) {\n    updateWebhook(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation SetWebhookActive($id: ID!, $active: Boolean!) {\n    setWebhookActive(id: $id, active: $active) {\n      id\n      status\n    }\n  }\n"): (typeof documents)["\n  mutation SetWebhookActive($id: ID!, $active: Boolean!) {\n    setWebhookActive(id: $id, active: $active) {\n      id\n      status\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteWebhook($id: ID!) {\n    deleteWebhook(id: $id)\n  }\n"): (typeof documents)["\n  mutation DeleteWebhook($id: ID!) {\n    deleteWebhook(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RotateWebhookSecret($id: ID!) {\n    rotateWebhookSecret(id: $id) {\n      secret\n      webhook {\n        id\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation RotateWebhookSecret($id: ID!) {\n    rotateWebhookSecret(id: $id) {\n      secret\n      webhook {\n        id\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation TestWebhook($id: ID!) {\n    testWebhook(id: $id) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation TestWebhook($id: ID!) {\n    testWebhook(id: $id) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ReplayWebhookDelivery($webhookId: ID!, $deliveryId: ID!) {\n    replayWebhookDelivery(webhookId: $webhookId, deliveryId: $deliveryId) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation ReplayWebhookDelivery($webhookId: ID!, $deliveryId: ID!) {\n    replayWebhookDelivery(webhookId: $webhookId, deliveryId: $deliveryId) {\n      id\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -289,7 +379,7 @@ export function graphql(source: "\n  query EnvelopeCounts {\n    envelopeCounts 
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  query Notifications {\n    notifications {\n      id\n      kind\n      envelopeId\n      envelopeTitle\n      signerName\n      recipientEmail\n      expiresAt\n      readAt\n      createdAt\n    }\n  }\n"): (typeof documents)["\n  query Notifications {\n    notifications {\n      id\n      kind\n      envelopeId\n      envelopeTitle\n      signerName\n      recipientEmail\n      expiresAt\n      readAt\n      createdAt\n    }\n  }\n"];
+export function graphql(source: "\n  query Notifications {\n    notifications {\n      id\n      kind\n      envelopeId\n      envelopeTitle\n      signerName\n      recipientEmail\n      expiresAt\n      subject\n      readAt\n      createdAt\n    }\n  }\n"): (typeof documents)["\n  query Notifications {\n    notifications {\n      id\n      kind\n      envelopeId\n      envelopeTitle\n      signerName\n      recipientEmail\n      expiresAt\n      subject\n      readAt\n      createdAt\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

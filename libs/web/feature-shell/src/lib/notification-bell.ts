@@ -22,7 +22,15 @@ const TEXT: Record<Item['kind'], MessageKey> = {
   delivery_bounced: 'notifications.item.deliveryBounced',
   expiring_soon: 'notifications.item.expiringSoon',
   expired: 'notifications.item.expired',
+  webhook_disabled: 'notifications.item.webhookDisabled',
+  api_key_sender_inactive: 'notifications.item.apiKeySenderInactive',
 };
+
+/** FR-08-006, FR-08-045: integration notices open Organización > Desarrolladores. */
+const INTEGRATION_KINDS: ReadonlySet<Item['kind']> = new Set([
+  'webhook_disabled',
+  'api_key_sender_inactive',
+]);
 
 /**
  * FR-07-050, FR-07-051: the bell in the sidebar (or the phone's top bar). The count is live; opening
@@ -101,7 +109,7 @@ const TEXT: Record<Item['kind'], MessageKey> = {
               <li class="border-b border-line last:border-b-0">
                 <a
                   class="focus-ring flex gap-3 px-4 py-3 hover:bg-surface-sunken"
-                  [routerLink]="item.envelopeId ? ['/sobres', item.envelopeId] : '/'"
+                  [routerLink]="linkOf(item)"
                   (click)="open.set(false)"
                   data-bell-item
                 >
@@ -187,8 +195,14 @@ export class NotificationBell {
         firmante: item.signerName ?? '',
         correo: item.recipientEmail ?? '',
         fecha: item.expiresAt ? formatLongDateTime(item.expiresAt) : '',
+        sujeto: item.subject ?? '',
       },
     };
+  }
+
+  protected linkOf(item: Item): string | string[] {
+    if (INTEGRATION_KINDS.has(item.kind)) return '/organizacion/desarrolladores';
+    return item.envelopeId ? ['/sobres', item.envelopeId] : '/';
   }
 
   protected when(value: string): string {

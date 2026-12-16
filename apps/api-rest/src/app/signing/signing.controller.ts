@@ -21,7 +21,7 @@ import {
   ApiGoneResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
-  ApiSecurity,
+  ApiCookieAuth,
   ApiTags,
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
@@ -293,7 +293,7 @@ export class SigningController {
 
 /** FR-04-004: a member opens an envelope addressed to them from the app ("Firmar", FR-03-064). */
 @ApiTags('signing')
-@ApiSecurity('apiKey')
+@ApiCookieAuth('session')
 @UseGuards(ActorGuard)
 @Controller('envelopes/:id/signing-session')
 export class MemberSigningController {

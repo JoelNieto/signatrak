@@ -5,7 +5,7 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiProduces,
-  ApiSecurity,
+  ApiCookieAuth,
   ApiTags,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -30,7 +30,7 @@ function inline(preview: FlatPreview): StreamableFile {
  * Made per request and never stored.
  */
 @ApiTags('documents')
-@ApiSecurity('apiKey')
+@ApiCookieAuth('session')
 @UseGuards(ActorGuard)
 @Controller()
 export class FlatPreviewController {

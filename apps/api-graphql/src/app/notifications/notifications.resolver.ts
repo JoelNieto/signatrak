@@ -22,6 +22,7 @@ function toModel(row: InAppNotificationRow): InAppNotificationModel {
     signerName: p['signerName'] ?? null,
     recipientEmail: p['recipientEmail'] ?? null,
     expiresAt: p['expiresAt'] ? new Date(p['expiresAt']) : null,
+    subject: p['subject'] ?? null,
     readAt: row.readAt,
     createdAt: row.createdAt,
   };

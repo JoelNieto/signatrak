@@ -28,6 +28,7 @@ import {
 import {
   isUuid,
   LIMITS,
+  metadataProblem,
   nextSignerColour,
   normalizeDropdownOptions,
   normalizeEmail,
@@ -58,6 +59,8 @@ export interface UpdateEnvelopeInput {
   expiryDays?: number;
   reminderEnabled?: boolean;
   reminderIntervalDays?: number;
+  /** FRD-08: the integrator's string pairs; replaces the whole map. */
+  metadata?: Record<string, string>;
 }
 
 export interface RecipientInput {
@@ -175,6 +178,11 @@ export class DraftEditorService {
         }); // FR-03-032
       }
       patch.reminderIntervalDays = input.reminderIntervalDays;
+    }
+    if (input.metadata !== undefined) {
+      const problem = metadataProblem(input.metadata);
+      if (problem) throw new RuleViolation(problem);
+      patch.metadata = { ...input.metadata };
     }
 
     return this.db.transaction(async (tx) => {

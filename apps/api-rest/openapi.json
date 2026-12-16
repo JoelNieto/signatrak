@@ -29,7 +29,7 @@
         },
         "security": [
           {
-            "apiKey": []
+            "session": []
           }
         ],
         "tags": [
@@ -80,7 +80,7 @@
         },
         "security": [
           {
-            "apiKey": []
+            "session": []
           }
         ],
         "tags": [
@@ -119,7 +119,7 @@
         },
         "security": [
           {
-            "apiKey": []
+            "session": []
           }
         ],
         "tags": [
@@ -161,7 +161,7 @@
         },
         "security": [
           {
-            "apiKey": []
+            "session": []
           }
         ],
         "tags": [
@@ -805,58 +805,11 @@
         },
         "security": [
           {
-            "apiKey": []
+            "session": []
           }
         ],
         "tags": [
           "signing"
-        ]
-      }
-    },
-    "/v1/envelopes/{id}/download": {
-      "get": {
-        "operationId": "SealedFilesController_download_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "part",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "enum": [
-                "documents",
-                "certificate",
-                "all"
-              ],
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "302": {
-            "description": "Location: signed URL of the file"
-          },
-          "404": {
-            "description": ""
-          },
-          "409": {
-            "description": "reason notSealed: sealing has not finished"
-          }
-        },
-        "security": [
-          {
-            "apiKey": []
-          }
-        ],
-        "tags": [
-          "envelopes"
         ]
       }
     },
@@ -1110,22 +1063,2304 @@
           "organization"
         ]
       }
+    },
+    "/v1/me": {
+      "get": {
+        "description": "Devuelve la organización, el modo, los permisos y el miembro en cuyo nombre actúa la clave. Útil para comprobar la configuración.",
+        "operationId": "MeController_me_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Ver la clave en uso",
+        "tags": [
+          "Cuenta"
+        ]
+      }
+    },
+    "/v1/templates": {
+      "get": {
+        "description": "Las plantillas compartidas de la organización, de la más nueva a la más antigua. Las plantillas privadas no aparecen (D6).",
+        "operationId": "PublicTemplatesController_list_v1",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "El `nextCursor` de la página anterior",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "required": false,
+            "in": "query",
+            "description": "Parte del nombre de la plantilla",
+            "schema": {
+              "example": "Contrato",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Listar plantillas",
+        "tags": [
+          "Plantillas"
+        ]
+      }
+    },
+    "/v1/templates/{id}": {
+      "get": {
+        "description": "Documentos, roles (con su clave, tipo, orden y persona fija) y campos del remitente. Usa las claves de roles y campos al crear un sobre.",
+        "operationId": "PublicTemplatesController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "notFound: no existe, es de otra organización o es privada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Ver una plantilla",
+        "tags": [
+          "Plantillas"
+        ]
+      }
+    },
+    "/v1/envelopes": {
+      "post": {
+        "description": "Copia una plantilla compartida en un borrador, con una persona por rol y los valores de los campos del remitente. Con `send: true` lo envía en la misma llamada; si no se puede enviar, no queda ningún borrador (BR-08-02, BR-08-04).",
+        "operationId": "PublicEnvelopesController_create_v1",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Hasta 255 caracteres. Repetir la llamada con la misma clave devuelve la primera respuesta (FR-08-064).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEnvelopeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Rol o campo desconocido, valor inválido o, con `send`, cannotSend con la lista de problemas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Crear un sobre desde una plantilla",
+        "tags": [
+          "Sobres"
+        ]
+      },
+      "get": {
+        "description": "Los sobres de la organización en el modo de la clave, del más nuevo al más antiguo, con filtros por estado, plantilla, remitente, fechas y metadata.",
+        "operationId": "PublicEnvelopesController_list_v1",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "El `nextCursor` de la página anterior",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Uno o varios estados separados por coma",
+            "schema": {
+              "example": "sent,viewed",
+              "type": "string"
+            }
+          },
+          {
+            "name": "templateId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "senderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdAfter",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "updatedAfter",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "metadata",
+            "required": false,
+            "in": "query",
+            "description": "Filtra por un par de metadata: `clave:valor`",
+            "schema": {
+              "example": "employeeId:E-1042",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Listar sobres",
+        "tags": [
+          "Sobres"
+        ]
+      }
+    },
+    "/v1/envelopes/{id}": {
+      "get": {
+        "description": "Estado, destinatarios y su estado, documentos, campos del remitente y fechas.",
+        "operationId": "PublicEnvelopesController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "notFound (también para el otro modo y otras organizaciones)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Ver un sobre",
+        "tags": [
+          "Sobres"
+        ]
+      },
+      "patch": {
+        "description": "Título, asunto, mensaje, vencimiento, recordatorios, metadata y campos del remitente.",
+        "operationId": "PublicEnvelopesController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEnvelopeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "envelopeNotDraft: ya se envió",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Editar un borrador",
+        "tags": [
+          "Sobres"
+        ]
+      },
+      "delete": {
+        "description": "Solo borradores. Un sobre enviado se anula, nunca se elimina.",
+        "operationId": "PublicEnvelopesController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "envelopeNotDraft",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Eliminar un borrador",
+        "tags": [
+          "Sobres"
+        ]
+      }
+    },
+    "/v1/envelopes/{id}/send": {
+      "post": {
+        "description": "Hace las mismas comprobaciones que la aplicación (FR-03-041).",
+        "operationId": "PublicEnvelopesController_send_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Hasta 255 caracteres. Repetir la llamada con la misma clave devuelve la primera respuesta (FR-08-064).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "cannotSend, con la lista de problemas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Enviar un borrador",
+        "tags": [
+          "Sobres"
+        ]
+      }
+    },
+    "/v1/envelopes/{id}/void": {
+      "post": {
+        "description": "Los enlaces dejan de funcionar y los destinatarios notificados reciben el motivo (FR-03-055).",
+        "operationId": "PublicEnvelopesController_void_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Hasta 255 caracteres. Repetir la llamada con la misma clave devuelve la primera respuesta (FR-08-064).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidEnvelopeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Anular un sobre",
+        "tags": [
+          "Sobres"
+        ]
+      }
+    },
+    "/v1/envelopes/{id}/remind": {
+      "post": {
+        "description": "Envía un recordatorio a cada firmante a quien le toca firmar, con los mismos límites que la aplicación (FR-03-052).",
+        "operationId": "PublicEnvelopesController_remind_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Hasta 255 caracteres. Repetir la llamada con la misma clave devuelve la primera respuesta (FR-08-064).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemindResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "nobodyToRemind",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Recordar a los firmantes",
+        "tags": [
+          "Sobres"
+        ]
+      }
+    },
+    "/v1/envelopes/{id}/extend": {
+      "post": {
+        "description": "Una fecha posterior, hasta 120 días desde hoy (FR-03-054).",
+        "operationId": "PublicEnvelopesController_extend_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Hasta 255 caracteres. Repetir la llamada con la misma clave devuelve la primera respuesta (FR-08-064).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtendEnvelopeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Extender el vencimiento",
+        "tags": [
+          "Sobres"
+        ]
+      }
+    },
+    "/v1/envelopes/{id}/recipients/{recipientId}": {
+      "patch": {
+        "description": "Nombre, correo o teléfono. En un sobre enviado, el enlace anterior deja de funcionar (FR-03-053).",
+        "operationId": "PublicEnvelopesController_correctRecipient_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "recipientId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectRecipientDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipientDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "recipientNotCorrectable: ya firmó o rechazó",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Corregir un destinatario",
+        "tags": [
+          "Sobres"
+        ]
+      }
+    },
+    "/v1/envelopes/{id}/audit-trail": {
+      "get": {
+        "description": "Los eventos del sobre, del más antiguo al más nuevo, tal como los guarda FRD-06.",
+        "operationId": "PublicEnvelopesController_auditTrail_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditTrailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Ver el registro de auditoría",
+        "tags": [
+          "Sobres"
+        ]
+      }
+    },
+    "/v1/envelopes/{id}/documents/{documentId}": {
+      "get": {
+        "description": "Redirige (302) a un enlace firmado de corta duración. El PDF sellado está en `/v1/envelopes/{id}/download`.",
+        "operationId": "PublicEnvelopesController_document_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Location: enlace firmado del archivo"
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Descargar un documento original",
+        "tags": [
+          "Sobres"
+        ]
+      }
+    },
+    "/v1/webhooks": {
+      "get": {
+        "description": "Hasta 10 por organización.",
+        "operationId": "PublicWebhooksController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Listar webhooks",
+        "tags": [
+          "Webhooks"
+        ]
+      },
+      "post": {
+        "description": "La URL debe usar HTTPS y apuntar a una dirección pública. La respuesta trae el secreto de firma (`whsec_…`) una sola vez: guárdalo para verificar los envíos.",
+        "operationId": "PublicWebhooksController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWebhookDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookWithSecretDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "webhookUrlNotHttps, webhookUrlPrivate, webhookUrlUnresolvable, webhookEventUnknown, webhookLimit…",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Crear un webhook",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/v1/webhooks/{id}": {
+      "get": {
+        "operationId": "PublicWebhooksController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "notFound: no existe o es de otra organización",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Ver un webhook",
+        "tags": [
+          "Webhooks"
+        ]
+      },
+      "patch": {
+        "description": "URL, descripción, eventos, modos o estado. Reactivar un webhook desactivado no vuelve a encolar lo perdido; reenvía las entregas que necesites.",
+        "operationId": "PublicWebhooksController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWebhookDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "notFound: no existe o es de otra organización",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Cambiar un webhook",
+        "tags": [
+          "Webhooks"
+        ]
+      },
+      "delete": {
+        "description": "Borra también su historial de entregas y las pendientes.",
+        "operationId": "PublicWebhooksController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "notFound: no existe o es de otra organización",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Eliminar un webhook",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/v1/webhooks/{id}/test": {
+      "post": {
+        "description": "Encola un evento `ping` para este webhook, aunque esté desactivado. Sale en segundos; mira el resultado en las entregas.",
+        "operationId": "PublicWebhooksController_test_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDeliveryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "notFound: no existe o es de otra organización",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Enviar un ping",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/v1/webhooks/{id}/rotate-secret": {
+      "post": {
+        "description": "Devuelve un secreto nuevo, una sola vez. Durante 24 horas cada envío lleva dos firmas, con el secreto nuevo y el anterior, para que cambies el tuyo sin perder eventos.",
+        "operationId": "PublicWebhooksController_rotate_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookWithSecretDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "notFound: no existe o es de otra organización",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Rotar el secreto",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/v1/webhooks/{id}/deliveries": {
+      "get": {
+        "description": "Las entregas de los últimos 30 días, de la más nueva a la más antigua.",
+        "operationId": "PublicWebhooksController_deliveries_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "El `nextCursor` de la página anterior",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDeliveryListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "notFound: no existe o es de otra organización",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Listar entregas",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/v1/webhooks/{id}/deliveries/{deliveryId}/replay": {
+      "post": {
+        "description": "Envía de nuevo el mismo evento, con el mismo `webhook-id` y el mismo cuerpo. Deduplica por `webhook-id` si ya lo procesaste.",
+        "operationId": "PublicWebhooksController_replay_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "deliveryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDeliveryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validationFailed: revisa `errors` (FR-08-062)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "notFound: no existe o es de otra organización",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Reenviar una entrega",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/v1/envelopes/{id}/download": {
+      "get": {
+        "description": "El PDF combinado y sellado (`part=documents`), el certificado de finalización (`certificate`) o ambos en un ZIP (`all`). Redirige (302) a un enlace firmado de corta duración.",
+        "operationId": "SealedFilesController_download_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "documents",
+                "certificate",
+                "all"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Location: enlace firmado del archivo"
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "notSealed: el sellado aún no termina",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Descargar el PDF sellado",
+        "tags": [
+          "Sobres"
+        ]
+      }
     }
   },
   "info": {
-    "title": "SignaTrak API",
-    "description": "Public REST API: envelopes, files, signer ceremony and webhooks (FRD-08).",
+    "title": "API de SignaTrak",
+    "description": "Crea sobres desde plantillas, síguelos hasta el final y descarga los PDF sellados. Las guías están en /docs.",
     "version": "1.0",
     "contact": {}
   },
-  "tags": [],
+  "tags": [
+    {
+      "name": "Cuenta",
+      "description": "La clave en uso y su configuración."
+    },
+    {
+      "name": "Plantillas",
+      "description": "Plantillas compartidas de la organización, de solo lectura."
+    },
+    {
+      "name": "Sobres",
+      "description": "Crear, enviar, seguir y descargar sobres."
+    },
+    {
+      "name": "Webhooks",
+      "description": "Avisos firmados a tu servidor cuando cambia un sobre. El cuerpo de cada aviso es el esquema WebhookEventDto; la guía está en /docs/webhooks."
+    }
+  ],
   "servers": [],
   "components": {
     "securitySchemes": {
       "apiKey": {
-        "type": "apiKey",
-        "in": "header",
-        "name": "Authorization"
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http",
+        "description": "Clave de API: stk_live_… o stk_test_… (FR-08-005)"
       },
       "session": {
         "type": "apiKey",
@@ -2280,6 +4515,1727 @@
         },
         "required": [
           "logoUrl"
+        ]
+      },
+      "ProblemFieldErrorDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "example": "recipients.0.email"
+          },
+          "code": {
+            "type": "string",
+            "example": "invalid"
+          },
+          "message": {
+            "type": "string",
+            "example": "recipients.0.email must be a string"
+          }
+        },
+        "required": [
+          "path",
+          "code",
+          "message"
+        ]
+      },
+      "ProblemDetailsDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "example": "Not Found"
+          },
+          "status": {
+            "type": "number",
+            "example": 404
+          },
+          "code": {
+            "type": "string",
+            "example": "notFound",
+            "description": "Código estable, en inglés"
+          },
+          "detail": {
+            "type": "string",
+            "example": "No existe, o tu clave no tiene acceso."
+          },
+          "requestId": {
+            "type": "string",
+            "nullable": true,
+            "description": "También en X-Request-Id"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemFieldErrorDto"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "detail",
+          "requestId"
+        ]
+      },
+      "MeSendAsDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Ana Pérez"
+          }
+        },
+        "required": [
+          "userId",
+          "name"
+        ]
+      },
+      "MeDto": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "example": "api_key"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Integración RR. HH."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "test",
+              "live"
+            ]
+          },
+          "livemode": {
+            "type": "boolean",
+            "description": "true para claves de producción (stk_live_)"
+          },
+          "prefix": {
+            "type": "string",
+            "example": "Ab3dE6gH"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "templates:read",
+                "envelopes:read",
+                "envelopes:write",
+                "webhooks:manage"
+              ]
+            }
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sendAs": {
+            "description": "Miembro en cuyo nombre envía la clave (D2)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeSendAsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "name",
+          "mode",
+          "livemode",
+          "prefix",
+          "scopes",
+          "organizationId",
+          "sendAs"
+        ]
+      },
+      "TemplateRoleSummaryDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "empleado"
+          },
+          "name": {
+            "type": "string",
+            "example": "Empleado"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "signer",
+              "cc"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "type"
+        ]
+      },
+      "TemplateSummaryDto": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "example": "template"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "livemode": {
+            "type": "boolean",
+            "description": "Igual que el modo de la clave; las plantillas sirven a ambos"
+          },
+          "name": {
+            "type": "string",
+            "example": "Contrato de trabajo"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "usable": {
+            "type": "boolean",
+            "description": "false si le falta un documento o un rol firmante (FR-05-004)"
+          },
+          "documentCount": {
+            "type": "number",
+            "example": 1
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateRoleSummaryDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "livemode",
+          "name",
+          "description",
+          "usable",
+          "documentCount",
+          "roles",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "TemplateListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateSummaryDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "data",
+          "nextCursor"
+        ]
+      },
+      "TemplateSettingsDto": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiryDays": {
+            "type": "number",
+            "nullable": true,
+            "description": "null: el valor por defecto de la organización al usarla"
+          },
+          "reminderEnabled": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "reminderIntervalDays": {
+            "type": "number",
+            "nullable": true
+          },
+          "routingEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "subject",
+          "message",
+          "expiryDays",
+          "reminderEnabled",
+          "reminderIntervalDays",
+          "routingEnabled"
+        ]
+      },
+      "TemplateDocumentDto": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "example": "document"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Contrato de trabajo"
+          },
+          "order": {
+            "type": "number",
+            "example": 1
+          },
+          "pageCount": {
+            "type": "number",
+            "nullable": true,
+            "example": 3
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "name",
+          "order",
+          "pageCount"
+        ]
+      },
+      "FixedPersonDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Recursos Humanos"
+          },
+          "email": {
+            "type": "string",
+            "example": "rrhh@empresa.com.pa"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "example": "+50760001234"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "phone"
+        ]
+      },
+      "TemplateRoleDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "empleado",
+            "description": "Clave estable del rol; se usa en `recipients[].role` al crear un sobre"
+          },
+          "name": {
+            "type": "string",
+            "example": "Empleado"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "signer",
+              "cc"
+            ]
+          },
+          "routingOrder": {
+            "type": "number",
+            "example": 1
+          },
+          "verificationMethod": {
+            "type": "string",
+            "enum": [
+              "email",
+              "sms"
+            ]
+          },
+          "fixedPerson": {
+            "nullable": true,
+            "description": "Persona fija del rol (FR-05-011); si viene, no hace falta enviarla",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FixedPersonDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "type",
+          "routingOrder",
+          "verificationMethod",
+          "fixedPerson"
+        ]
+      },
+      "TemplateFieldDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "salario",
+            "description": "Clave del campo del remitente; se usa en `fields[].key`"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "signature",
+              "initials",
+              "name",
+              "date_signed",
+              "text",
+              "checkbox",
+              "date",
+              "number",
+              "dropdown"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "nullable": true,
+            "example": "Salario mensual"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "options": {
+            "nullable": true,
+            "description": "Opciones de una Lista",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "defaultValue": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "key",
+          "type",
+          "label",
+          "required",
+          "options",
+          "defaultValue"
+        ]
+      },
+      "TemplateDto": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "example": "template"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "livemode": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "example": "Contrato de trabajo"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "usable": {
+            "type": "boolean"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/TemplateSettingsDto"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateDocumentDto"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateRoleDto"
+            }
+          },
+          "fields": {
+            "description": "Campos que llena el remitente",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateFieldDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "livemode",
+          "name",
+          "description",
+          "usable",
+          "settings",
+          "documents",
+          "roles",
+          "fields",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "RoleFillDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "example": "empleado",
+            "description": "Clave del rol en la plantilla"
+          },
+          "name": {
+            "type": "string",
+            "example": "María González"
+          },
+          "email": {
+            "type": "string",
+            "example": "maria@example.com"
+          },
+          "phone": {
+            "type": "string",
+            "example": "+50760001234",
+            "description": "E.164; necesario para verificación por SMS"
+          }
+        },
+        "required": [
+          "role"
+        ]
+      },
+      "FieldValueDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "salario",
+            "description": "Clave del campo del remitente"
+          },
+          "value": {
+            "type": "string",
+            "nullable": true,
+            "example": "1,250.00"
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ]
+      },
+      "CreateEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Plantilla compartida de la organización (D5, D6)"
+          },
+          "recipients": {
+            "description": "Una persona por rol. Un rol con persona fija puede omitirse.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleFillDto"
+            }
+          },
+          "fields": {
+            "description": "Valores de los campos del remitente",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldValueDto"
+            }
+          },
+          "title": {
+            "type": "string",
+            "example": "Contrato de María González"
+          },
+          "subject": {
+            "type": "string",
+            "description": "Asunto del correo; por defecto el de la plantilla"
+          },
+          "message": {
+            "type": "string"
+          },
+          "expiresInDays": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 120
+          },
+          "reminders": {
+            "type": "boolean",
+            "description": "Recordatorios automáticos"
+          },
+          "reminderIntervalDays": {
+            "type": "number",
+            "description": "Días entre recordatorios"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Hasta 20 pares de texto (claves de hasta 40 caracteres, valores de hasta 500) que SignaTrak guarda y devuelve en los webhooks",
+            "example": {
+              "employeeId": "E-1042"
+            }
+          },
+          "send": {
+            "type": "boolean",
+            "default": false,
+            "description": "true envía el sobre en la misma llamada. Si no se puede enviar, no queda ningún borrador."
+          },
+          "confirmSignerAndCopy": {
+            "type": "boolean",
+            "description": "El mismo correo es Firmante y Copia a propósito (BR-03-05)"
+          }
+        },
+        "required": [
+          "templateId",
+          "recipients"
+        ]
+      },
+      "EnvelopeSenderDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "name"
+        ]
+      },
+      "EnvelopeSettingsDto": {
+        "type": "object",
+        "properties": {
+          "expiresInDays": {
+            "type": "number"
+          },
+          "reminders": {
+            "type": "boolean"
+          },
+          "reminderIntervalDays": {
+            "type": "number"
+          },
+          "routingEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expiresInDays",
+          "reminders",
+          "reminderIntervalDays",
+          "routingEnabled"
+        ]
+      },
+      "EnvelopeDocumentDto": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "example": "document"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "order": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number",
+            "nullable": true
+          },
+          "sha256AtSend": {
+            "type": "string",
+            "nullable": true,
+            "description": "SHA-256 al enviar"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "name",
+          "order",
+          "pageCount",
+          "sha256AtSend"
+        ]
+      },
+      "RecipientDto": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "example": "recipient"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "nullable": true,
+            "example": "empleado",
+            "description": "Clave del rol"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "signer",
+              "cc"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "routingOrder": {
+            "type": "number"
+          },
+          "verificationMethod": {
+            "type": "string",
+            "enum": [
+              "email",
+              "sms"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "sent",
+              "viewed",
+              "signed",
+              "declined"
+            ]
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "viewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "declinedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "declineReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "role",
+          "type",
+          "name",
+          "email",
+          "phone",
+          "routingOrder",
+          "verificationMethod",
+          "status",
+          "sentAt",
+          "viewedAt",
+          "signedAt",
+          "declinedAt",
+          "declineReason"
+        ]
+      },
+      "EnvelopeFieldDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "salario"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "signature",
+              "initials",
+              "name",
+              "date_signed",
+              "text",
+              "checkbox",
+              "date",
+              "number",
+              "dropdown"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "value": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "key",
+          "type",
+          "label",
+          "value"
+        ]
+      },
+      "EnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "example": "envelope"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "livemode": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "sent",
+              "viewed",
+              "completed",
+              "declined",
+              "expired",
+              "voided"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "templateId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "sender": {
+            "$ref": "#/components/schemas/EnvelopeSenderDto"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/EnvelopeSettingsDto"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnvelopeDocumentDto"
+            }
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipientDto"
+            }
+          },
+          "fields": {
+            "description": "Campos del remitente con su valor",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnvelopeFieldDto"
+            }
+          },
+          "voidReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "voidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "livemode",
+          "status",
+          "title",
+          "subject",
+          "message",
+          "templateId",
+          "sender",
+          "settings",
+          "metadata",
+          "documents",
+          "recipients",
+          "fields",
+          "voidReason",
+          "createdAt",
+          "updatedAt",
+          "sentAt",
+          "expiresAt",
+          "completedAt",
+          "voidedAt"
+        ]
+      },
+      "EnvelopeListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnvelopeDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "data",
+          "nextCursor"
+        ]
+      },
+      "UpdateEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiresInDays": {
+            "type": "number"
+          },
+          "reminders": {
+            "type": "boolean"
+          },
+          "reminderIntervalDays": {
+            "type": "number"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Hasta 20 pares de texto (claves de hasta 40 caracteres, valores de hasta 500) que SignaTrak guarda y devuelve en los webhooks. Reemplaza el mapa completo."
+          },
+          "fields": {
+            "description": "Valores de los campos del remitente",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldValueDto"
+            }
+          }
+        }
+      },
+      "VoidEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Se envió con el salario equivocado"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "RemindResultDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Firmantes a quienes se les recordó",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipientDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ExtendEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "expiresOn": {
+            "type": "string",
+            "example": "2027-01-31",
+            "description": "Nueva fecha de vencimiento (AAAA-MM-DD, hora de Panamá), hasta 120 días"
+          }
+        },
+        "required": [
+          "expiresOn"
+        ]
+      },
+      "CorrectRecipientDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "AuditActorDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "example": "signer",
+            "description": "member, signer, api o system"
+          },
+          "id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Id del miembro, del destinatario o de la clave de API, según `kind`"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "email"
+        ]
+      },
+      "AuditEventDto": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "example": "audit_event"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sequence": {
+            "type": "number",
+            "example": 1,
+            "description": "Orden dentro del sobre, desde 1"
+          },
+          "type": {
+            "type": "string",
+            "example": "envelope.sent"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/AuditActorDto"
+          },
+          "ip": {
+            "type": "string",
+            "nullable": true
+          },
+          "userAgent": {
+            "type": "string",
+            "nullable": true
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "hash": {
+            "type": "string",
+            "description": "SHA-256 del evento encadenado (FRD-06)"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "sequence",
+          "type",
+          "actor",
+          "ip",
+          "userAgent",
+          "payload",
+          "hash",
+          "occurredAt"
+        ]
+      },
+      "AuditTrailDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEventDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "WebhookEventDataDto": {
+        "type": "object",
+        "properties": {
+          "envelope": {
+            "description": "Igual que `GET /v1/envelopes/{id}`",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EnvelopeDto"
+              }
+            ]
+          },
+          "recipient": {
+            "description": "En los eventos `recipient.*`",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RecipientDto"
+              }
+            ]
+          },
+          "webhookId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Solo en `ping`"
+          }
+        }
+      },
+      "WebhookEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Igual al encabezado `webhook-id`"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "envelope.created",
+              "envelope.sent",
+              "recipient.notified",
+              "recipient.corrected",
+              "recipient.viewed",
+              "recipient.signed",
+              "recipient.declined",
+              "recipient.email_bounced",
+              "envelope.completed",
+              "envelope.voided",
+              "envelope.expired",
+              "ping"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Cuándo ocurrió el evento"
+          },
+          "livemode": {
+            "type": "boolean"
+          },
+          "data": {
+            "$ref": "#/components/schemas/WebhookEventDataDto"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "createdAt",
+          "livemode",
+          "data"
+        ]
+      },
+      "WebhookDto": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "example": "webhook"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "example": "https://rrhh.empresa.com.pa/signatrak/webhooks"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "example": "Contratos de RRHH"
+          },
+          "events": {
+            "type": "array",
+            "description": "Eventos que recibe; vacío significa todos",
+            "items": {
+              "type": "string",
+              "enum": [
+                "envelope.created",
+                "envelope.sent",
+                "recipient.notified",
+                "recipient.corrected",
+                "recipient.viewed",
+                "recipient.signed",
+                "recipient.declined",
+                "recipient.email_bounced",
+                "envelope.completed",
+                "envelope.voided",
+                "envelope.expired"
+              ]
+            }
+          },
+          "modes": {
+            "type": "array",
+            "description": "Modos que recibe (D4)",
+            "items": {
+              "type": "string",
+              "enum": [
+                "test",
+                "live"
+              ]
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "description": "`disabled` tras 3 días sin una entrega exitosa, o a mano (FR-08-045)"
+          },
+          "failingSince": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Desde cuándo fallan las entregas"
+          },
+          "lastSuccessAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "disabledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "previousSecretExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Tras rotar el secreto, el anterior también firma hasta esta fecha (FR-08-041)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "url",
+          "description",
+          "events",
+          "modes",
+          "status",
+          "failingSince",
+          "lastSuccessAt",
+          "disabledAt",
+          "previousSecretExpiresAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "WebhookListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateWebhookDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2000,
+            "example": "https://rrhh.empresa.com.pa/signatrak/webhooks",
+            "description": "HTTPS, con una dirección pública (FR-08-040)"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 120,
+            "example": "Contratos de RRHH"
+          },
+          "events": {
+            "type": "array",
+            "description": "Omitido o vacío: todos los eventos",
+            "example": [
+              "envelope.completed",
+              "recipient.declined"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "envelope.created",
+                "envelope.sent",
+                "recipient.notified",
+                "recipient.corrected",
+                "recipient.viewed",
+                "recipient.signed",
+                "recipient.declined",
+                "recipient.email_bounced",
+                "envelope.completed",
+                "envelope.voided",
+                "envelope.expired"
+              ]
+            }
+          },
+          "modes": {
+            "type": "array",
+            "description": "Omitido: prueba y real",
+            "items": {
+              "type": "string",
+              "enum": [
+                "test",
+                "live"
+              ]
+            }
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "WebhookWithSecretDto": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "example": "webhook"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "example": "https://rrhh.empresa.com.pa/signatrak/webhooks"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "example": "Contratos de RRHH"
+          },
+          "events": {
+            "type": "array",
+            "description": "Eventos que recibe; vacío significa todos",
+            "items": {
+              "type": "string",
+              "enum": [
+                "envelope.created",
+                "envelope.sent",
+                "recipient.notified",
+                "recipient.corrected",
+                "recipient.viewed",
+                "recipient.signed",
+                "recipient.declined",
+                "recipient.email_bounced",
+                "envelope.completed",
+                "envelope.voided",
+                "envelope.expired"
+              ]
+            }
+          },
+          "modes": {
+            "type": "array",
+            "description": "Modos que recibe (D4)",
+            "items": {
+              "type": "string",
+              "enum": [
+                "test",
+                "live"
+              ]
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "description": "`disabled` tras 3 días sin una entrega exitosa, o a mano (FR-08-045)"
+          },
+          "failingSince": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Desde cuándo fallan las entregas"
+          },
+          "lastSuccessAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "disabledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "previousSecretExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Tras rotar el secreto, el anterior también firma hasta esta fecha (FR-08-041)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "secret": {
+            "type": "string",
+            "example": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+            "description": "El secreto de firma. Solo se muestra esta vez (FR-08-041)."
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "url",
+          "description",
+          "events",
+          "modes",
+          "status",
+          "failingSince",
+          "lastSuccessAt",
+          "disabledAt",
+          "previousSecretExpiresAt",
+          "createdAt",
+          "updatedAt",
+          "secret"
+        ]
+      },
+      "UpdateWebhookDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "events": {
+            "type": "array",
+            "description": "Vacío: todos",
+            "items": {
+              "type": "string",
+              "enum": [
+                "envelope.created",
+                "envelope.sent",
+                "recipient.notified",
+                "recipient.corrected",
+                "recipient.viewed",
+                "recipient.signed",
+                "recipient.declined",
+                "recipient.email_bounced",
+                "envelope.completed",
+                "envelope.voided",
+                "envelope.expired"
+              ]
+            }
+          },
+          "modes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "test",
+                "live"
+              ]
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "description": "Reactivar no vuelve a encolar nada; reenvía entregas una por una (FR-08-045)"
+          }
+        }
+      },
+      "WebhookDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "example": "webhook_delivery"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "El `webhook-id`, igual en reintentos y reenvíos"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "envelope.created",
+              "envelope.sent",
+              "recipient.notified",
+              "recipient.corrected",
+              "recipient.viewed",
+              "recipient.signed",
+              "recipient.declined",
+              "recipient.email_bounced",
+              "envelope.completed",
+              "envelope.voided",
+              "envelope.expired",
+              "ping"
+            ]
+          },
+          "envelopeId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "livemode": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "delivered",
+              "failed",
+              "canceled"
+            ]
+          },
+          "attempts": {
+            "type": "number",
+            "example": 1
+          },
+          "lastStatus": {
+            "type": "number",
+            "nullable": true,
+            "example": 200,
+            "description": "Código HTTP de la última respuesta"
+          },
+          "lastError": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastDurationMs": {
+            "type": "number",
+            "nullable": true,
+            "example": 184
+          },
+          "nextAttemptAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "deliveredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "eventId",
+          "type",
+          "envelopeId",
+          "livemode",
+          "status",
+          "attempts",
+          "lastStatus",
+          "lastError",
+          "lastDurationMs",
+          "nextAttemptAt",
+          "deliveredAt",
+          "createdAt"
+        ]
+      },
+      "WebhookDeliveryListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookDeliveryDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "data",
+          "nextCursor"
         ]
       }
     }

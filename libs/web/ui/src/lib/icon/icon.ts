@@ -65,6 +65,7 @@ const ICONS = {
   ],
   panel: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z', 'M9 3v18'],
   plus: ['M12 5v14', 'M5 12h14'],
+  code: ['m16 18 6-6-6-6', 'm8 6-6 6 6 6'],
   'chevrons-up-down': ['m7 15 5 5 5-5', 'm7 9 5-5 5 5'],
   'chevron-down': ['m6 9 6 6 6-6'],
   'chevron-left': ['m15 18-6-6 6-6'],

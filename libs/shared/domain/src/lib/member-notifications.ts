@@ -33,6 +33,9 @@ export const IN_APP_NOTIFICATION_KINDS = [
   'delivery_bounced',
   'expiring_soon',
   'expired',
+  // FR-08-006, FR-08-045: integration problems for Owners and Admins.
+  'webhook_disabled',
+  'api_key_sender_inactive',
 ] as const;
 export type InAppNotificationKind = (typeof IN_APP_NOTIFICATION_KINDS)[number];
 

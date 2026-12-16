@@ -23,6 +23,7 @@ import {
 } from './enums';
 import { organizations, users } from './accounts';
 import { templates } from './templates';
+import { apiKeys } from './integrations';
 
 /**
  * FRD-03. Every table below carries organization_id so tenant scoping (XR-03)
@@ -61,6 +62,12 @@ export const envelopes = pgTable(
     }),
     /** FR-05-043: still shown once the template is gone. */
     sourceTemplateName: text('source_template_name'),
+    /** FRD-08 D4: false for envelopes made with a test key; test and live never mix. */
+    livemode: boolean('livemode').notNull().default(true),
+    /** FRD-08: up to 20 string pairs the integrator stores and gets back in webhooks. */
+    metadata: jsonb('metadata').$type<Record<string, string>>().notNull().default({}),
+    /** FRD-08 BR-08-03: the API key that created it, if any. */
+    createdByApiKeyId: uuid('created_by_api_key_id').references(() => apiKeys.id),
     lastActivityAt: ts('last_activity_at').notNull().defaultNow(),
     ...timestamps,
   },
@@ -69,6 +76,8 @@ export const envelopes = pgTable(
     index('envelopes_org_sender_idx').on(t.organizationId, t.senderId),
     index('envelopes_org_status_idx').on(t.organizationId, t.status),
     uniqueIndex('envelopes_send_key_uq').on(t.organizationId, t.sendIdempotencyKey),
+    // FR-08-061: the public list pages by creation time, then id.
+    index('envelopes_org_created_idx').on(t.organizationId, t.livemode, t.createdAt, t.id),
   ],
 );
 
@@ -120,6 +129,8 @@ export const recipients = pgTable(
       .notNull()
       .references(() => envelopes.id, { onDelete: 'cascade' }),
     type: recipientType('type').notNull(),
+    /** FR-08-024: the template role this recipient fills, when the envelope came from a template. */
+    roleKey: text('role_key'),
     name: text('name').notNull(),
     /** Normalized to lower case (BR-03-06). */
     email: text('email').notNull(),

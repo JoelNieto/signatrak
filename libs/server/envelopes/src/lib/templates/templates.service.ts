@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, count, desc, eq, ilike, inArray, max, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, max, ne, sql, type SQL } from 'drizzle-orm';
 import {
   documents,
   fields,
@@ -36,6 +36,8 @@ import {
 } from '@signatrak/server/core';
 import { renderPdfPage } from '@signatrak/server/pdf';
 import {
+  decodeCursor,
+  encodeCursor,
   isUuid,
   LIMITS,
   nextSignerColour,
@@ -67,6 +69,7 @@ import {
   templateVisibleTo,
   touchTemplate,
 } from './template-access';
+import { newestFirst, olderThan } from '../list-cursor';
 
 export interface TemplateSettingsInput {
   name?: string;
@@ -171,6 +174,43 @@ export class TemplatesService {
       .orderBy(desc(templates.updatedAt))
       .limit(LIMITS.maxTemplatesPerOrganization);
     return this.summaries(actor, rows);
+  }
+
+  /**
+   * FRD-08 `GET /v1/templates`: newest first by creation time then id, with an
+   * opaque cursor (FR-08-061). API keys see shared templates only (D6).
+   */
+  async listPage(
+    actor: Actor,
+    filter: { search?: string },
+    limit: number,
+    cursor?: string | null,
+  ): Promise<{ items: TemplateSummary[]; nextCursor: string | null }> {
+    const conditions: SQL[] = [templateVisibleTo(actor)];
+    const search = filter.search?.trim();
+    if (search) {
+      conditions.push(ilike(templates.name, `%${search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`));
+    }
+    if (cursor) {
+      const at = decodeCursor(cursor);
+      if (!at) throw new RuleViolation('cursorInvalid');
+      conditions.push(olderThan(templates.createdAt, templates.id, at));
+    }
+    const rows = await this.db
+      .select()
+      .from(templates)
+      .where(and(...conditions))
+      .orderBy(...newestFirst(templates.createdAt, templates.id))
+      .limit(limit + 1);
+    const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    return {
+      items: await this.summaries(actor, page),
+      nextCursor:
+        rows.length > limit && last
+          ? encodeCursor({ createdAt: last.createdAt, id: last.id })
+          : null,
+    };
   }
 
   async get(actor: Actor, templateId: string): Promise<TemplateDetail> {

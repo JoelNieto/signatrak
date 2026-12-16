@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Body, Controller, Inject, Post, UseGuards } from '@nestjs/common';
-import { ApiCreatedResponse, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiCreatedResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import {
   ActorGuard,
@@ -19,7 +19,7 @@ import { CreateUploadDto, UploadTicketDto } from './uploads.dto';
  * file is registered as a document, never trusted from the extension.
  */
 @ApiTags('uploads')
-@ApiSecurity('apiKey')
+@ApiCookieAuth('session')
 @UseGuards(ActorGuard)
 @Controller('uploads')
 export class UploadsController {
