@@ -83,6 +83,24 @@ export interface SenderValue {
   multiline: boolean;
 }
 
+/**
+ * FR-04-025: a field completed by a signer who already finished, as it will
+ * print. Not a field: it cannot be selected or changed and does not count
+ * toward progress.
+ */
+export interface CompletedField {
+  documentId: string;
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  kind: 'text' | 'check' | 'image';
+  text: string | null;
+  imageUrl: string | null;
+  signerName: string;
+}
+
 export interface SignerProgress {
   order: string[];
   total: number;
@@ -106,6 +124,8 @@ export interface SignerEnvelope {
   }[];
   fields: SignerField[];
   senderValues: SenderValue[];
+  /** Older servers may leave it out. */
+  completedFields?: CompletedField[];
   signatures: { signature: AdoptedSignature | null; initials: AdoptedSignature | null };
   progress: SignerProgress;
   preview: { name: string; dateSigned: string };

@@ -134,6 +134,28 @@ describe('DocumentStep (FR-04-021..044)', () => {
     expect(text()).toContain('Campo 1 de 3');
   });
 
+  it('FR-04-025, AC-04-17: finished signers’ fields show as printed, marked, and are not fields', () => {
+    const box = { documentId: 'd1', page: 1, x: 300, width: 165, height: 40, signerName: 'Ana' };
+    fixture.componentRef.setInput('envelope', {
+      ...ENVELOPE,
+      completedFields: [
+        { ...box, y: 100, kind: 'text', text: 'Gerente', imageUrl: null },
+        { ...box, y: 200, kind: 'check', text: null, imageUrl: null },
+        { ...box, y: 300, kind: 'image', text: null, imageUrl: 'https://storage.test/a.png' },
+      ],
+    } satisfies SignerEnvelope);
+    fixture.detectChanges();
+    const shown = [...root().querySelectorAll<HTMLElement>('[data-completed-field]')];
+    expect(shown).toHaveLength(3);
+    expect(shown[0].textContent).toContain('Gerente');
+    expect(shown[0].getAttribute('title')).toBe('Completado por Ana');
+    expect(shown[1].textContent).toContain('✓');
+    expect(shown[2].querySelector('img')?.getAttribute('src')).toBe('https://storage.test/a.png');
+    expect(shown.some((el) => el.closest('button'))).toBe(false);
+    expect(root().querySelectorAll('[id^="field-"]')).toHaveLength(3);
+    expect(text()).toContain('Campo 1 de 3');
+  });
+
   it('FR-04-024: each document links to its original PDF', () => {
     const link = root().querySelector<HTMLAnchorElement>('a[href$="/original"]');
     expect(link?.getAttribute('href')).toBe(`${BASE}/documents/d1/original`);

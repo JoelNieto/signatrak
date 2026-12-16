@@ -1553,6 +1553,64 @@
           "adoptedSignatureId"
         ]
       },
+      "CompletedFieldDto": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string"
+          },
+          "page": {
+            "type": "number",
+            "description": "1-based"
+          },
+          "x": {
+            "type": "number",
+            "description": "PDF points from the top-left corner"
+          },
+          "y": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "check",
+              "image"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "nullable": true
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Short-lived URL of the PNG"
+          },
+          "signerName": {
+            "type": "string",
+            "description": "Shown as \"Completado por {nombre}\""
+          }
+        },
+        "required": [
+          "documentId",
+          "page",
+          "x",
+          "y",
+          "width",
+          "height",
+          "kind",
+          "text",
+          "imageUrl",
+          "signerName"
+        ]
+      },
       "SenderValueDto": {
         "type": "object",
         "properties": {
@@ -1754,6 +1812,13 @@
               "$ref": "#/components/schemas/SignerFieldDto"
             }
           },
+          "completedFields": {
+            "description": "FR-04-025, BR-04-14: what signers who already finished completed",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompletedFieldDto"
+            }
+          },
           "senderValues": {
             "description": "FR-05-056: the sender’s values, read-only",
             "type": "array",
@@ -1780,6 +1845,7 @@
           "consented",
           "documents",
           "fields",
+          "completedFields",
           "senderValues",
           "signatures",
           "progress",

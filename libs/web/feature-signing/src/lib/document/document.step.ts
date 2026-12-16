@@ -15,6 +15,7 @@ import {
   SigningApi,
   SigningApiError,
   type AdoptedSignature,
+  type CompletedField,
   type FieldChange,
   type FinishResult,
   type SenderValue,
@@ -155,6 +156,32 @@ const TYPE_LABEL: Record<SignerField['type'], MessageKey> = {
                       ><span class="sr-only">{{ 'sign.senderValue' | t: { campo: v.label } }}:</span
                       ><span [class.truncate]="!v.multiline">{{ v.text }}</span></span
                     >
+                  }
+                  <!--
+                    FR-04-025, BR-04-14: what signers who already finished completed, as it
+                    will print. Not fields: they cannot be selected and do not count.
+                  -->
+                  @for (c of completedOn(doc.id, n + 1); track $index) {
+                    <span
+                      class="pointer-events-none absolute flex items-center justify-center overflow-hidden border-l-2 border-ink-muted bg-surface-raised/80 text-ink"
+                      [style]="box(c, page)"
+                      [title]="'sign.otherSigner' | t: { nombre: c.signerName }"
+                      data-completed-field
+                      ><span class="sr-only"
+                        >{{ 'sign.otherSigner' | t: { nombre: c.signerName } }}:</span
+                      >
+                      @switch (c.kind) {
+                        @case ('image') {
+                          <img [src]="c.imageUrl" alt="" class="size-full object-contain" />
+                        }
+                        @case ('check') {
+                          <span class="text-body">✓</span>
+                        }
+                        @default {
+                          <span class="w-full truncate pl-1 text-left">{{ c.text }}</span>
+                        }
+                      }
+                    </span>
                   }
                   @for (f of fieldsOn(doc.id, n + 1); track f.id) {
                     @if (f.type === 'name' || f.type === 'date_signed') {
@@ -514,6 +541,20 @@ export class DocumentStep {
 
   protected senderValuesOn(documentId: string, page: number): SenderValue[] {
     return this.sendersByPage().get(`${documentId}:${page}`) ?? [];
+  }
+
+  private readonly completedByPage = computed(() => {
+    const map = new Map<string, CompletedField[]>();
+    for (const c of this.envelope().completedFields ?? []) {
+      const key = `${c.documentId}:${c.page}`;
+      map.set(key, [...(map.get(key) ?? []), c]);
+    }
+    return map;
+  });
+
+  /** FR-04-025: finished signers' fields on this page. */
+  protected completedOn(documentId: string, page: number): CompletedField[] {
+    return this.completedByPage().get(`${documentId}:${page}`) ?? [];
   }
 
   /** "Campo X de Y": where the next field sits in the guide's order. */
