@@ -1,10 +1,14 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, asc, eq, gt, inArray, lt, lte, notExists, sql } from 'drizzle-orm';
 import {
+  adoptedSignatures,
   auditEvents,
+  completedArtifacts,
   documents,
   envelopes,
+  notifications,
   recipients,
+  sealingJobs,
   users,
   type Database,
   type EnvelopeRow,
@@ -12,7 +16,12 @@ import {
   type Transaction,
 } from '@signatrak/server/db';
 import {
+  certificateKey,
   DATABASE,
+  pageImageKey,
+  sealedPdfKey,
+  sealedZipKey,
+  signatureImageKey,
   Notifier,
   queueingNotifications,
   SigningLinks,
@@ -20,7 +29,7 @@ import {
   type EnvelopeNotification,
 } from '@signatrak/server/core';
 import { AuditService } from '@signatrak/server/audit';
-import { LIMITS } from '@signatrak/shared/domain';
+import { LIMITS, testEnvelopeCutoff } from '@signatrak/shared/domain';
 import { signingRequest } from './notifications';
 
 const PENDING = ['sent', 'viewed'] as const;
@@ -34,6 +43,7 @@ export interface JobRun {
   expiringSoon: number;
   reminded: number;
   draftsDeleted: number;
+  testEnvelopesDeleted: number;
 }
 
 /**
@@ -62,6 +72,7 @@ export class EnvelopeJobsService {
       expiringSoon: await this.warnExpiringSoon(now),
       reminded: await this.sendAutomaticReminders(now),
       draftsDeleted: await this.deleteStaleDrafts(now),
+      testEnvelopesDeleted: await this.deleteOldTestEnvelopes(now),
     };
   }
 
@@ -238,6 +249,65 @@ export class EnvelopeJobsService {
           this.logger.warn(`Draft ${id}: could not delete files: ${String(error)}`);
         });
       }
+    }
+    return count;
+  }
+
+  /**
+   * BR-08-06: test envelopes (FRD-08 D4) are deleted with their trail and
+   * files 30 days after creation, whatever their status. Live envelopes are
+   * never touched; the audit trigger refuses anything else (migration 0014).
+   */
+  async deleteOldTestEnvelopes(now: Date): Promise<number> {
+    const cutoff = testEnvelopeCutoff(now);
+    const due = await this.db
+      .select({ id: envelopes.id })
+      .from(envelopes)
+      .where(and(eq(envelopes.livemode, false), lt(envelopes.createdAt, cutoff)))
+      .limit(BATCH);
+
+    let count = 0;
+    for (const { id } of due) {
+      const keys = await this.db.transaction(async (tx) => {
+        const [row] = await tx
+          .select({ id: envelopes.id, organizationId: envelopes.organizationId })
+          .from(envelopes)
+          .where(and(eq(envelopes.id, id), eq(envelopes.livemode, false), lt(envelopes.createdAt, cutoff)))
+          .for('update', { skipLocked: true });
+        if (!row) return null;
+        const org = row.organizationId;
+        const docs = await tx
+          .select({ id: documents.id, storageKey: documents.storageKey, pageCount: documents.pageCount })
+          .from(documents)
+          .where(eq(documents.envelopeId, id));
+        const signatures = await tx
+          .select({ id: adoptedSignatures.id })
+          .from(adoptedSignatures)
+          .where(eq(adoptedSignatures.envelopeId, id));
+        const people = tx.select({ id: recipients.id }).from(recipients).where(eq(recipients.envelopeId, id));
+        await tx
+          .delete(notifications)
+          .where(sql`${notifications.envelopeId} = ${id} or ${notifications.recipientId} in (${people})`);
+        await tx.delete(sealingJobs).where(eq(sealingJobs.envelopeId, id));
+        await tx.delete(completedArtifacts).where(eq(completedArtifacts.envelopeId, id));
+        await tx.delete(auditEvents).where(eq(auditEvents.envelopeId, id));
+        await tx.delete(envelopes).where(eq(envelopes.id, id));
+        return [
+          ...docs.map((d) => d.storageKey),
+          ...docs.flatMap((d) =>
+            Array.from({ length: d.pageCount ?? 0 }, (_, i) => pageImageKey(org, d.id, i + 1)),
+          ),
+          ...signatures.map((s) => signatureImageKey(org, id, s.id)),
+          sealedPdfKey(org, id),
+          certificateKey(org, id),
+          sealedZipKey(org, id),
+        ];
+      });
+      if (!keys) continue;
+      count++;
+      await this.storage.deleteObjects(keys).catch((error: unknown) => {
+        this.logger.warn(`Test envelope ${id}: could not delete files: ${String(error)}`);
+      });
     }
     return count;
   }

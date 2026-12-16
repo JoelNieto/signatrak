@@ -36,6 +36,7 @@ import {
   flattenFields,
   joinForSealing,
   renderCertificate,
+  watermarkTestPdf,
   sealPdf,
   type CertificateData,
   type FlattenField,
@@ -201,7 +202,9 @@ export class SealingService {
       return;
     }
 
-    const seal = await this.keys.active(now);
+    // FRD-08 D4: test envelopes get the test seal and the PRUEBA watermark.
+    const test = !envelope.livemode;
+    const seal = test ? await this.keys.forTestEnvelopes(now) : await this.keys.active(now);
     if (seal.status === 'expired' || seal.status === 'notYetValid') {
       throw new SealingRefused('seal_certificate_expired', seal.status);
     }
@@ -279,7 +282,8 @@ export class SealingService {
           return f.value ? { ...box, kind: 'text', text: f.value } : null;
         })
         .filter((f): f is FlattenField => f !== null);
-      const result = await flattenFields(bytes, toDraw);
+      let result = await flattenFields(bytes, toDraw);
+      if (test) result = await watermarkTestPdf(result.bytes);
       flattened.push({ doc, bytes: result.bytes, sha256: result.sha256 });
     }
 
@@ -297,7 +301,8 @@ export class SealingService {
       verificationCode,
       testSeal: seal.testSeal,
     });
-    const certificate = await renderCertificate(certificateData);
+    const rendered = await renderCertificate(certificateData);
+    const certificate = test ? await watermarkTestPdf(rendered.bytes) : rendered;
     const joined = await joinForSealing(
       flattened.map((f) => f.bytes),
       certificate.bytes,

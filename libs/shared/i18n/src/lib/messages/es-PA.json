@@ -521,6 +521,7 @@
   "certificate.footer": "Página {n} de {total} · Código {codigo}",
   "certificate.sealMark": "Sellado por SignaTrak",
   "seal.reason": "Sellado de sobre completado",
+  "pdf.testWatermark": "PRUEBA — sin validez legal",
   "seal.sealing": "Sellando… Los archivos firmados estarán listos en unos minutos.",
   "seal.sealed": "Sellado el {fecha}.",
   "seal.failed": "Estamos terminando de sellar este sobre. Te avisaremos cuando esté listo.",

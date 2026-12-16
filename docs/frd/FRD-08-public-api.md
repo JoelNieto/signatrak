@@ -91,7 +91,7 @@ Twenty-three endpoints under `/v1` cover the MVP. Each one is a thin controller 
 
 ## Webhooks
 
-A webhook is an HTTPS POST to the customer's URL, signed per the [Standard Webhooks spec](https://www.standardwebhooks.com/) (D7), sent from a pg-boss job after the audit event commits, so a rolled-back change never fires one.
+A webhook is an HTTPS POST to the customer's URL, signed per the [Standard Webhooks spec](https://www.standardwebhooks.com/) (D7), queued in `webhook_deliveries` by a database trigger in the same transaction as the audit event, so a rolled-back change never fires one, and sent by a worker that claims due rows with `SKIP LOCKED`. (D8 named pg-boss; the delivery table gives the same at-least-once delivery and doubles as the delivery log, so no separate job is queued.)
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
@@ -201,7 +201,7 @@ Four stacked PRs, each green on lint, typecheck, test and build, merged in order
 
 1. **Keys and conventions.** Migration; `libs/server/integrations` with `ApiKeysService` and the bearer authenticator that yields `ApiClientActor`; problem+json errors, idempotency interceptor, per-key rate limits, request ids; `GET /v1/me`; the Desarrolladores page with key create, list and revoke; this spec exported to `docs/frd/FRD-08-public-api.md`.
 2. **Templates and envelopes.** The template and envelope endpoints over the existing services, `metadata`, `livemode`, send-as rules; the developer guides (FR-08-069 to FR-08-073), public OpenAPI filter and `/docs/api` with Scalar; `pnpm codegen` and the regenerated `openapi.json`.
-3. **Webhooks.** Subscriptions service and screens, `webhook_deliveries`, the pg-boss sender with Standard Webhooks signing, retries, auto-disable, SSRF guard, delivery log and replay.
+3. **Webhooks.** Subscriptions service and screens, `webhook_deliveries`, the delivery worker with Standard Webhooks signing, retries, auto-disable, SSRF guard, delivery log and replay.
 4. **Test mode.** Test keys and envelopes, PRUEBA watermark and test seal, /verificar exclusion, 30-day cleanup job; docs/README.md marks FRD-08 Done.
 
 ## Open questions

@@ -74,6 +74,7 @@ export class VerificationService {
         title: envelopes.title,
         status: envelopes.status,
         completedAt: envelopes.completedAt,
+        livemode: envelopes.livemode,
         organizationName: organizations.name,
       })
       .from(completedArtifacts)
@@ -86,8 +87,9 @@ export class VerificationService {
       )
       .innerJoin(organizations, eq(organizations.id, completedArtifacts.organizationId))
       .where(where);
-    // BR-06-07: only completed envelopes carry a code.
-    if (!row || row.status !== 'completed') return null;
+    // BR-06-07: only completed envelopes carry a code. BR-08-06: test
+    // envelopes never verify, so they look like an unknown code.
+    if (!row || row.status !== 'completed' || !row.livemode) return null;
     const { organizationId, envelopeId } = row.artifact;
 
     const [docs, signers, chain] = await Promise.all([

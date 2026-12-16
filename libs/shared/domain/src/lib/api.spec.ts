@@ -10,6 +10,7 @@ import {
   rateLimitState,
   rateWindowStart,
   shouldTouchLastUsed,
+  testEnvelopeCutoff,
   toBase62,
   metadataProblem,
   pageLimit,
@@ -117,5 +118,12 @@ describe('pagination (FR-08-061)', () => {
     expect(decodeCursor(encodeCursor(c))).toEqual(c);
     expect(encodeCursor(c)).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(decodeCursor('nope')).toBeNull();
+  });
+});
+
+describe('test envelope retention (BR-08-06)', () => {
+  it('BR-08-06: test envelopes older than 30 days are due for deletion', () => {
+    const now = new Date('2026-12-31T12:00:00Z');
+    expect(testEnvelopeCutoff(now).toISOString()).toBe('2026-12-01T12:00:00.000Z');
   });
 });

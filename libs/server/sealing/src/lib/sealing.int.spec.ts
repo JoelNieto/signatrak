@@ -27,7 +27,7 @@ import {
   type StorageService,
 } from '@signatrak/server/core';
 import { AuditService } from '@signatrak/server/audit';
-import { createSelfIssuedSeal } from '@signatrak/server/pdf';
+import { createSelfIssuedSeal, openWithPdfJs } from '@signatrak/server/pdf';
 import { SealKeys } from './seal-keys.provider';
 import { SealingService } from './sealing.service';
 import { VerificationService } from './verification.service';
@@ -59,6 +59,7 @@ const logoSvg = readFileSync(
 
 let env: ServerEnv;
 let sealing: SealingService;
+let keys: SealKeys;
 let org: Tenant;
 
 beforeAll(async () => {
@@ -66,14 +67,15 @@ beforeAll(async () => {
     'node',
     new pkijs.CryptoEngine({ name: 'node', crypto: webcrypto as unknown as Crypto }),
   );
-  const keys = await createSelfIssuedSeal();
+  const pems = await createSelfIssuedSeal();
   env = {
     NODE_ENV: 'test',
     WEB_ORIGIN: 'https://app.test',
-    SEAL_CERTIFICATE_PEM: keys.certificatePem,
-    SEAL_PRIVATE_KEY_PEM: keys.privateKeyPem.replace(/\n/g, '\\n'), // as a hosting dashboard stores it
+    SEAL_CERTIFICATE_PEM: pems.certificatePem,
+    SEAL_PRIVATE_KEY_PEM: pems.privateKeyPem.replace(/\n/g, '\\n'), // as a hosting dashboard stores it
   } as ServerEnv;
-  sealing = new SealingService(db, env, storage, audit, notifier, new SealKeys(env), logoSvg);
+  keys = new SealKeys(env);
+  sealing = new SealingService(db, env, storage, audit, notifier, keys, logoSvg);
   org = await createTenant(db, 'Sellos');
 });
 afterAll(() => handle.pool.end());
@@ -98,7 +100,7 @@ async function signaturePng(): Promise<Uint8Array> {
 }
 
 /** A completed envelope with one document, two signers (Firma, Casilla, Texto) and its audit chain. */
-async function completedEnvelope(options: { documents?: number } = {}) {
+async function completedEnvelope(options: { documents?: number; livemode?: boolean } = {}) {
   const now = new Date();
   const [envelope] = await db
     .insert(envelopes)
@@ -109,6 +111,7 @@ async function completedEnvelope(options: { documents?: number } = {}) {
       status: 'completed',
       sentAt: new Date(now.getTime() - 3_600_000),
       completedAt: now,
+      livemode: options.livemode ?? true,
     })
     .returning();
   const docs = [];
@@ -385,6 +388,38 @@ describe('sealing job (FRD-06)', () => {
     }
     const job = await runFor(envelope.id, new Date(Date.now() + 3_600_000));
     expect(job.status).toBe('done');
+  });
+});
+
+describe('test envelopes (FRD-08 D4)', () => {
+  it('AC-08-05: every page carries PRUEBA, the test seal signs, and /verificar finds nothing', async () => {
+    const { envelope } = await completedEnvelope({ documents: 2, livemode: false });
+    expect((await runFor(envelope.id)).status).toBe('done');
+    const [artifact] = await db
+      .select()
+      .from(completedArtifacts)
+      .where(eq(completedArtifacts.envelopeId, envelope.id));
+    const live = await keys.active();
+    const testSeal = await keys.forTestEnvelopes();
+    expect(artifact.sealCertificateFingerprint).toBe(testSeal.fingerprint);
+    expect(artifact.sealCertificateFingerprint).not.toBe(live.fingerprint);
+
+    for (const key of [artifact.sealedPdfStorageKey, artifact.certificateStorageKey]) {
+      const { pdf: doc, close } = await openWithPdfJs(objects.get(key) as Uint8Array);
+      try {
+        for (let n = 1; n <= doc.numPages; n++) {
+          const items = (await (await doc.getPage(n)).getTextContent()).items;
+          const text = items.map((i) => ('str' in i ? i.str : '')).join(' ');
+          expect(text, `${key} page ${n}`).toContain('PRUEBA — sin validez legal');
+        }
+      } finally {
+        await close();
+      }
+    }
+
+    const verification = new VerificationService(db, audit);
+    expect(await verification.byCode(artifact.verificationCode)).toBeNull();
+    expect(await verification.byHash(artifact.finalHash)).toBeNull();
   });
 });
 

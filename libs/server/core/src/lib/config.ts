@@ -37,6 +37,13 @@ export const serverEnvSchema = z
      */
     SEAL_CERTIFICATE_PEM: z.string().optional(),
     SEAL_PRIVATE_KEY_PEM: z.string().optional(),
+    /**
+     * FRD-08 D4: the separate seal for test envelopes, as PEM. When missing, a
+     * self-issued "sello de prueba" is made at boot in every environment: test
+     * envelopes never verify, so a seal that changes per restart is harmless.
+     */
+    SEAL_TEST_CERTIFICATE_PEM: z.string().optional(),
+    SEAL_TEST_PRIVATE_KEY_PEM: z.string().optional(),
     /** Where the certificate's QR code and link point (FR-06-033); defaults to WEB_ORIGIN/verificar. */
     VERIFY_URL: z.string().url().optional(),
     /**

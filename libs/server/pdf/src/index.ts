@@ -7,3 +7,5 @@ export * from './lib/seal-keys';
 export * from './lib/certificate';
 export * from './lib/organization-logo';
 export * from './lib/raster';
+export * from './lib/test-watermark';
+export { openWithPdfJs } from './lib/pdfjs';

@@ -14,7 +14,7 @@ The MVP is specified as nine FRDs. Copies of the written ones live in [`frd/`](f
 | FRD-05 | [Templates](frd/FRD-05-templates.md)                                            | Done except sender fields (amended 2026-12-15); REST with FRD-08 |
 | FRD-06 | [Audit trail, sealing and certificate](frd/FRD-06-audit-sealing-certificate.md) | Done; self-issued test seal until an AATL certificate is bought  |
 | FRD-07 | [Notifications and emails](frd/FRD-07-notifications-and-emails.md)              | Done; sending domain DNS and Twilio sender still to set up       |
-| FRD-08 | [Public API and webhooks](frd/FRD-08-public-api.md)                             | In progress: keys, templates, envelopes and docs (phases 1–2 of 4) |
+| FRD-08 | [Public API and webhooks](frd/FRD-08-public-api.md)                             | Done; usage metering waits on billing                           |
 
 ## Other
 

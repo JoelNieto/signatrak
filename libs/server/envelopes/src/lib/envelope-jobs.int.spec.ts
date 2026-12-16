@@ -219,3 +219,43 @@ describe('deleteStaleDrafts (BR-03-12)', () => {
     expect(deleted).toContain(`${org.organizationId}/documents/viejo-${stale.id}.pdf`);
   });
 });
+
+describe('deleteOldTestEnvelopes (BR-08-06)', () => {
+  it('BR-08-06: deletes sent test envelopes after 30 days with their trail and files, never live ones', async () => {
+    const test = await sentEnvelope();
+    const live = await sentEnvelope();
+    const young = await sentEnvelope();
+    const old = new Date(Date.now() - 31 * DAY);
+    await db
+      .update(envelopes)
+      .set({ livemode: false, createdAt: old })
+      .where(eq(envelopes.id, test.envelope.id));
+    await db.update(envelopes).set({ createdAt: old }).where(eq(envelopes.id, live.envelope.id));
+    await db.update(envelopes).set({ livemode: false }).where(eq(envelopes.id, young.envelope.id));
+    expect(await types(test.envelope.id)).not.toEqual([]);
+
+    await jobs.deleteOldTestEnvelopes(new Date());
+
+    const left = await db
+      .select({ id: envelopes.id })
+      .from(envelopes)
+      .where(eq(envelopes.organizationId, org.organizationId));
+    const ids = left.map((e) => e.id);
+    expect(ids).not.toContain(test.envelope.id);
+    expect(ids).toContain(live.envelope.id);
+    expect(ids).toContain(young.envelope.id);
+    expect(await types(test.envelope.id)).toEqual([]);
+    expect(await types(live.envelope.id)).not.toEqual([]);
+    expect(deleted).toContain(`${org.organizationId}/documents/${test.envelope.id}.pdf`);
+    expect(deleted).toContain(`${org.organizationId}/sealed/${test.envelope.id}/sobre-sellado.pdf`);
+  });
+
+  it('FR-06-002: a live trail stays append-only', async () => {
+    const live = await sentEnvelope();
+    await db
+      .update(envelopes)
+      .set({ createdAt: new Date(Date.now() - 400 * DAY) })
+      .where(eq(envelopes.id, live.envelope.id));
+    await expect(db.delete(auditEvents).where(eq(auditEvents.envelopeId, live.envelope.id))).rejects.toThrow();
+  });
+});

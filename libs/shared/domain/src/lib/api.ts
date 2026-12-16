@@ -179,3 +179,11 @@ export function decodeCursor(value: string): ListCursor | null {
     return null;
   }
 }
+
+/** BR-08-06: test envelopes are deleted with their files this long after creation. */
+export const TEST_ENVELOPE_RETENTION_DAYS = 30;
+
+/** BR-08-06: the moment before which a test envelope's creation makes it due for deletion. */
+export function testEnvelopeCutoff(now: Date): Date {
+  return new Date(now.getTime() - TEST_ENVELOPE_RETENTION_DAYS * 86_400_000);
+}
