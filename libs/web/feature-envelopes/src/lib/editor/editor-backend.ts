@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import {
+  DATA_ACCESS_CONFIG,
   DocumentUploads,
   EnvelopeCommands,
   EnvelopeWorkspaceQueries,
@@ -53,6 +54,17 @@ export abstract class EditorBackend {
     documentId: string,
     page: number,
   ): ReturnType<EnvelopeWorkspaceQueries['pageImage']>;
+  /** FR-03-028: where the PDF preview of one document is served (REST, session cookie). */
+  abstract previewPdfUrl(id: string, documentId: string): string;
+}
+
+function previewUrl(
+  base: string,
+  owner: 'envelopes' | 'templates',
+  id: string,
+  documentId: string,
+) {
+  return `${base}/${owner}/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}/preview`;
 }
 
 @Injectable()
@@ -60,6 +72,7 @@ export class EnvelopeEditorBackend extends EditorBackend {
   private readonly commands = inject(EnvelopeCommands);
   private readonly queries = inject(EnvelopeWorkspaceQueries);
   private readonly files = inject(DocumentUploads);
+  private readonly config = inject(DATA_ACCESS_CONFIG);
 
   refresh(id: string) {
     return this.commands.refresh(id);
@@ -92,6 +105,9 @@ export class EnvelopeEditorBackend extends EditorBackend {
   pageImage(documentId: string, page: number) {
     return this.queries.pageImage(documentId, page);
   }
+  previewPdfUrl(id: string, documentId: string) {
+    return previewUrl(this.config.restUrl, 'envelopes', id, documentId);
+  }
 }
 
 @Injectable()
@@ -99,6 +115,7 @@ export class TemplateEditorBackend extends EditorBackend {
   private readonly commands = inject(TemplateCommands);
   private readonly queries = inject(TemplateQueries);
   private readonly files = inject(DocumentUploads);
+  private readonly config = inject(DATA_ACCESS_CONFIG);
 
   refresh(id: string) {
     return this.commands.refresh(id);
@@ -135,5 +152,8 @@ export class TemplateEditorBackend extends EditorBackend {
     return this.queries.pageImage(documentId, page) as unknown as ReturnType<
       EnvelopeWorkspaceQueries['pageImage']
     >;
+  }
+  previewPdfUrl(id: string, documentId: string) {
+    return previewUrl(this.config.restUrl, 'templates', id, documentId);
   }
 }

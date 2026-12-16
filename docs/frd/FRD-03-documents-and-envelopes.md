@@ -69,6 +69,7 @@ The sender's flow has four steps, shown as a stepper: **Documentos → Destinata
 | FR-03-025 | Field positions are stored in PDF points relative to the page, independent of zoom and screen size. | Must |
 | FR-03-026 | "Agregar a todas las páginas" places a copy of an Iniciales field on every page of the document. | Should |
 | FR-03-027 | The editor is supported on desktop and tablet; on phones the sender sees a message to continue on a larger screen. | Must |
+| FR-03-028 | "Vista previa del PDF" in the editor (drafts and templates) gives each document as the sealed copy will print it, with a sample value in every field: the sender's values as filled, a sample signature and initials, the field's label in Texto, the first Lista option, a ticked Casilla, the signer's name and today's date. A thin dashed outline marks each field's box, so the sender can check that what prints sits where it was placed. The preview is not a signed document (BR-03-14). | Should |
 
 ### Message and settings
 
@@ -128,6 +129,7 @@ The sender's flow has four steps, shown as a stepper: **Documentos → Destinata
 | BR-03-11 | Void requires a reason of 5 to 500 characters; the reason is shown to recipients and kept in the audit trail. |
 | BR-03-12 | Drafts untouched for 90 days are deleted with their files after an in-app warning 7 days before. |
 | BR-03-13 | When a member leaves the organization, their envelopes stay in the organization and can be reassigned by an Admin (FRD-02). |
+| BR-03-14 | A PDF preview (FR-03-028) is made on request and never stored. Every page carries «Vista previa: sin validez»; it has no seal and no certificate. It is available only to members who can edit the draft or template, and only before sending. |
 
 ## Screens and UI copy
 
@@ -156,6 +158,8 @@ Key messages:
 | `void.reasonLabel` | Motivo de la anulación (lo verán los destinatarios) |
 | `remind.tooSoon` | Ya enviaste un recordatorio a {nombre} hace menos de una hora. |
 | `editor.phoneOnly` | Para preparar documentos, usa una computadora o tableta. |
+| `editor.flatPreview` | Vista previa del PDF |
+| `editor.flatPreviewMark` | Vista previa: sin validez |
 | `draft.saved` | Borrador guardado |
 
 ## States and transitions
@@ -254,6 +258,7 @@ The Angular app uses GraphQL for envelope data and REST for file transfer, per `
 | `POST /v1/uploads` | Get a presigned upload URL for a PDF |
 | `POST /v1/envelopes/{id}/documents` | Register an uploaded file as a document; starts processing |
 | `GET /v1/documents/{id}/pages/{n}` | Page image for the editor (signed URL redirect) |
+| `GET /v1/envelopes/{id}/documents/{documentId}/preview` | PDF preview with sample values and outlines (FR-03-028); drafts only. Templates use `GET /v1/templates/{id}/documents/{documentId}/preview` |
 | `GET /v1/envelopes/{id}/download?part=documents\|certificate\|all` | Download completed files (FRD-06) |
 
 ## Acceptance criteria
@@ -275,6 +280,7 @@ The Angular app uses GraphQL for envelope data and REST for file transfer, per `
 | AC-03-13 | Member M in org X | M searches for an envelope sent by another member they are not on | it does not appear; for an Admin of X it does |
 | AC-03-14 | Envelope in org Y | a member of org X requests it by ID through GraphQL or REST | the response is not found (XR-03) |
 | AC-03-15 | A field placed at the bottom-right of page 2 | the editor is viewed at 50% and 150% zoom and on a tablet | the field sits at the same spot on the page |
+| AC-03-16 | A draft with a Firma at the bottom-right of page 2 and a Texto «Cargo» | the member opens "Vista previa del PDF" | the PDF shows a sample signature and «Cargo» inside dashed outlines at the spots they hold in the editor, every page carries «Vista previa: sin validez», and nothing is stored |
 
 ## Open questions
 
