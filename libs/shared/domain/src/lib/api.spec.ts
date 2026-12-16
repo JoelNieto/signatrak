@@ -11,6 +11,10 @@ import {
   rateWindowStart,
   shouldTouchLastUsed,
   toBase62,
+  metadataProblem,
+  pageLimit,
+  encodeCursor,
+  decodeCursor,
 } from './api';
 
 const prefix = 'Ab3dE6gH';
@@ -80,5 +84,38 @@ describe('Idempotency-Key (FR-08-064)', () => {
     expect(isValidIdempotencyKey('a'.repeat(256))).toBe(false);
     expect(isValidIdempotencyKey('')).toBe(false);
     expect(isValidIdempotencyKey('con espacio')).toBe(false);
+  });
+});
+
+describe('metadata (FRD-08 "Envelope objects")', () => {
+  it('accepts up to 20 string pairs within the limits', () => {
+    expect(metadataProblem(undefined)).toBeNull();
+    expect(metadataProblem({ empleado: 'E-123', 'rrhh.area': 'ventas' })).toBeNull();
+    const many = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`k${i}`, 'v']));
+    expect(metadataProblem(many)).toBe('metadataTooManyKeys');
+    expect(metadataProblem({ ['x'.repeat(41)]: 'v' })).toBe('metadataKeyInvalid');
+    expect(metadataProblem({ 'con espacio': 'v' })).toBe('metadataKeyInvalid');
+    expect(metadataProblem({ k: 1 })).toBe('metadataValueInvalid');
+    expect(metadataProblem({ k: 'v'.repeat(501) })).toBe('metadataValueInvalid');
+    expect(metadataProblem(['a'])).toBe('metadataInvalid');
+  });
+});
+
+describe('pagination (FR-08-061)', () => {
+  it('limits pages to 1-100, default 25', () => {
+    expect(pageLimit(undefined)).toBe(25);
+    expect(pageLimit('10')).toBe(10);
+    expect(pageLimit(500)).toBe(100);
+    expect(pageLimit('x')).toBe(25);
+  });
+
+  it('cursors round-trip and reject garbage', () => {
+    const c = {
+      createdAt: new Date('2026-12-16T12:00:00.123Z'),
+      id: '0b6f4a2e-1c3d-4e5f-8a9b-0c1d2e3f4a5b',
+    };
+    expect(decodeCursor(encodeCursor(c))).toEqual(c);
+    expect(encodeCursor(c)).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(decodeCursor('nope')).toBeNull();
   });
 });

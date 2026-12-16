@@ -67,7 +67,7 @@
       "executor": "nx:run-commands",
       "dependsOn": ["build"],
       "inputs": ["production", "^production"],
-      "outputs": ["{projectRoot}/openapi.json"],
+      "outputs": ["{projectRoot}/openapi.json", "{projectRoot}/openapi.public.json"],
       "cache": true,
       "options": {
         "command": "node dist/apps/api-rest/main.js --emit-openapi",

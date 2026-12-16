@@ -75,6 +75,11 @@ import { initials } from './active-organization';
           <st-icon name="bell" />
           {{ 'shell.notificationPrefs' | t }}
         </a>
+        <!-- FR-08-073: the public API guides and reference. -->
+        <a stMenuItem routerLink="/docs" data-api-docs>
+          <st-icon name="code" />
+          {{ 'shell.apiDocs' | t }}
+        </a>
         <hr class="my-1 border-line" />
         <button
           stMenuItem

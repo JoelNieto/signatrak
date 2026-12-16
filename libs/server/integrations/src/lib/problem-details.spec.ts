@@ -45,6 +45,18 @@ describe('problem+json errors (FR-08-062)', () => {
       { path: 'name', code: 'invalid', message: 'name must be a string' },
       { path: 'scopes', code: 'invalid', message: 'scopes should not be empty' },
     ]);
+    const each = toProblem(
+      new BadRequestException({ message: ['each value in status must be one of: draft'] }),
+      null,
+    );
+    expect(each.errors?.[0].path).toBe('status');
+    const extra = toProblem(
+      new BadRequestException({
+        message: ['recipients.0.property rol should not exist', 'property foo should not exist'],
+      }),
+      null,
+    );
+    expect(extra.errors?.map((e) => e.path)).toEqual(['recipients.0.rol', 'foo']);
   });
 
   it('401 and 429 carry their codes; anything else is a 500', () => {

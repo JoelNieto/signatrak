@@ -8,3 +8,6 @@ export * from './lib/request-id';
 export * from './lib/public-api';
 export * from './lib/integrations-jobs';
 export * from './lib/integrations.module';
+export * from './lib/key-or-session';
+export * from './lib/openapi-public';
+export * from './lib/problem-details.dto';

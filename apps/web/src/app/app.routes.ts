@@ -28,6 +28,11 @@ export const appRoutes: Route[] = [
     path: 'verificar',
     loadChildren: () => import('@signatrak/web/feature-verify').then((m) => m.verifyRoutes),
   },
+  // Developer docs (FRD-08, FR-08-073): public, lazy, no dashboard bundle.
+  {
+    path: 'docs',
+    loadChildren: () => import('@signatrak/web/feature-docs').then((m) => m.docsRoutes),
+  },
   // Account screens (FRD-01): lazy and outside the sender shell, no dashboard bundle.
   {
     matcher: authMatcher,

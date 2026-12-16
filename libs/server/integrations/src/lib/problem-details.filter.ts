@@ -81,14 +81,27 @@ export function toProblem(exception: unknown, requestId: string | null): Problem
   };
   if (Object.keys(params).length > 0) problem.params = params;
   if (validation) {
-    // class-validator messages start with the property path: "recipients.0.email must be…".
+    // class-validator messages start with the property path: "recipients.0.email must be…",
+    // or "each value in status must be…" for array items.
     problem.errors = validation.map((message) => ({
-      path: message.split(' ')[0] ?? '',
+      path: validationPath(message),
       code: 'invalid',
       message,
     }));
   }
   return problem;
+}
+
+/**
+ * The property path of a class-validator message: "recipients.0.email must be…",
+ * "each value in status must be…", or "recipients.0.property rol should not exist".
+ */
+function validationPath(message: string): string {
+  const unknown = /^(?:(\S+)\.)?property (\S+) should not exist/u.exec(message);
+  if (unknown) return unknown[1] ? `${unknown[1]}.${unknown[2]}` : unknown[2];
+  const each = /^each value in (\S+)/u.exec(message);
+  if (each) return each[1];
+  return message.split(' ')[0] ?? '';
 }
 
 interface HttpRequest {

@@ -29,6 +29,7 @@ import {
   MenuTriggerDirective,
   TranslatePipe,
 } from '@signatrak/web/ui';
+import { RouterLink } from '@angular/router';
 import { API_KEY_NAME_MAX, canManageMembers } from '@signatrak/shared/domain';
 import { formatDateTime, translate, type MessageKey } from '@signatrak/shared/i18n';
 
@@ -83,6 +84,7 @@ const SCOPES: { value: ApiScope; label: MessageKey; hint: MessageKey }[] = [
     MenuComponent,
     MenuItemDirective,
     MenuTriggerDirective,
+    RouterLink,
     TranslatePipe,
   ],
   template: `
@@ -91,6 +93,14 @@ const SCOPES: { value: ApiScope; label: MessageKey; hint: MessageKey }[] = [
         <div class="flex max-w-2xl flex-col gap-1">
           <h1 class="text-heading-lg">{{ 'developers.title' | t }}</h1>
           <p class="text-body text-ink-muted">{{ 'developers.intro' | t }}</p>
+          <!-- FR-08-073 -->
+          <a
+            routerLink="/docs"
+            class="focus-ring w-fit rounded-sm text-body text-brand underline"
+            data-docs-link
+          >
+            {{ 'developers.docsLink' | t }}
+          </a>
         </div>
         @if (manager()) {
           <button stButton type="button" (click)="open({ kind: 'create' })" data-create-key>

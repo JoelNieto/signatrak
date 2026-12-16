@@ -24,6 +24,7 @@ import {
 } from '@signatrak/server/core';
 import {
   envelopeDefaultsFrom,
+  metadataProblem,
   readOrganizationSettings,
   type VerificationMethod,
 } from '@signatrak/shared/domain';
@@ -50,6 +51,8 @@ export interface UseTemplateInput {
    * default; required ones may stay empty until send (FR-05-054).
    */
   fields?: readonly SenderValueInput[];
+  /** FRD-08: the integrator's string pairs, kept on the envelope. */
+  metadata?: Record<string, string>;
 }
 
 export interface DroppedRole {
@@ -83,8 +86,11 @@ export class TemplateUseService {
 
   /** FR-05-031: a draft with copies of the documents, fields on the new recipients, and settings. */
   async use(actor: Actor, templateId: string, input: UseTemplateInput): Promise<UseTemplateResult> {
-    // FRD-08 creates envelopes from templates over the API with its own endpoint.
-    if (actor.kind !== 'member') throw new NotFoundException();
+    // FRD-08 D2, BR-08-03: an API key creates envelopes as its send-as member.
+    const senderId = actor.kind === 'member' ? actor.userId : actor.sendAsUserId;
+    if (!senderId) throw new NotFoundException();
+    const metadataIssue = metadataProblem(input.metadata);
+    if (metadataIssue) throw new RuleViolation(metadataIssue);
     const source = await this.templatesService.get(actor, templateId);
     // FR-05-004, AC-05-12
     if (source.gaps.length > 0)
@@ -127,7 +133,7 @@ export class TemplateUseService {
           .insert(envelopes)
           .values({
             organizationId: actor.organizationId,
-            senderId: actor.userId,
+            senderId,
             title,
             // FR-05-021
             subject: template.defaultSubject?.replace(TITLE_PLACEHOLDER, title) ?? null,
@@ -138,6 +144,10 @@ export class TemplateUseService {
             reminderIntervalDays: template.reminderIntervalDays ?? defaults.reminderIntervalDays,
             sourceTemplateId: template.id,
             sourceTemplateName: template.name,
+            // FRD-08 D4: test keys make test envelopes.
+            livemode: actor.kind === 'api' ? actor.mode !== 'test' : true,
+            metadata: { ...(input.metadata ?? {}) },
+            createdByApiKeyId: actor.kind === 'api' ? actor.apiKeyId : null,
           })
           .returning();
 
@@ -169,6 +179,7 @@ export class TemplateUseService {
             organizationId: actor.organizationId,
             envelopeId: row.id,
             type: role.type,
+            roleKey: role.key,
             name: person.name,
             email: person.email,
             phone: person.phone,

@@ -13,7 +13,7 @@ import {
   ApiCreatedResponse,
   ApiFoundResponse,
   ApiNotFoundResponse,
-  ApiSecurity,
+  ApiCookieAuth,
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
@@ -24,7 +24,7 @@ import { RegisterDocumentDto, RegisteredDocumentDto } from './documents.dto';
 
 /** FRD-03 "API surface" (REST): file transfer for the app and the public API. */
 @ApiTags('documents')
-@ApiSecurity('apiKey')
+@ApiCookieAuth('session')
 @UseGuards(ActorGuard)
 @Controller()
 export class DocumentsController {

@@ -1,10 +1,12 @@
 import { applyDecorators, UseFilters, UseGuards, UseInterceptors } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiForbiddenResponse,
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { ProblemDetailsDto } from './problem-details.dto';
 import { SkipThrottle } from '@nestjs/throttler';
 import { ApiKeyGuard } from './api-key.guard';
 import { IdempotencyInterceptor } from './idempotency';
@@ -25,10 +27,21 @@ export function PublicApi() {
     UseInterceptors(IdempotencyInterceptor),
     UseFilters(ProblemDetailsFilter),
     ApiBearerAuth(API_KEY_SECURITY),
+    ApiBadRequestResponse({
+      type: ProblemDetailsDto,
+      description: 'validationFailed: revisa `errors` (FR-08-062)',
+    }),
     ApiUnauthorizedResponse({
+      type: ProblemDetailsDto,
       description: 'invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)',
     }),
-    ApiForbiddenResponse({ description: 'insufficientScope: a la clave le falta el permiso (D3)' }),
-    ApiTooManyRequestsResponse({ description: 'rateLimited, con Retry-After (FR-08-065)' }),
+    ApiForbiddenResponse({
+      type: ProblemDetailsDto,
+      description: 'insufficientScope: a la clave le falta el permiso (D3)',
+    }),
+    ApiTooManyRequestsResponse({
+      type: ProblemDetailsDto,
+      description: 'rateLimited, con Retry-After (FR-08-065)',
+    }),
   );
 }

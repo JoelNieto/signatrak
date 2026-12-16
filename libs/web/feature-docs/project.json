@@ -1,0 +1,10 @@
+{
+  "name": "web-feature-docs",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/web/feature-docs/src",
+  "prefix": "st",
+  "projectType": "library",
+  "tags": ["scope:web", "type:feature", "lightweight"],
+  "// targets": "to see all targets run: nx show project web-feature-docs --web",
+  "targets": {}
+}

@@ -85,6 +85,13 @@
       "when": 1797446160424,
       "tag": "0011_api-keys",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797447528625,
+      "tag": "0012_public-api-envelopes",
+      "breakpoints": true
     }
   ]
 }

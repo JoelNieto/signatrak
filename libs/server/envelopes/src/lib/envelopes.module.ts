@@ -9,6 +9,7 @@ import { EnvelopeJobsService } from './envelope-jobs.service';
 import { SealedFilesService } from './sealed-files.service';
 import { TemplatesService } from './templates/templates.service';
 import { TemplateUseService } from './templates/template-use.service';
+import { PublicEnvelopesService } from './public-envelopes.service';
 
 @Module({
   imports: [AuditModule],
@@ -21,6 +22,7 @@ import { TemplateUseService } from './templates/template-use.service';
     SealedFilesService,
     TemplatesService,
     TemplateUseService,
+    PublicEnvelopesService,
     // The signing flow moves routing forward after each signature (FR-04-042).
     { provide: RoutingTurns, useExisting: EnvelopeLifecycleService },
   ],
@@ -34,6 +36,7 @@ import { TemplateUseService } from './templates/template-use.service';
     SealedFilesService,
     TemplatesService,
     TemplateUseService,
+    PublicEnvelopesService,
   ],
 })
 export class EnvelopesModule {}

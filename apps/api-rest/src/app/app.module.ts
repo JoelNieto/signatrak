@@ -20,6 +20,8 @@ import { SessionController } from './session/session.controller';
 import { InvitationsController } from './invitations/invitations.controller';
 import { OrganizationController } from './organization/organization.controller';
 import { MeController } from './public/me.controller';
+import { PublicTemplatesController } from './public/templates.controller';
+import { PublicEnvelopesController } from './public/envelopes.controller';
 
 @Module({
   imports: [
@@ -44,12 +46,15 @@ import { MeController } from './public/me.controller';
     TemplateDocumentsController,
     SigningController,
     MemberSigningController,
-    SealedFilesController,
     VerifyController,
     SessionController,
     InvitationsController,
     OrganizationController,
     MeController,
+    PublicTemplatesController,
+    PublicEnvelopesController,
+    // Shares GET /v1/envelopes/{id}/download between the app and API keys.
+    SealedFilesController,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
