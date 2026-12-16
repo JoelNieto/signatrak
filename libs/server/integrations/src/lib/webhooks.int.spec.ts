@@ -118,6 +118,9 @@ async function newEnvelope(tenant: Tenant, livemode = true): Promise<string> {
   return row.id;
 }
 
+/** Rows are queued with the database clock (microseconds); look a second ahead. */
+const soon = () => new Date(Date.now() + 1000);
+
 async function deliveriesOf(subscriptionId: string) {
   return db
     .select()
@@ -278,7 +281,7 @@ describe('Webhook delivery (FR-08-042 to FR-08-046)', () => {
       });
     });
 
-    const run = await sender.runDue();
+    const run = await sender.runDue(soon());
     expect(run.delivered).toBeGreaterThanOrEqual(2);
     const mine = http.sent.filter((s) => s.url === 'https://hooks.example.com/done');
     const bodies = mine.map(
@@ -304,7 +307,9 @@ describe('Webhook delivery (FR-08-042 to FR-08-046)', () => {
   it('AC-08-09: a 500 is retried with the same webhook-id; 3 days of failure disables and tells Admins', async () => {
     const { webhook } = await webhooks.create(owner, { url: 'https://hooks.example.com/down' });
     await newEnvelope(org);
-    const start = new Date();
+    // A second ahead: PostgreSQL keeps microseconds and Date milliseconds, so a row
+    // queued in this same millisecond would otherwise not be due yet.
+    const start = new Date(Date.now() + 1000);
 
     http.answers = [500];
     expect(await sender.runDue(start)).toMatchObject({ failed: 1 });
@@ -363,7 +368,7 @@ describe('Webhook delivery (FR-08-042 to FR-08-046)', () => {
     });
     const replayed = await webhooks.replay(owner, webhook.id, delivery.id);
     expect(replayed.eventId).toBe(delivery.eventId);
-    await sender.runDue();
+    await sender.runDue(soon());
     expect(http.sent).toHaveLength(1);
     expect(http.sent[0].headers['webhook-id']).toBe(firstId);
     [delivery] = (await deliveriesOf(webhook.id)).filter((d) => d.id === replayed.id);
@@ -378,7 +383,7 @@ describe('Webhook delivery (FR-08-042 to FR-08-046)', () => {
     const { secret: newSecret } = await webhooks.rotateSecret(owner, webhook.id);
     await webhooks.update(owner, webhook.id, { status: 'disabled' });
     await webhooks.sendTest(owner, webhook.id);
-    await sender.runDue();
+    await sender.runDue(soon());
     const ping = http.sent.find((s) => s.url === 'https://hooks.example.com/rot');
     if (!ping) throw new Error('no ping sent');
     for (const s of [oldSecret, newSecret]) {
