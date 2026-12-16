@@ -32,6 +32,9 @@ import { NotificationsResolver } from './notifications/notifications.resolver';
 import { AccountResolver } from './account/account.resolver';
 import { OrganizationResolver } from './organization/organization.resolver';
 import { TemplatesResolver } from './templates/templates.resolver';
+import { IntegrationsModule } from '@signatrak/server/integrations';
+import { DevelopersResolver } from './developers/developers.resolver';
+import { IntegrationsCleanup } from './jobs/integrations-cleanup';
 
 const isProduction = process.env['NODE_ENV'] === 'production';
 
@@ -44,6 +47,8 @@ const MAX_QUERY_DEPTH = 8;
     AuthModule,
     EnvelopesModule,
     AuditModule,
+    // FRD-08: API key management for Organización > Desarrolladores.
+    IntegrationsModule,
     // The logo file, copied next to the bundle by webpack (never retyped).
     SealingModule.register({
       logoSvg: () =>
@@ -85,6 +90,7 @@ const MAX_QUERY_DEPTH = 8;
     ComplexityPlugin,
     AccountResolver,
     OrganizationResolver,
+    DevelopersResolver,
     TemplatesResolver,
     EnvelopesResolver,
     RecipientResolver,
@@ -94,6 +100,7 @@ const MAX_QUERY_DEPTH = 8;
     EnvelopeScheduler,
     SealingScheduler,
     NotificationsCleanup,
+    IntegrationsCleanup,
   ],
 })
 export class AppModule {}

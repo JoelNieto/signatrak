@@ -6,6 +6,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AUTH_BASE_PATH, BETTER_AUTH, type Auth } from '@signatrak/server/auth';
 import { refuseCrossSiteWrites, SERVER_ENV, type ServerEnv } from '@signatrak/server/core';
+import { API_KEY_SECURITY, requestIds } from '@signatrak/server/integrations';
+import { looksLikeApiKey } from '@signatrak/shared/domain';
 import { toNodeHandler } from 'better-auth/node';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AppModule } from './app/app.module';
@@ -30,7 +32,14 @@ async function bootstrap() {
     rawBody: true,
   });
   const env = app.get<ServerEnv>(SERVER_ENV);
-  app.enableCors({ origin: env.WEB_ORIGIN, credentials: true });
+  // FR-08-066: every response carries X-Request-Id.
+  app.use(requestIds());
+  // FR-08-068: API keys are for servers; a request carrying one gets no CORS headers.
+  app.enableCors((req: IncomingMessage, callback) => {
+    const auth = req.headers['authorization'] ?? '';
+    const apiKey = looksLikeApiKey(auth.replace(/^Bearer\s+/i, ''));
+    callback(null, apiKey ? { origin: false } : { origin: env.WEB_ORIGIN, credentials: true });
+  });
   // FR-01-016: cookie-carrying writes must come from the web app.
   app.use(refuseCrossSiteWrites(env.WEB_ORIGIN));
   // FRD-01: sign-up, sign-in, sessions, second factor and reset (Better Auth).
@@ -52,7 +61,14 @@ async function bootstrap() {
       .setTitle('SignaTrak API')
       .setDescription('Public REST API: envelopes, files, signer ceremony and webhooks (FRD-08).')
       .setVersion('1.0')
-      .addApiKey({ type: 'apiKey', in: 'header', name: 'Authorization' }, 'apiKey')
+      .addBearerAuth(
+        {
+          type: 'http',
+          scheme: 'bearer',
+          description: 'Clave de API: stk_live_… o stk_test_… (FR-08-005)',
+        },
+        API_KEY_SECURITY,
+      )
       .addCookieAuth('st.session_token', { type: 'apiKey', in: 'cookie' }, 'session')
       .build(),
   );

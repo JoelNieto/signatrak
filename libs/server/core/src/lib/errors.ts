@@ -1,6 +1,8 @@
 import {
   ConflictException,
   ForbiddenException,
+  HttpException,
+  UnauthorizedException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 
@@ -64,5 +66,52 @@ export class TwoFactorRequired extends ForbiddenException {
       reason: 'twoFactorRequired',
       params: {},
     });
+  }
+}
+
+/**
+ * FR-08-004, FR-08-006: the API key is missing, malformed, unknown or revoked
+ * (`invalidApiKey`), or its send-as member can no longer send
+ * (`keySenderInactive`). HTTP 401.
+ */
+export class ApiKeyRejected extends UnauthorizedException {
+  readonly params = {};
+  constructor(readonly reason: 'invalidApiKey' | 'keySenderInactive' = 'invalidApiKey') {
+    super({ statusCode: 401, error: 'Unauthorized', message: reason, reason, params: {} });
+  }
+}
+
+/** D3: the key lacks the scope this endpoint needs. HTTP 403 naming the scope. */
+export class InsufficientScope extends ForbiddenException {
+  readonly reason = 'insufficientScope';
+  readonly params: { scope: string };
+  constructor(scope: string) {
+    super({
+      statusCode: 403,
+      error: 'Forbidden',
+      message: 'insufficientScope',
+      reason: 'insufficientScope',
+      params: { scope },
+    });
+    this.params = { scope };
+  }
+}
+
+/** FR-08-065: over the key's limit for this window. HTTP 429 with Retry-After. */
+export class RateLimited extends HttpException {
+  readonly reason = 'rateLimited';
+  readonly params: { retryAfter: number };
+  constructor(readonly retryAfterSeconds: number) {
+    super(
+      {
+        statusCode: 429,
+        error: 'Too Many Requests',
+        message: 'rateLimited',
+        reason: 'rateLimited',
+        params: { retryAfter: retryAfterSeconds },
+      },
+      429,
+    );
+    this.params = { retryAfter: retryAfterSeconds };
   }
 }

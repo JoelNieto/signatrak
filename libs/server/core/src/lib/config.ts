@@ -4,6 +4,7 @@ const DEV_SIGNING_SECRET = 'development-only-signing-secret-do-not-use';
 const DEV_AUTH_SECRET = 'development-only-better-auth-secret-do-not-use';
 /** 32 bytes, base64: encrypts queued notifications outside production only. */
 const DEV_NOTIFICATIONS_KEY = Buffer.from('development-only-notifications-k').toString('base64');
+const DEV_API_KEY_PEPPER = 'development-only-api-key-pepper-do-not-use';
 
 /** Environment shared by both API apps. Validated once at boot; invalid config fails fast. */
 export const serverEnvSchema = z
@@ -67,6 +68,11 @@ export const serverEnvSchema = z
     TWILIO_FROM: z.string().min(1).optional(),
     /** Development only: Mailpit's web address; emails land there (docker-compose). */
     MAILPIT_URL: z.string().url().optional(),
+    /**
+     * FR-08-002: HMAC key for API key secrets. Rotating it invalidates every
+     * API key. Required in production (min 32 chars).
+     */
+    API_KEY_PEPPER: z.string().min(32).default(DEV_API_KEY_PEPPER),
     /** BR-01-01: check new passwords against Have I Been Pwned. Off only in tests without network. */
     PASSWORD_BREACH_CHECK: z
       .enum(['true', 'false'])
@@ -91,6 +97,10 @@ export const serverEnvSchema = z
       message: 'must be set in production',
     },
   )
+  .refine((env) => env.NODE_ENV !== 'production' || env.API_KEY_PEPPER !== DEV_API_KEY_PEPPER, {
+    path: ['API_KEY_PEPPER'],
+    message: 'must be set in production',
+  })
   .refine((env) => env.NODE_ENV !== 'production' || !!env.RESEND_WEBHOOK_SECRET, {
     path: ['RESEND_WEBHOOK_SECRET'],
     message: 'must be set in production',

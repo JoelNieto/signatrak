@@ -1068,6 +1068,43 @@
           "organization"
         ]
       }
+    },
+    "/v1/me": {
+      "get": {
+        "description": "Devuelve la organización, el modo, los permisos y el miembro en cuyo nombre actúa la clave. Útil para comprobar la configuración.",
+        "operationId": "MeController_me_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalidApiKey o keySenderInactive (FR-08-004, FR-08-006)"
+          },
+          "403": {
+            "description": "insufficientScope: a la clave le falta el permiso (D3)"
+          },
+          "429": {
+            "description": "rateLimited, con Retry-After (FR-08-065)"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Ver la clave en uso",
+        "tags": [
+          "Cuenta"
+        ]
+      }
     }
   },
   "info": {
@@ -1081,9 +1118,10 @@
   "components": {
     "securitySchemes": {
       "apiKey": {
-        "type": "apiKey",
-        "in": "header",
-        "name": "Authorization"
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http",
+        "description": "Clave de API: stk_live_… o stk_test_… (FR-08-005)"
       },
       "session": {
         "type": "apiKey",
@@ -2238,6 +2276,90 @@
         },
         "required": [
           "logoUrl"
+        ]
+      },
+      "MeSendAsDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Ana Pérez"
+          }
+        },
+        "required": [
+          "userId",
+          "name"
+        ]
+      },
+      "MeDto": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "example": "api_key"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Integración RR. HH."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "test",
+              "live"
+            ]
+          },
+          "livemode": {
+            "type": "boolean",
+            "description": "true para claves de producción (stk_live_)"
+          },
+          "prefix": {
+            "type": "string",
+            "example": "Ab3dE6gH"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "templates:read",
+                "envelopes:read",
+                "envelopes:write",
+                "webhooks:manage"
+              ]
+            }
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sendAs": {
+            "description": "Miembro en cuyo nombre envía la clave (D2)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeSendAsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "name",
+          "mode",
+          "livemode",
+          "prefix",
+          "scopes",
+          "organizationId",
+          "sendAs"
         ]
       }
     }

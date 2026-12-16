@@ -2,6 +2,42 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+type ApiKey {
+  createdAt: DateTime!
+  createdBy: ApiKeyPerson!
+  id: ID!
+  lastUsedAt: DateTime
+  mode: ApiKeyMode!
+  name: String!
+  prefix: String!
+  revokedAt: DateTime
+  scopes: [ApiScope!]!
+  sendAs: ApiKeySendAs!
+}
+
+enum ApiKeyMode {
+  live
+  test
+}
+
+type ApiKeyPerson {
+  name: String!
+  userId: ID!
+}
+
+type ApiKeySendAs {
+  active: Boolean!
+  name: String!
+  userId: ID!
+}
+
+enum ApiScope {
+  envelopes_read
+  envelopes_write
+  templates_read
+  webhooks_manage
+}
+
 """One entry of the envelope audit trail (XR-05)"""
 type AuditEvent {
   """member, signer, api or system"""
@@ -31,6 +67,13 @@ input CorrectRecipientInput {
   phone: String
 }
 
+input CreateApiKeyInput {
+  mode: ApiKeyMode!
+  name: String!
+  scopes: [ApiScope!]!
+  sendAsUserId: ID
+}
+
 input CreateEnvelopeInput {
   """Blank: named after the first document"""
   title: String
@@ -39,6 +82,11 @@ input CreateEnvelopeInput {
 input CreateTemplateInput {
   description: String
   name: String!
+}
+
+type CreatedApiKey {
+  key: ApiKey!
+  secret: String!
 }
 
 """
@@ -238,6 +286,15 @@ enum InAppNotificationKind {
   recipient_signed
 }
 
+type IntegrationEvent {
+  actorName: String
+  id: ID!
+  ip: String
+  occurredAt: DateTime!
+  subject: String
+  type: String!
+}
+
 type Invitation {
   email: String!
   expired: Boolean!
@@ -298,10 +355,12 @@ type Mutation {
 
   """FR-05-010..012; returns the role id"""
   addTemplateRole(input: TemplateRoleInput!, templateId: ID!): ID!
+  changeApiKeySendAs(id: ID!, userId: ID!): ApiKey!
   changeMemberRole(role: MemberRole!, userId: ID!): Member!
 
   """FR-03-053"""
   correctRecipient(id: ID!, input: CorrectRecipientInput!): Recipient!
+  createApiKey(input: CreateApiKeyInput!): CreatedApiKey!
 
   """FR-03-001"""
   createEnvelope(input: CreateEnvelopeInput): Envelope!
@@ -342,11 +401,13 @@ type Mutation {
   removeRecipient(id: ID!): Envelope!
   removeTemplateDocument(id: ID!): ID!
   removeTemplateRole(id: ID!): ID!
+  renameApiKey(id: ID!, name: String!): ApiKey!
   renameDocument(id: ID!, name: String!): Document!
   renameTemplateDocument(id: ID!, name: String!): ID!
   reorderDocuments(documentIds: [ID!]!, envelopeId: ID!): [Document!]!
   reorderTemplateDocuments(documentIds: [ID!]!, templateId: ID!): ID!
   resendInvitation(id: ID!): Boolean!
+  revokeApiKey(id: ID!): ApiKey!
   revokeInvitation(id: ID!): Boolean!
 
   """FR-05-002; returns the new template"""
@@ -442,9 +503,11 @@ type PageSize {
 }
 
 type Query {
+  apiKeys: [ApiKey!]!
   envelope(id: ID!): Envelope!
   envelopeCounts: EnvelopeCounts!
   envelopes(filter: EnvelopeFilterInput, page: Int! = 1, pageSize: Int! = 25): EnvelopePage!
+  integrationEvents: [IntegrationEvent!]!
   invitations: [Invitation!]!
   me: Me!
   members(search: String): [Member!]!

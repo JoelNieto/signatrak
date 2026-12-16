@@ -110,3 +110,65 @@ test('FR-02-002: someone without an account joins from the invitation link', asy
   await expect(page.locator('[data-member-name]')).toHaveText('Ana Duarte');
   expect(accepted).toEqual({ name: 'Ana Pérez', password: 'una frase larga y segura' });
 });
+
+test('FR-08-001, FR-08-002: the Owner creates an API key and sees it once', async ({ page }) => {
+  let created: unknown = null;
+  const key = {
+    id: 'k1',
+    name: 'Sistema de RR. HH.',
+    mode: 'test',
+    prefix: 'Ab3dE6gH',
+    scopes: ['templates_read', 'envelopes_write'],
+    sendAs: { userId: 'o', name: 'Ana Duarte', active: true },
+    createdBy: { userId: 'o', name: 'Ana Duarte' },
+    createdAt: '2026-12-16T15:00:00.000Z',
+    lastUsedAt: null,
+    revokedAt: null,
+  };
+  let keys: (typeof key)[] = [];
+  await page.route('**/graphql', (route) => {
+    const body = route.request().postData() ?? '';
+    if (body.includes('query Members')) {
+      return route.fulfill({ json: { data: { members: MEMBERS } } });
+    }
+    if (body.includes('query ApiKeys')) return route.fulfill({ json: { data: { apiKeys: keys } } });
+    if (body.includes('query IntegrationEvents')) {
+      return route.fulfill({ json: { data: { integrationEvents: [] } } });
+    }
+    if (body.includes('mutation CreateApiKey')) {
+      created = (route.request().postDataJSON() as { variables: unknown }).variables;
+      keys = [key];
+      return route.fulfill({
+        json: {
+          data: {
+            createApiKey: {
+              secret: 'stk_test_Ab3dE6gH_0123456789abcdefghijABCDEFGHIJ0123456789abc',
+              key: { id: 'k1', prefix: 'Ab3dE6gH' },
+            },
+          },
+        },
+      });
+    }
+    if (body.includes('query Me')) return route.fulfill({ json: ME });
+    return route.fulfill({ json: { data: null, errors: [{ message: 'not faked' }] } });
+  });
+  await page.goto('/organizacion/desarrolladores');
+  await expect(page.locator('h1')).toHaveText('Desarrolladores');
+  await page.locator('[data-create-key]').click();
+  await page.locator('#st-key-name').fill('Sistema de RR. HH.');
+  await page.getByLabel('Leer plantillas').check();
+  await page.getByLabel('Crear y gestionar sobres').check();
+  await page.locator('form').getByRole('button', { name: 'Crear clave' }).click();
+  await expect(page.locator('[data-secret]')).toHaveValue(/^stk_test_Ab3dE6gH_/);
+  await page.getByRole('button', { name: 'Ya la guardé' }).click();
+  await expect(page.locator('[data-api-keys] li')).toHaveCount(1);
+  await expect(page.locator('[data-api-keys]')).toContainText('stk_test_Ab3dE6gH_…');
+  expect(created).toEqual({
+    input: {
+      name: 'Sistema de RR. HH.',
+      mode: 'test',
+      scopes: ['templates_read', 'envelopes_write'],
+      sendAsUserId: 'o',
+    },
+  });
+});

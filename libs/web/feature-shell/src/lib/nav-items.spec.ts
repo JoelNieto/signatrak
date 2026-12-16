@@ -28,6 +28,12 @@ describe('navSections', () => {
     expect(ids('owner')).toContain('settings');
     expect(ids(null)).not.toContain('settings');
   });
+
+  it('FR-08-001: Desarrolladores only for the Owner and Admins', () => {
+    expect(ids('member')).not.toContain('developers');
+    expect(ids('admin')).toContain('developers');
+    expect(ids('owner')).toContain('developers');
+  });
 });
 
 describe('envelopeViewItems', () => {
@@ -49,6 +55,7 @@ describe('currentNavId', () => {
     expect(currentNavId('/sobres/abc')).toBe('envelopes');
     expect(currentNavId('/plantillas')).toBe('templates');
     expect(currentNavId('/organizacion/marca')).toBe('settings');
+    expect(currentNavId('/organizacion/desarrolladores')).toBe('developers');
     expect(currentNavId('/perfil')).toBeNull();
   });
 });

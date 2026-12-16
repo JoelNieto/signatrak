@@ -50,7 +50,8 @@ export const AllowPendingTwoFactor = () => SetMetadata(ALLOW_PENDING_TWO_FACTOR,
  * when no session came with the request, the actor can still come from the
  * x-dev-user-id / x-dev-org-id / x-dev-role headers that local tools and the
  * integration specs use; in production they are ignored (AC-01-13).
- * TODO(FRD-08): API-key auth for API clients.
+ * API keys never authenticate here: public API routes use `ApiKeyGuard`
+ * from `@signatrak/server/integrations` instead (FRD-08).
  */
 @Injectable()
 export class ActorGuard implements CanActivate {
