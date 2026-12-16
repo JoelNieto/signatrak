@@ -178,7 +178,7 @@ export class ApiKeysService {
     return this.change(actor, apiKeyId, request, async (tx, member, row) => {
       if (row.revokedAt) throw new StateConflict('apiKeyRevoked');
       await this.requireSender(tx, member.organizationId, userId);
-      await tx.update(apiKeys).set({ sendAsUserId: userId }).where(eq(apiKeys.id, row.id));
+      await tx.update(apiKeys).set({ sendAsUserId: userId, senderInactiveNotifiedAt: null }).where(eq(apiKeys.id, row.id));
       return {
         type: 'api_key.send_as_changed' as const,
         payload: { apiKeyId: row.id, name: row.name, from: row.sendAsUserId, to: userId },

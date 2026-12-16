@@ -1,10 +1,13 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentActor, type Actor } from '@signatrak/server/core';
-import { TemplatesService } from '@signatrak/server/envelopes';
+import {
+  TemplatesService,
+  templateObject,
+  templateSummaryObject,
+} from '@signatrak/server/envelopes';
 import { PublicApi, ProblemDetailsDto, RequireScopes } from '@signatrak/server/integrations';
 import { pageLimit } from '@signatrak/shared/domain';
-import { templateObject, templateSummaryObject } from './public-objects';
 import { TemplateDto, TemplateListDto, TemplateListQueryDto } from './templates.dto';
 
 /** FRD-08 "Endpoints": shared templates (D6), read-only. */

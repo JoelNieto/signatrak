@@ -143,6 +143,23 @@ describe('developer guides (FR-08-069..073)', () => {
     );
   });
 
+  it('FR-08-070: Webhooks covers subscribing, testing, deliveries, replay and rotation', () => {
+    const calls = samples.filter((s) => s.guide === 'webhooks').map((s) => `${s.method} ${s.path}`);
+    expect(calls).toEqual(
+      expect.arrayContaining([
+        'POST /v1/webhooks',
+        'POST /v1/webhooks/ID/test',
+        'GET /v1/webhooks/ID/deliveries',
+        'POST /v1/webhooks/ID/deliveries/ID/replay',
+        'POST /v1/webhooks/ID/rotate-secret',
+      ]),
+    );
+    const text = markdownOf('webhooks');
+    expect(text).toContain('webhook-id');
+    expect(text).toContain("from standardwebhooks.webhooks import Webhook");
+    expect(text).toContain("import { Webhook } from 'standardwebhooks'");
+  });
+
   it.each(samples.map((s) => [`${s.guide}: ${s.method} ${s.path}`, s] as const))(
     'the sample %s matches the OpenAPI document',
     (_name, sample) => {

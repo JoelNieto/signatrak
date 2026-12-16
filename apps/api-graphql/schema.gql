@@ -275,15 +275,18 @@ type InAppNotification {
   readAt: DateTime
   recipientEmail: String
   signerName: String
+  subject: String
 }
 
 enum InAppNotificationKind {
+  api_key_sender_inactive
   delivery_bounced
   envelope_completed
   expired
   expiring_soon
   recipient_declined
   recipient_signed
+  webhook_disabled
 }
 
 type IntegrationEvent {
@@ -368,6 +371,7 @@ type Mutation {
 
   """FR-05-001"""
   createTemplate(input: CreateTemplateInput!): ID!
+  createWebhook(input: WebhookInput!): WebhookWithSecret!
 
   """FR-03-057"""
   deleteDraft(id: ID!): Boolean!
@@ -380,6 +384,7 @@ type Mutation {
 
   """Deletes role fields and sender fields alike"""
   deleteTemplateFields(ids: [ID!]!, templateId: ID!): Int!
+  deleteWebhook(id: ID!): Boolean!
 
   """FR-03-056"""
   duplicateEnvelope(id: ID!): Envelope!
@@ -406,9 +411,11 @@ type Mutation {
   renameTemplateDocument(id: ID!, name: String!): ID!
   reorderDocuments(documentIds: [ID!]!, envelopeId: ID!): [Document!]!
   reorderTemplateDocuments(documentIds: [ID!]!, templateId: ID!): ID!
+  replayWebhookDelivery(deliveryId: ID!, webhookId: ID!): WebhookDelivery!
   resendInvitation(id: ID!): Boolean!
   revokeApiKey(id: ID!): ApiKey!
   revokeInvitation(id: ID!): Boolean!
+  rotateWebhookSecret(id: ID!): WebhookWithSecret!
 
   """FR-05-002; returns the new template"""
   saveEnvelopeAsTemplate(envelopeId: ID!, input: CreateTemplateInput!): ID!
@@ -427,6 +434,8 @@ type Mutation {
 
   """FR-05-041"""
   setTemplateShared(id: ID!, shared: Boolean!): ID!
+  setWebhookActive(active: Boolean!, id: ID!): Webhook!
+  testWebhook(id: ID!): WebhookDelivery!
   transferOwnership(userId: ID!): Boolean!
   updateBranding(colour: String): Organization!
 
@@ -440,6 +449,7 @@ type Mutation {
   """FR-05-020..022"""
   updateTemplate(id: ID!, input: UpdateTemplateInput!): ID!
   updateTemplateRole(id: ID!, input: TemplateRolePatchInput!): ID!
+  updateWebhook(id: ID!, input: WebhookInput!): Webhook!
 
   """Batch save from the editor"""
   upsertFields(envelopeId: ID!, fields: [FieldInput!]!): [Field!]!
@@ -520,6 +530,8 @@ type Query {
   templatePageImageUrl(documentId: ID!, page: Int!): String!
   templates(filter: TemplateFilterInput): [Template!]!
   unreadNotificationCount: Int!
+  webhookDeliveries(cursor: String, limit: Int, webhookId: ID!): WebhookDeliveryPage!
+  webhooks: [Webhook!]!
 }
 
 type Recipient {
@@ -965,4 +977,50 @@ type UseTemplateResult {
 enum VerificationMethod {
   email
   sms
+}
+
+type Webhook {
+  createdAt: DateTime!
+  description: String
+  disabledAt: DateTime
+  events: [String!]!
+  failingSince: DateTime
+  id: ID!
+  lastSuccessAt: DateTime
+  modes: [ApiKeyMode!]!
+  previousSecretExpiresAt: DateTime
+  status: String!
+  url: String!
+}
+
+type WebhookDelivery {
+  attempts: Int!
+  createdAt: DateTime!
+  deliveredAt: DateTime
+  eventId: String!
+  id: ID!
+  lastDurationMs: Int
+  lastError: String
+  lastStatus: Int
+  livemode: Boolean!
+  nextAttemptAt: DateTime
+  status: String!
+  type: String!
+}
+
+type WebhookDeliveryPage {
+  items: [WebhookDelivery!]!
+  nextCursor: String
+}
+
+input WebhookInput {
+  description: String
+  events: [String!]!
+  modes: [ApiKeyMode!]!
+  url: String!
+}
+
+type WebhookWithSecret {
+  secret: String!
+  webhook: Webhook!
 }

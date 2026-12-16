@@ -9,6 +9,7 @@ export interface Guide {
 
 export const GUIDES: readonly Guide[] = [
   { slug: 'primeros-pasos', title: 'docs.guide.primerosPasos' },
+  { slug: 'webhooks', title: 'docs.guide.webhooks' },
   { slug: 'modo-de-prueba', title: 'docs.guide.modoDePrueba' },
   { slug: 'cambios', title: 'docs.guide.cambios' },
 ];

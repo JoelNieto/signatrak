@@ -22,6 +22,11 @@ import {
   RECIPIENT_STATUSES,
   RECIPIENT_TYPES,
   VERIFICATION_METHODS,
+  type PublicAuditEvent,
+  type PublicEnvelope,
+  type PublicEnvelopeDocument,
+  type PublicEnvelopeField,
+  type PublicRecipient,
 } from '@signatrak/shared/domain';
 import { PageQueryDto } from './templates.dto';
 
@@ -263,7 +268,7 @@ export class DownloadQueryDto {
 
 /* ───────────── Responses ───────────── */
 
-export class EnvelopeDocumentDto {
+export class EnvelopeDocumentDto implements PublicEnvelopeDocument {
   @ApiProperty({ example: 'document' }) object!: 'document';
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() name!: string;
@@ -273,7 +278,7 @@ export class EnvelopeDocumentDto {
   sha256AtSend!: string | null;
 }
 
-export class RecipientDto {
+export class RecipientDto implements PublicRecipient {
   @ApiProperty({ example: 'recipient' }) object!: 'recipient';
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ type: String, nullable: true, example: 'empleado', description: 'Clave del rol' })
@@ -292,7 +297,7 @@ export class RecipientDto {
   @ApiProperty({ type: String, nullable: true }) declineReason!: string | null;
 }
 
-export class EnvelopeFieldDto {
+export class EnvelopeFieldDto implements PublicEnvelopeField {
   @ApiProperty({ example: 'salario' }) key!: string;
   @ApiProperty({ enum: FIELD_TYPES }) type!: string;
   @ApiProperty({ type: String, nullable: true }) label!: string | null;
@@ -311,7 +316,7 @@ export class EnvelopeSettingsDto {
   @ApiProperty() routingEnabled!: boolean;
 }
 
-export class EnvelopeDto {
+export class EnvelopeDto implements PublicEnvelope {
   @ApiProperty({ example: 'envelope' }) object!: 'envelope';
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() livemode!: boolean;
@@ -354,7 +359,7 @@ export class AuditActorDto {
   @ApiProperty({ type: String, nullable: true }) email!: string | null;
 }
 
-export class AuditEventDto {
+export class AuditEventDto implements PublicAuditEvent {
   @ApiProperty({ example: 'audit_event' }) object!: 'audit_event';
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ example: 1, description: 'Orden dentro del sobre, desde 1' }) sequence!: number;

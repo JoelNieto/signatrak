@@ -22,6 +22,7 @@ import { OrganizationController } from './organization/organization.controller';
 import { MeController } from './public/me.controller';
 import { PublicTemplatesController } from './public/templates.controller';
 import { PublicEnvelopesController } from './public/envelopes.controller';
+import { PublicWebhooksController } from './public/webhooks.controller';
 
 @Module({
   imports: [
@@ -34,7 +35,7 @@ import { PublicEnvelopesController } from './public/envelopes.controller';
     SigningModule.register({ routing: [EnvelopesModule] }),
     VerificationModule,
     // FRD-08: API keys, per-key limits, idempotency and problem+json for the public API.
-    IntegrationsModule,
+    IntegrationsModule.register({ envelopes: [EnvelopesModule] }),
     // Per-IP default for app and signer routes; public API routes skip it for per-key limits (FR-08-065).
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120 }]),
   ],
@@ -53,6 +54,7 @@ import { PublicEnvelopesController } from './public/envelopes.controller';
     MeController,
     PublicTemplatesController,
     PublicEnvelopesController,
+    PublicWebhooksController,
     // Shares GET /v1/envelopes/{id}/download between the app and API keys.
     SealedFilesController,
   ],

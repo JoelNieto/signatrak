@@ -35,6 +35,7 @@ import { TemplatesResolver } from './templates/templates.resolver';
 import { IntegrationsModule } from '@signatrak/server/integrations';
 import { DevelopersResolver } from './developers/developers.resolver';
 import { IntegrationsCleanup } from './jobs/integrations-cleanup';
+import { WebhooksScheduler } from './jobs/webhooks-scheduler';
 
 const isProduction = process.env['NODE_ENV'] === 'production';
 
@@ -48,7 +49,7 @@ const MAX_QUERY_DEPTH = 8;
     EnvelopesModule,
     AuditModule,
     // FRD-08: API key management for Organización > Desarrolladores.
-    IntegrationsModule,
+    IntegrationsModule.register({ envelopes: [EnvelopesModule] }),
     // The logo file, copied next to the bundle by webpack (never retyped).
     SealingModule.register({
       logoSvg: () =>
@@ -101,6 +102,7 @@ const MAX_QUERY_DEPTH = 8;
     SealingScheduler,
     NotificationsCleanup,
     IntegrationsCleanup,
+    WebhooksScheduler,
   ],
 })
 export class AppModule {}

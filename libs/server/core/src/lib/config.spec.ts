@@ -37,6 +37,7 @@ describe('FRD-07 configuration', () => {
     RESEND_API_KEY: 're_test',
     RESEND_WEBHOOK_SECRET: 'whsec_dGVzdA==',
     API_KEY_PEPPER: 'p'.repeat(40),
+    WEBHOOK_SECRETS_KEY: Buffer.alloc(32, 7).toString('base64'),
     SEAL_CERTIFICATE_PEM: 'pem',
     SEAL_PRIVATE_KEY_PEM: 'pem',
   };
@@ -96,11 +97,33 @@ describe('FRD-08 configuration', () => {
       RESEND_API_KEY: 're_test',
       RESEND_WEBHOOK_SECRET: 'whsec_dGVzdA==',
       NOTIFICATIONS_KEY: Buffer.alloc(32, 7).toString('base64'),
+      WEBHOOK_SECRETS_KEY: Buffer.alloc(32, 9).toString('base64'),
       SEAL_CERTIFICATE_PEM: 'pem',
       SEAL_PRIVATE_KEY_PEM: 'pem',
     };
     expect(() => loadServerEnv(production)).toThrow(/API_KEY_PEPPER/);
     const pepper = 'p'.repeat(40);
     expect(loadServerEnv({ ...production, API_KEY_PEPPER: pepper }).API_KEY_PEPPER).toBe(pepper);
+  });
+
+  it('FR-08-041: the development webhook secrets key is a valid AES-256 key', () => {
+    const key = loadServerEnv({ DATABASE_URL: 'postgres://u:p@localhost:5432/db' }).WEBHOOK_SECRETS_KEY;
+    expect(Buffer.from(key, 'base64')).toHaveLength(32);
+  });
+
+  it('FR-08-041: production needs its own webhook secrets key', () => {
+    const production = {
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgres://u:p@localhost:5432/db',
+      SIGNING_TOKEN_SECRET: 'x'.repeat(40),
+      BETTER_AUTH_SECRET: 'y'.repeat(40),
+      RESEND_API_KEY: 're_test',
+      RESEND_WEBHOOK_SECRET: 'whsec_dGVzdA==',
+      NOTIFICATIONS_KEY: Buffer.alloc(32, 7).toString('base64'),
+      API_KEY_PEPPER: 'p'.repeat(40),
+      SEAL_CERTIFICATE_PEM: 'pem',
+      SEAL_PRIVATE_KEY_PEM: 'pem',
+    };
+    expect(() => loadServerEnv(production)).toThrow(/WEBHOOK_SECRETS_KEY/);
   });
 });

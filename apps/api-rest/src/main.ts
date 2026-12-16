@@ -72,6 +72,10 @@ async function bootstrap() {
       .addTag('Cuenta', 'La clave en uso y su configuración.')
       .addTag('Plantillas', 'Plantillas compartidas de la organización, de solo lectura.')
       .addTag('Sobres', 'Crear, enviar, seguir y descargar sobres.')
+      .addTag(
+        'Webhooks',
+        'Avisos firmados a tu servidor cuando cambia un sobre. El cuerpo de cada aviso es el esquema WebhookEventDto; la guía está en /docs/webhooks.',
+      )
       .addBearerAuth(
         {
           type: 'http',
@@ -85,7 +89,9 @@ async function bootstrap() {
   );
 
   // FR-08-067: the public document has only the routes an API key may call.
-  const publicDoc = publicOpenApi(openApi as unknown as OpenApiDocument);
+  const publicDoc = publicOpenApi(openApi as unknown as OpenApiDocument, {
+    schemas: ['WebhookEventDto'],
+  });
 
   // `node main.js --emit-openapi` writes openapi.json (whole API, for the web
   // app's types) and openapi.public.json (FRD-08 reference), then exits.

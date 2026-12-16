@@ -13,3 +13,4 @@ export * from './lib/templates/template-access';
 export * from './lib/templates/templates.service';
 export * from './lib/templates/template-use.service';
 export * from './lib/public-envelopes.service';
+export * from './lib/public-objects';

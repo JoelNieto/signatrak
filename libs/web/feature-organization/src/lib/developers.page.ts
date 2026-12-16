@@ -30,6 +30,7 @@ import {
   TranslatePipe,
 } from '@signatrak/web/ui';
 import { RouterLink } from '@angular/router';
+import { DevelopersWebhooks } from './developers-webhooks';
 import { API_KEY_NAME_MAX, canManageMembers } from '@signatrak/shared/domain';
 import { formatDateTime, translate, type MessageKey } from '@signatrak/shared/i18n';
 
@@ -70,7 +71,7 @@ const SCOPES: { value: ApiScope; label: MessageKey; hint: MessageKey }[] = [
 
 /**
  * "Desarrolladores" at /organizacion/desarrolladores (FR-08-001 to FR-08-007,
- * BR-08-08): API keys and the log of changes to them. Owner and Admins only;
+ * FR-08-040 to FR-08-046, BR-08-08): API keys, webhooks and the log of changes. Owner and Admins only;
  * the server checks every action again.
  */
 @Component({
@@ -78,6 +79,7 @@ const SCOPES: { value: ApiScope; label: MessageKey; hint: MessageKey }[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ButtonDirective,
+    DevelopersWebhooks,
     DialogComponent,
     IconComponent,
     InputDirective,
@@ -203,6 +205,8 @@ const SCOPES: { value: ApiScope; label: MessageKey; hint: MessageKey }[] = [
             }
           </ul>
         </section>
+
+        <st-developers-webhooks (changed)="reloadLog()" />
 
         <section class="flex flex-col gap-3" aria-labelledby="st-dev-log">
           <h2 class="text-heading-md" id="st-dev-log">{{ 'developers.log.title' | t }}</h2>
@@ -586,6 +590,14 @@ export class DevelopersPage implements OnInit {
       this.close();
       await this.load();
     }, true);
+  }
+
+  protected async reloadLog(): Promise<void> {
+    try {
+      this.events.set(await this.developers.events());
+    } catch (error) {
+      this.problem.set(describeError(error));
+    }
   }
 
   private async load(): Promise<void> {

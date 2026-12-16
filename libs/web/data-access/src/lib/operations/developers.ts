@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { graphql } from '../gql';
-import type { CreateApiKeyInput } from '../gql/graphql';
+import type { CreateApiKeyInput, WebhookInput } from '../gql/graphql';
 import { GraphqlClient } from '../graphql-client';
 
 const ApiKeysQuery = graphql(`
@@ -78,6 +78,107 @@ const RevokeApiKeyMutation = graphql(`
   }
 `);
 
+const WebhooksQuery = graphql(`
+  query Webhooks {
+    webhooks {
+      id
+      url
+      description
+      events
+      modes
+      status
+      failingSince
+      lastSuccessAt
+      disabledAt
+      previousSecretExpiresAt
+      createdAt
+    }
+  }
+`);
+
+const WebhookDeliveriesQuery = graphql(`
+  query WebhookDeliveries($webhookId: ID!, $cursor: String) {
+    webhookDeliveries(webhookId: $webhookId, limit: 25, cursor: $cursor) {
+      nextCursor
+      items {
+        id
+        eventId
+        type
+        livemode
+        status
+        attempts
+        lastStatus
+        lastError
+        lastDurationMs
+        nextAttemptAt
+        deliveredAt
+        createdAt
+      }
+    }
+  }
+`);
+
+const CreateWebhookMutation = graphql(`
+  mutation CreateWebhook($input: WebhookInput!) {
+    createWebhook(input: $input) {
+      secret
+      webhook {
+        id
+      }
+    }
+  }
+`);
+
+const UpdateWebhookMutation = graphql(`
+  mutation UpdateWebhook($id: ID!, $input: WebhookInput!) {
+    updateWebhook(id: $id, input: $input) {
+      id
+    }
+  }
+`);
+
+const SetWebhookActiveMutation = graphql(`
+  mutation SetWebhookActive($id: ID!, $active: Boolean!) {
+    setWebhookActive(id: $id, active: $active) {
+      id
+      status
+    }
+  }
+`);
+
+const DeleteWebhookMutation = graphql(`
+  mutation DeleteWebhook($id: ID!) {
+    deleteWebhook(id: $id)
+  }
+`);
+
+const RotateWebhookSecretMutation = graphql(`
+  mutation RotateWebhookSecret($id: ID!) {
+    rotateWebhookSecret(id: $id) {
+      secret
+      webhook {
+        id
+      }
+    }
+  }
+`);
+
+const TestWebhookMutation = graphql(`
+  mutation TestWebhook($id: ID!) {
+    testWebhook(id: $id) {
+      id
+    }
+  }
+`);
+
+const ReplayWebhookDeliveryMutation = graphql(`
+  mutation ReplayWebhookDelivery($webhookId: ID!, $deliveryId: ID!) {
+    replayWebhookDelivery(webhookId: $webhookId, deliveryId: $deliveryId) {
+      id
+    }
+  }
+`);
+
 /** FRD-08 "Organización > Desarrolladores": API keys and the integration log (Owner and Admins). */
 @Injectable({ providedIn: 'root' })
 export class DevelopersAdmin {
@@ -106,5 +207,42 @@ export class DevelopersAdmin {
 
   async revokeKey(id: string): Promise<void> {
     await this.gql.request(RevokeApiKeyMutation, { id });
+  }
+
+  async webhooks() {
+    return (await this.gql.request(WebhooksQuery)).webhooks;
+  }
+
+  async deliveries(webhookId: string, cursor: string | null = null) {
+    return (await this.gql.request(WebhookDeliveriesQuery, { webhookId, cursor })).webhookDeliveries;
+  }
+
+  /** FR-08-041: the only time the secret comes back. */
+  async createWebhook(input: WebhookInput) {
+    return (await this.gql.request(CreateWebhookMutation, { input })).createWebhook;
+  }
+
+  async updateWebhook(id: string, input: WebhookInput): Promise<void> {
+    await this.gql.request(UpdateWebhookMutation, { id, input });
+  }
+
+  async setWebhookActive(id: string, active: boolean): Promise<void> {
+    await this.gql.request(SetWebhookActiveMutation, { id, active });
+  }
+
+  async deleteWebhook(id: string): Promise<void> {
+    await this.gql.request(DeleteWebhookMutation, { id });
+  }
+
+  async rotateWebhookSecret(id: string) {
+    return (await this.gql.request(RotateWebhookSecretMutation, { id })).rotateWebhookSecret;
+  }
+
+  async testWebhook(id: string): Promise<void> {
+    await this.gql.request(TestWebhookMutation, { id });
+  }
+
+  async replayDelivery(webhookId: string, deliveryId: string): Promise<void> {
+    await this.gql.request(ReplayWebhookDeliveryMutation, { webhookId, deliveryId });
   }
 }

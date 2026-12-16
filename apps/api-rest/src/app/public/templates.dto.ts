@@ -1,7 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
-import { FIELD_TYPES, RECIPIENT_TYPES, VERIFICATION_METHODS } from '@signatrak/shared/domain';
+import {
+  FIELD_TYPES,
+  RECIPIENT_TYPES,
+  VERIFICATION_METHODS,
+  type PublicTemplate,
+  type PublicTemplateSummary,
+} from '@signatrak/shared/domain';
 
 /** FR-08-061: `limit` and `cursor`, shared by every list. */
 export class PageQueryDto {
@@ -94,7 +100,7 @@ export class TemplateRoleSummaryDto {
   @ApiProperty({ enum: RECIPIENT_TYPES }) type!: string;
 }
 
-export class TemplateSummaryDto {
+export class TemplateSummaryDto implements PublicTemplateSummary {
   @ApiProperty({ example: 'template' }) object!: 'template';
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ description: 'Igual que el modo de la clave; las plantillas sirven a ambos' })
@@ -114,7 +120,7 @@ export class TemplateListDto {
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
 }
 
-export class TemplateDto {
+export class TemplateDto implements PublicTemplate {
   @ApiProperty({ example: 'template' }) object!: 'template';
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() livemode!: boolean;

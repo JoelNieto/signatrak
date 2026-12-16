@@ -16,6 +16,7 @@ import {
 } from '@signatrak/server/db';
 import {
   DATABASE,
+  EnvelopeSnapshots,
   RuleViolation,
   StateConflict,
   StorageService,
@@ -28,7 +29,9 @@ import {
   encodeCursor,
   isUuid,
   type EnvelopeStatus,
+  type PublicEnvelope,
 } from '@signatrak/shared/domain';
+import { envelopeObject } from './public-objects';
 import { auditActorFor } from './envelope-access';
 import { visibleTo } from './envelope-filters';
 import { createHash, randomUUID } from 'node:crypto';
@@ -97,7 +100,7 @@ export interface DownloadRequest {
  * through `visibleTo` (XR-03, D4).
  */
 @Injectable()
-export class PublicEnvelopesService {
+export class PublicEnvelopesService extends EnvelopeSnapshots {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     private readonly storage: StorageService,
@@ -105,7 +108,38 @@ export class PublicEnvelopesService {
     private readonly lifecycle: EnvelopeLifecycleService,
     private readonly drafts: DraftEditorService,
     private readonly templateUse: TemplateUseService,
-  ) {}
+  ) {
+    super();
+  }
+
+  /** FR-08-043: the envelope as `GET /v1/envelopes/{id}` returns it, for a webhook. */
+  async snapshot(organizationId: string, envelopeId: string): Promise<PublicEnvelope | null> {
+    const [row] = await this.db
+      .select()
+      .from(envelopes)
+      .where(and(eq(envelopes.organizationId, organizationId), eq(envelopes.id, envelopeId)));
+    if (!row) return null;
+    const [objects] = await this.objects(organizationId, [row]);
+    return objects;
+  }
+
+  /** Whole public objects for envelope rows of one organization (FRD-08 "Envelope objects"). */
+  async objects(organizationId: string, rows: readonly EnvelopeRow[]): Promise<PublicEnvelope[]> {
+    const [parts, names] = await Promise.all([
+      this.partsOf(
+        organizationId,
+        rows.map((r) => r.id),
+      ),
+      this.senderNames(rows.map((r) => r.senderId)),
+    ]);
+    return rows.map((r) =>
+      envelopeObject(
+        r,
+        parts.get(r.id) ?? { documents: [], recipients: [], senderFields: [] },
+        names.get(r.senderId) ?? '',
+      ),
+    );
+  }
 
   /**
    * BR-08-02, BR-08-04: copies the template (FR-05-031), applies the request's
@@ -223,12 +257,18 @@ export class PublicEnvelopesService {
   }
 
   /** Documents, recipients and sender fields for several envelopes in three queries. */
-  async parts(actor: Actor, envelopeIds: readonly string[]): Promise<Map<string, EnvelopeParts>> {
+  parts(actor: Actor, envelopeIds: readonly string[]): Promise<Map<string, EnvelopeParts>> {
+    return this.partsOf(actor.organizationId, envelopeIds);
+  }
+
+  private async partsOf(
+    org: string,
+    envelopeIds: readonly string[],
+  ): Promise<Map<string, EnvelopeParts>> {
     const out = new Map<string, EnvelopeParts>(
       envelopeIds.map((id) => [id, { documents: [], recipients: [], senderFields: [] }]),
     );
     if (envelopeIds.length === 0) return out;
-    const org = actor.organizationId;
     const ids = [...envelopeIds];
     const [docs, people, senderFields] = await Promise.all([
       this.db

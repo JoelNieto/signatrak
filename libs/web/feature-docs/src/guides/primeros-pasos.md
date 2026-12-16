@@ -189,7 +189,7 @@ curl "$SIGNATRAK_URL/v1/envelopes?metadata=employeeId:E-1042" \
   -H "Authorization: Bearer $SIGNATRAK_API_KEY"
 ```
 
-Si consultas periódicamente, hazlo cada pocos minutos, no cada segundo: cada clave tiene un límite de solicitudes por minuto.
+En vez de consultar, puedes recibir un aviso en tu servidor cada vez que el sobre cambia: lee la guía de [Webhooks](/docs/webhooks). Si consultas periódicamente, hazlo cada pocos minutos, no cada segundo: cada clave tiene un límite de solicitudes por minuto.
 
 ## 5. Descarga el PDF sellado
 
@@ -213,5 +213,6 @@ Con `?part=certificate` obtienes el certificado de finalización, y con `?part=a
 
 ## Siguientes pasos
 
+- Configura [Webhooks](/docs/webhooks) para enterarte al instante cuando alguien firma o cuando el PDF sellado está listo.
 - Lee [Modo de prueba](/docs/modo-de-prueba) para pasar tu integración a producción y entender errores, reintentos y límites.
 - Consulta la [referencia de la API](/docs/api) para ver cada endpoint y sus campos.

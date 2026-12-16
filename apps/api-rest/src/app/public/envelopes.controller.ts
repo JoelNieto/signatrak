@@ -32,6 +32,8 @@ import {
   PublicEnvelopesService,
   sendKeyFor,
   type PublicEnvelopeFilter,
+  auditEventObject,
+  recipientObject,
 } from '@signatrak/server/envelopes';
 import {
   CountsAsCreation,
@@ -54,7 +56,6 @@ import {
   UpdateEnvelopeDto,
   VoidEnvelopeDto,
 } from './envelopes.dto';
-import { auditEventObject, envelopeObject, recipientObject } from './public-objects';
 
 const IDEMPOTENCY_HEADER = {
   name: 'Idempotency-Key',
@@ -85,21 +86,8 @@ export class PublicEnvelopesController {
     private readonly lifecycle: EnvelopeLifecycleService,
   ) {}
 
-  private async objects(actor: Actor, rows: EnvelopeRow[]): Promise<EnvelopeDto[]> {
-    const [parts, names] = await Promise.all([
-      this.envelopes.parts(
-        actor,
-        rows.map((r) => r.id),
-      ),
-      this.envelopes.senderNames(rows.map((r) => r.senderId)),
-    ]);
-    return rows.map((r) =>
-      envelopeObject(
-        r,
-        parts.get(r.id) ?? { documents: [], recipients: [], senderFields: [] },
-        names.get(r.senderId) ?? '',
-      ),
-    );
+  private objects(actor: Actor, rows: EnvelopeRow[]): Promise<EnvelopeDto[]> {
+    return this.envelopes.objects(actor.organizationId, rows);
   }
 
   private async object(actor: Actor, row: EnvelopeRow): Promise<EnvelopeDto> {

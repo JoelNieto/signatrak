@@ -40,9 +40,14 @@ function refsIn(value: unknown, out: Set<string>): void {
  * FR-08-067, AC-08-12: the document served at `/v1/openapi.json` holds only
  * the operations an API key may call, with only the schemas, tags and security
  * schemes they use. Signer, session and app-only routes are left out. An
- * operation shared with the app keeps just the API-key security.
+ * operation shared with the app keeps just the API-key security. `schemas`
+ * names extra schemas to keep, such as the webhook body no operation returns.
  */
-export function publicOpenApi(doc: OpenApiDocument, servers?: { url: string }[]): OpenApiDocument {
+export function publicOpenApi(
+  doc: OpenApiDocument,
+  options: { servers?: { url: string }[]; schemas?: readonly string[] } = {},
+): OpenApiDocument {
+  const { servers } = options;
   const paths: OpenApiDocument['paths'] = {};
   const tags = new Set<string>();
   for (const [path, item] of Object.entries(doc.paths)) {
@@ -62,6 +67,7 @@ export function publicOpenApi(doc: OpenApiDocument, servers?: { url: string }[])
   const used = new Set<string>();
   const queue = new Set<string>();
   refsIn(paths, queue);
+  for (const name of options.schemas ?? []) queue.add(name);
   while (queue.size > 0) {
     const [name] = queue;
     queue.delete(name);

@@ -51,4 +51,9 @@ describe('publicOpenApi (FR-08-067)', () => {
     expect(out.tags).toEqual([{ name: 'Sobres' }]);
     expect(Object.keys(out.components?.securitySchemes ?? {})).toEqual(['apiKey']);
   });
+
+  it('keeps extra schemas asked for by name, such as the webhook body', () => {
+    const out = publicOpenApi(doc, { schemas: ['SignerEnvelopeDto'] });
+    expect(Object.keys(out.components?.schemas ?? {})).toContain('SignerEnvelopeDto');
+  });
 });

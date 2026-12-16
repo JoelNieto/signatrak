@@ -1,8 +1,15 @@
 import type { AuditEventRow, EnvelopeRow, FieldRow, RecipientRow } from '@signatrak/server/db';
 import type { Actor } from '@signatrak/server/core';
-import type { EnvelopeParts, TemplateDetail, TemplateSummary } from '@signatrak/server/envelopes';
-import type { AuditEventDto, EnvelopeDto, EnvelopeFieldDto, RecipientDto } from './envelopes.dto';
-import type { TemplateDto, TemplateSummaryDto } from './templates.dto';
+import type {
+  PublicAuditEvent,
+  PublicEnvelope,
+  PublicEnvelopeField,
+  PublicRecipient,
+  PublicTemplate,
+  PublicTemplateSummary,
+} from '@signatrak/shared/domain';
+import type { EnvelopeParts } from './public-envelopes.service';
+import type { TemplateDetail, TemplateSummary } from './templates/templates.service';
 
 /**
  * FRD-08 "Envelope objects": the public shapes. Every object names itself in
@@ -14,7 +21,7 @@ const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
 export const livemodeOf = (actor: Actor) => actor.kind !== 'api' || actor.mode !== 'test';
 
-export function templateSummaryObject(actor: Actor, s: TemplateSummary): TemplateSummaryDto {
+export function templateSummaryObject(actor: Actor, s: TemplateSummary): PublicTemplateSummary {
   return {
     object: 'template',
     id: s.template.id,
@@ -29,7 +36,7 @@ export function templateSummaryObject(actor: Actor, s: TemplateSummary): Templat
   };
 }
 
-export function templateObject(actor: Actor, t: TemplateDetail): TemplateDto {
+export function templateObject(actor: Actor, t: TemplateDetail): PublicTemplate {
   // BR-05-10: placements with the same key are one field.
   const seen = new Set<string>();
   const fields = t.senderFields.flatMap((f) => {
@@ -85,7 +92,7 @@ export function templateObject(actor: Actor, t: TemplateDetail): TemplateDto {
   };
 }
 
-export function recipientObject(r: RecipientRow): RecipientDto {
+export function recipientObject(r: RecipientRow): PublicRecipient {
   return {
     object: 'recipient',
     id: r.id,
@@ -106,8 +113,8 @@ export function recipientObject(r: RecipientRow): RecipientDto {
 }
 
 /** FR-05-050: one entry per sender-field key, with its value. */
-export function senderFieldObjects(rows: readonly FieldRow[]): EnvelopeFieldDto[] {
-  const byKey = new Map<string, EnvelopeFieldDto>();
+export function senderFieldObjects(rows: readonly FieldRow[]): PublicEnvelopeField[] {
+  const byKey = new Map<string, PublicEnvelopeField>();
   for (const f of rows) {
     if (!f.key || byKey.has(f.key)) continue;
     byKey.set(f.key, { key: f.key, type: f.type, label: f.label, value: f.value });
@@ -119,7 +126,7 @@ export function envelopeObject(
   e: EnvelopeRow,
   parts: EnvelopeParts,
   senderName: string,
-): EnvelopeDto {
+): PublicEnvelope {
   return {
     object: 'envelope',
     id: e.id,
@@ -167,7 +174,7 @@ interface StoredAuditActor {
   email?: string | null;
 }
 
-export function auditEventObject(row: AuditEventRow, index: number): AuditEventDto {
+export function auditEventObject(row: AuditEventRow, index: number): PublicAuditEvent {
   const actor = (row.actor ?? {}) as StoredAuditActor;
   return {
     object: 'audit_event',

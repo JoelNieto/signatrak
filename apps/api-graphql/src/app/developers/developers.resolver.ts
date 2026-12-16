@@ -1,11 +1,12 @@
 import { Inject, UseGuards } from '@nestjs/common';
-import { Args, Context, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { Args, Context, ID, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { BetterAuthSessions } from '@signatrak/server/auth';
 import { ActorGuard, CurrentActor, DATABASE, type Actor } from '@signatrak/server/core';
 import type { Database } from '@signatrak/server/db';
 import {
   ApiKeysService,
   listIntegrationEvents,
+  WebhooksService,
   type RequestInfo,
 } from '@signatrak/server/integrations';
 import type { GqlContext } from '../common/gql-context';
@@ -14,6 +15,11 @@ import {
   CreateApiKeyInput,
   CreatedApiKeyModel,
   IntegrationEventModel,
+  WebhookDeliveryModel,
+  WebhookDeliveryPageModel,
+  WebhookInput,
+  WebhookModel,
+  WebhookWithSecretModel,
 } from './developers.models';
 
 function first(value: string | string[] | undefined): string | null {
@@ -28,12 +34,13 @@ function requestInfo(ctx: GqlContext): RequestInfo {
   };
 }
 
-/** FRD-08 "Organización > Desarrolladores": API keys and the integration log. */
+/** FRD-08 "Organización > Desarrolladores": API keys, webhooks and the integration log. */
 @Resolver(() => ApiKeyModel)
 @UseGuards(ActorGuard)
 export class DevelopersResolver {
   constructor(
     private readonly keys: ApiKeysService,
+    private readonly hooks: WebhooksService,
     private readonly sessions: BetterAuthSessions,
     @Inject(DATABASE) private readonly db: Database,
   ) {}
@@ -95,5 +102,90 @@ export class DevelopersResolver {
     @Context() ctx: GqlContext,
   ) {
     return this.keys.revoke(actor, id, requestInfo(ctx));
+  }
+
+  /** FR-08-040 */
+  @Query(() => [WebhookModel])
+  webhooks(@CurrentActor() actor: Actor) {
+    return this.hooks.list(actor);
+  }
+
+  /** FR-08-046: the last 30 days, newest first. */
+  @Query(() => WebhookDeliveryPageModel)
+  webhookDeliveries(
+    @CurrentActor() actor: Actor,
+    @Args('webhookId', { type: () => ID }) webhookId: string,
+    @Args('limit', { type: () => Int, nullable: true }) limit?: number,
+    @Args('cursor', { type: () => String, nullable: true }) cursor?: string | null,
+  ) {
+    return this.hooks.deliveries(actor, webhookId, Math.min(Math.max(limit ?? 25, 1), 100), cursor);
+  }
+
+  /** FR-08-040, FR-08-041 */
+  @Mutation(() => WebhookWithSecretModel)
+  createWebhook(
+    @CurrentActor() actor: Actor,
+    @Args('input') input: WebhookInput,
+    @Context() ctx: GqlContext,
+  ) {
+    return this.hooks.create(actor, input, requestInfo(ctx));
+  }
+
+  /** FR-08-040 */
+  @Mutation(() => WebhookModel)
+  updateWebhook(
+    @CurrentActor() actor: Actor,
+    @Args('id', { type: () => ID }) id: string,
+    @Args('input') input: WebhookInput,
+    @Context() ctx: GqlContext,
+  ) {
+    return this.hooks.update(actor, id, input, requestInfo(ctx));
+  }
+
+  /** FR-08-045: pause, or turn back on (re-queues nothing). */
+  @Mutation(() => WebhookModel)
+  setWebhookActive(
+    @CurrentActor() actor: Actor,
+    @Args('id', { type: () => ID }) id: string,
+    @Args('active') active: boolean,
+    @Context() ctx: GqlContext,
+  ) {
+    return this.hooks.update(actor, id, { status: active ? 'active' : 'disabled' }, requestInfo(ctx));
+  }
+
+  @Mutation(() => Boolean)
+  async deleteWebhook(
+    @CurrentActor() actor: Actor,
+    @Args('id', { type: () => ID }) id: string,
+    @Context() ctx: GqlContext,
+  ) {
+    await this.hooks.remove(actor, id, requestInfo(ctx));
+    return true;
+  }
+
+  /** FR-08-041 */
+  @Mutation(() => WebhookWithSecretModel)
+  rotateWebhookSecret(
+    @CurrentActor() actor: Actor,
+    @Args('id', { type: () => ID }) id: string,
+    @Context() ctx: GqlContext,
+  ) {
+    return this.hooks.rotateSecret(actor, id, requestInfo(ctx));
+  }
+
+  /** "Enviar prueba": a `ping`. */
+  @Mutation(() => WebhookDeliveryModel)
+  testWebhook(@CurrentActor() actor: Actor, @Args('id', { type: () => ID }) id: string) {
+    return this.hooks.sendTest(actor, id);
+  }
+
+  /** FR-08-046 "Reenviar" */
+  @Mutation(() => WebhookDeliveryModel)
+  replayWebhookDelivery(
+    @CurrentActor() actor: Actor,
+    @Args('webhookId', { type: () => ID }) webhookId: string,
+    @Args('deliveryId', { type: () => ID }) deliveryId: string,
+  ) {
+    return this.hooks.replay(actor, webhookId, deliveryId);
   }
 }

@@ -55,6 +55,7 @@ describe('schema', () => {
       'users',
       'verification_codes',
       'verifications',
+      'webhook_deliveries',
       'webhook_subscriptions',
     ]);
   });
