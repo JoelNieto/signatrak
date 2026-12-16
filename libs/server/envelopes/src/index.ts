@@ -12,3 +12,4 @@ export * from './lib/sealed-files.service';
 export * from './lib/templates/template-access';
 export * from './lib/templates/templates.service';
 export * from './lib/templates/template-use.service';
+export * from './lib/flat-preview.service';

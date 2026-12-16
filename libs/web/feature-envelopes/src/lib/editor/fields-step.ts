@@ -317,6 +317,21 @@ interface Gesture {
               <span class="sr-only xl:not-sr-only">{{ 'preview.open' | t }}</span>
             </button>
           }
+          @if (pages().length > 0) {
+            <!-- FR-03-028: the document as it will print, to check each field's alignment. -->
+            <button
+              stButton
+              variant="quiet"
+              size="sm"
+              type="button"
+              [title]="'editor.flatPreview' | t"
+              (click)="openFlatPreview()"
+              data-flat-preview
+            >
+              <st-icon name="file" [size]="16" />
+              <span class="sr-only xl:not-sr-only">{{ 'editor.flatPreview' | t }}</span>
+            </button>
+          }
           <!-- Where am I: the document and the page, with ‹ › across documents. -->
           @if (pages().length > 0) {
             <div class="flex items-center gap-1 text-body-sm" data-page-nav>
@@ -991,6 +1006,26 @@ export class FieldsStep implements OnInit {
 
   protected openPreview(): void {
     this.preview.emit({ signerId: this.signerId(), fields: this.fields() });
+  }
+
+  /**
+   * FR-03-028: the current document as sealing will print it, in a new tab.
+   * The tab opens inside the click (so it is not blocked) and gets the PDF once
+   * pending changes are saved, since the server prints what is saved.
+   */
+  protected async openFlatPreview(): Promise<void> {
+    const documentId = this.currentPage()?.documentId ?? this.envelope().documents[0]?.id;
+    if (!documentId) return;
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = undefined;
+    }
+    await this.save();
+    const url = this.commands.previewPdfUrl(this.envelope().id, documentId);
+    if (tab) tab.location.href = url;
+    else window.open(url, '_blank', 'noopener');
   }
 
   /** Saves what is pending first, so no field is saved for a signer the sender then removes. */

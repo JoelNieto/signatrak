@@ -11,6 +11,7 @@ import { HealthController } from './common/health.controller';
 import { UploadsController } from './uploads/uploads.controller';
 import { DocumentsController } from './documents/documents.controller';
 import { TemplateDocumentsController } from './templates/template-documents.controller';
+import { FlatPreviewController } from './previews/flat-preview.controller';
 import { MemberSigningController, SigningController } from './signing/signing.controller';
 import { ResendWebhookController } from './webhooks/resend-webhook.controller';
 import { SealedFilesController } from './sealed/sealed-files.controller';
@@ -38,6 +39,7 @@ import { OrganizationController } from './organization/organization.controller';
     UploadsController,
     DocumentsController,
     TemplateDocumentsController,
+    FlatPreviewController,
     SigningController,
     MemberSigningController,
     SealedFilesController,

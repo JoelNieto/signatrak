@@ -134,3 +134,32 @@ describe('flattenFields', () => {
     ).rejects.toThrow(/missing page 2/);
   });
 });
+
+describe('flattenFields preview options (FR-03-028, BR-03-14)', () => {
+  async function blankPage(): Promise<Uint8Array> {
+    const doc = await PDFDocument.create();
+    doc.addPage([612, 792]);
+    return doc.save();
+  }
+
+  it('draws a dashed outline along each field box', async () => {
+    const box = { page: 1, x: 100, y: 200, width: 150, height: 40 };
+    const plain = await flattenFields(await blankPage(), [{ ...box, kind: 'text', text: '' }]);
+    const outlined = await flattenFields(await blankPage(), [{ ...box, kind: 'text', text: '' }], {
+      outlines: true,
+    });
+    const edge = { x: 100, y: 199, width: 150, height: 3 };
+    expect(await darkestIn(plain.bytes, edge)).toBe(255);
+    expect(await darkestIn(outlined.bytes, edge)).toBeLessThan(230);
+  });
+
+  it('prints the mark at the top of every page', async () => {
+    const top = { x: 200, y: 0, width: 212, height: 20 };
+    const marked = await flattenFields(await blankPage(), [], {
+      mark: 'Vista previa: sin validez',
+    });
+    expect(await darkestIn(marked.bytes, top)).toBeLessThan(200);
+    const plain = await flattenFields(await blankPage(), []);
+    expect(await darkestIn(plain.bytes, top)).toBe(255);
+  });
+});

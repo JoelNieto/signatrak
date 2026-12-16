@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCanvas } from '@napi-rs/canvas';
-import { SIGNATURE_IMAGE_MAX_PX, signatureImageToPng } from './signature-image';
+import { SIGNATURE_IMAGE_MAX_PX, sampleSignaturePng, signatureImageToPng } from './signature-image';
 
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47];
 
@@ -22,5 +22,14 @@ describe('signatureImageToPng (BR-04-08)', () => {
 
   it('rejects bytes that are not an image', async () => {
     await expect(signatureImageToPng(new TextEncoder().encode('no soy imagen'))).rejects.toThrow();
+  });
+});
+
+describe('sampleSignaturePng (FR-03-028)', () => {
+  it('draws a wide signature and narrower initials', async () => {
+    const { loadImage } = await import('@napi-rs/canvas');
+    const signature = await loadImage(await sampleSignaturePng('signature'));
+    const initials = await loadImage(await sampleSignaturePng('initials'));
+    expect(signature.width).toBeGreaterThan(initials.width);
   });
 });
