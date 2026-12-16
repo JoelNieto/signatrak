@@ -82,6 +82,8 @@
   "void.reasonLabel": "Motivo de la anulación (lo verán los destinatarios)",
   "remind.tooSoon": "Ya enviaste un recordatorio a {nombre} hace menos de una hora.",
   "editor.phoneOnly": "Para preparar documentos, usa una computadora o tableta.",
+  "editor.flatPreview": "Vista previa del PDF",
+  "editor.flatPreviewMark": "Vista previa: sin validez",
   "draft.saved": "Borrador guardado",
   "signing.title": "Proceso de firma",
   "signing.loading": "Cargando el documento…",

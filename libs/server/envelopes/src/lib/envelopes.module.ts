@@ -7,6 +7,7 @@ import { EnvelopeLifecycleService } from './envelope-lifecycle.service';
 import { DocumentsService } from './documents.service';
 import { EnvelopeJobsService } from './envelope-jobs.service';
 import { SealedFilesService } from './sealed-files.service';
+import { FlatPreviewService } from './flat-preview.service';
 import { TemplatesService } from './templates/templates.service';
 import { TemplateUseService } from './templates/template-use.service';
 import { PublicEnvelopesService } from './public-envelopes.service';
@@ -20,6 +21,7 @@ import { PublicEnvelopesService } from './public-envelopes.service';
     DocumentsService,
     EnvelopeJobsService,
     SealedFilesService,
+    FlatPreviewService,
     TemplatesService,
     TemplateUseService,
     PublicEnvelopesService,
@@ -37,6 +39,7 @@ import { PublicEnvelopesService } from './public-envelopes.service';
     DocumentsService,
     EnvelopeJobsService,
     SealedFilesService,
+    FlatPreviewService,
     TemplatesService,
     TemplateUseService,
     PublicEnvelopesService,

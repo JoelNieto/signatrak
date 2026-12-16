@@ -30,6 +30,14 @@ export interface FlattenField {
   multiline?: boolean;
 }
 
+/** FR-03-028, BR-03-14: the extras a preview draws on top of the printed fields. */
+export interface FlattenOptions {
+  /** A thin dashed outline around each field's box. */
+  outlines?: boolean;
+  /** Text printed at the top of every page («Vista previa: sin validez»). */
+  mark?: string;
+}
+
 export interface FlattenedPdf {
   bytes: Uint8Array;
   /** SHA-256 hex of `bytes` (Document.completedSha256). */
@@ -51,6 +59,7 @@ const MAX_TEXT_SIZE = 11;
 export async function flattenFields(
   pdfBytes: Uint8Array,
   fields: readonly FlattenField[],
+  options: FlattenOptions = {},
 ): Promise<FlattenedPdf> {
   const toPdf = await displayToPdfMatrices(pdfBytes);
   const doc = await PDFDocument.load(pdfBytes, { updateMetadata: false });
@@ -78,7 +87,18 @@ export async function flattenFields(
     } else if (field.kind === 'check') {
       drawCheck(page, box);
     }
+    if (options.outlines) drawOutline(page, box);
     page.pushOperators(popGraphicsState());
+  }
+
+  if (options.mark) {
+    for (const [i, page] of pages.entries()) {
+      const matrix = toPdf[i];
+      if (!matrix) continue;
+      page.pushOperators(pushGraphicsState(), concatTransformationMatrix(...matrix.m));
+      drawMark(page, font, matrix, options.mark);
+      page.pushOperators(popGraphicsState());
+    }
   }
 
   for (const page of pages) page.node.delete(PDFName.of('Annots'));
@@ -195,6 +215,42 @@ function drawCheck(page: PDFPage, box: { x: number; y: number; width: number; he
   });
 }
 
+const OUTLINE = rgb(0.1, 0.4, 0.9);
+const MARK = rgb(0.75, 0.1, 0.1);
+
+/** FR-03-028: where the field was placed, to compare with what prints inside it. */
+function drawOutline(
+  page: PDFPage,
+  box: { x: number; y: number; width: number; height: number },
+): void {
+  page.drawRectangle({
+    ...box,
+    borderColor: OUTLINE,
+    borderWidth: 0.75,
+    borderDashArray: [2, 2],
+    opacity: 0,
+    borderOpacity: 0.9,
+  });
+}
+
+/** BR-03-14: «Vista previa: sin validez», centred along the top of the page as displayed. */
+function drawMark(
+  page: PDFPage,
+  font: PDFFont,
+  matrix: { displayHeight: number; displayWidth: number },
+  text: string,
+): void {
+  const size = 9;
+  const width = font.widthOfTextAtSize(text, size);
+  page.drawText(text, {
+    x: (matrix.displayWidth - width) / 2,
+    y: matrix.displayHeight - size - 6,
+    size,
+    font,
+    color: MARK,
+  });
+}
+
 /**
  * Per page, the matrix from bottom-up display space to PDF user space: the
  * inverse of pdf.js's scale-1 viewport (which the stored positions come from),
@@ -202,16 +258,17 @@ function drawCheck(page: PDFPage, box: { x: number; y: number; width: number; he
  */
 async function displayToPdfMatrices(
   bytes: Uint8Array,
-): Promise<{ m: Matrix; displayHeight: number }[]> {
+): Promise<{ m: Matrix; displayHeight: number; displayWidth: number }[]> {
   const opened = await openWithPdfJs(bytes);
   try {
-    const result: { m: Matrix; displayHeight: number }[] = [];
+    const result: { m: Matrix; displayHeight: number; displayWidth: number }[] = [];
     for (let n = 1; n <= opened.pdf.numPages; n++) {
       const viewport = (await opened.pdf.getPage(n)).getViewport({ scale: 1 });
       const flip: Matrix = [1, 0, 0, -1, 0, viewport.height];
       result.push({
         m: invert(multiply(viewport.transform as Matrix, flip)),
         displayHeight: viewport.height,
+        displayWidth: viewport.width,
       });
     }
     return result;
