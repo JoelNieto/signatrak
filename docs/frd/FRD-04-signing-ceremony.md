@@ -59,9 +59,10 @@ The signer reaches the document only through the code and consent; from there th
 | --- | --- | --- |
 | FR-04-020 | Before the first signature the signer must tick an unchecked box: "Acepto usar firmas electrónicas para este sobre y que tengan la misma validez que mi firma manuscrita." with a link to the full terms. Consent is recorded once per recipient per envelope. | Must |
 | FR-04-021 | The sender's message (FR-03-030) is shown above the documents. | Must |
-| FR-04-022 | All documents are shown in order as page images that fit the screen width, with zoom. The signer's own fields are marked on the pages; other signers' fields are not shown. | Must |
+| FR-04-022 | All documents are shown in order as page images that fit the screen width, with zoom. The signer's own fields are marked on the pages; fields completed by signers who have already finished are shown read-only (FR-04-025); the fields of signers who have not finished are not shown. | Must |
 | FR-04-023 | A guide shows progress ("Campo 3 de 8") and a "Siguiente" action that scrolls to the next field still to complete; required fields come first. | Must |
 | FR-04-024 | Each document can be downloaded as the original PDF for reading offline. | Should |
+| FR-04-025 | Fields completed by signers who have already finished appear on the pages as they will print: values, ticked Casillas, chosen Lista options, signatures, initials, and their Nombre and Fecha de firma. They are not interactive, are marked as that signer's (`sign.otherSigner`), and do not count toward this signer's progress. The original PDF (FR-04-024) stays as sent. | Must |
 
 ### Adopt a signature and fill fields
 
@@ -102,7 +103,7 @@ The signer reaches the document only through the code and consent; from there th
 | BR-04-03 | After 5 wrong codes the recipient is locked out of verification for 15 minutes; the sender is not told, but the attempts are audited. |
 | BR-04-04 | Codes are stored only as hashes. The code is never shown in logs, the audit trail or API responses. |
 | BR-04-05 | Every signer action (fill, sign a field, finish, decline) is refused unless the session is verified, the link version is current and the envelope is Enviado or Visto. A refused action looks like the matching invalid-link page (FR-04-003). |
-| BR-04-06 | A signer can only read and write their own fields. Other signers' fields and values, and other recipients' details, are never returned to them (XR-04). |
+| BR-04-06 | A signer can only write their own fields. They see other signers' fields only as BR-04-14 allows, and other recipients' contact details are never returned to them (XR-04). |
 | BR-04-07 | Before finishing, the hash of each document must equal its hash at send (FR-03-041). A mismatch blocks signing and alerts the operations team. |
 | BR-04-08 | An uploaded signature image is at most 2 MB, PNG or JPG; it is converted to PNG and stored with the envelope. A drawn signature must have at least one stroke. |
 | BR-04-09 | A Texto value respects the field's max length; a required Casilla must be ticked to finish; a Lista value is one of its options, and a required Lista needs one to finish. |
@@ -110,6 +111,7 @@ The signer reaches the document only through the code and consent; from there th
 | BR-04-11 | Each recorded act (verification, consent, each signed field, finish, decline) stores the time (UTC), IP address and user agent (FRD-06 evidence). |
 | BR-04-12 | Fecha de firma is the date the signer finishes, in America/Panama, format dd/mm/aaaa (XR-02). Nombre is the recipient's name as the sender entered it. |
 | BR-04-13 | If the sender corrects, voids or the envelope expires while a signer is mid-ceremony, the next action fails with the matching page and progress is not kept. |
+| BR-04-14 | Another signer's fields are shown only once that signer is Firmado. Until then nothing about them is returned, whatever the routing order, signers in the same routing group included. They never become fillable through the field API (AC-04-13). |
 
 ## Screens and UI copy
 
@@ -148,6 +150,7 @@ Key messages:
 | `sign.link.declined` | Este sobre fue rechazado y ya no se puede firmar. |
 | `sign.link.signed` | Usted ya firmó este sobre. |
 | `sign.link.invalid` | Este enlace no es válido. |
+| `sign.otherSigner` | Completado por {nombre} |
 
 ## Data touched
 
@@ -190,7 +193,7 @@ The ceremony uses REST only, per `tech-stack.md`: a small token-scoped surface w
 | `POST /v1/signing/{token}/code` | Send a code (FR-04-010) | No |
 | `POST /v1/signing/{token}/verify` | Check the code, start the session | No |
 | `POST /v1/signing/{token}/consent` | Record consent | Yes |
-| `GET /v1/signing/{token}/envelope` | Message, documents, pages, own fields and progress | Yes |
+| `GET /v1/signing/{token}/envelope` | Message, documents, pages, own fields, the fields of signers who already finished (FR-04-025), and progress | Yes |
 | `GET /v1/signing/{token}/documents/{id}/pages/{n}` | Page image (signed URL redirect) | Yes |
 | `GET /v1/signing/{token}/documents/{id}/original` | Original PDF (FR-04-024) | Yes |
 | `PUT /v1/signing/{token}/signatures/{kind}` | Adopt a signature or initials | Yes |
@@ -221,13 +224,15 @@ Sender-side live status uses the existing `envelopeUpdated` subscription (FR-03-
 | AC-04-14 | A document's stored hash differs from its hash at send | the signer presses "Finalizar firma" | signing is blocked and no `recipient.signed` is written |
 | AC-04-15 | A keyboard-only user with a screen reader | they go through the ceremony with a typed signature | they can verify, consent, fill, sign and finish without a mouse |
 | AC-04-16 | A required Lista with options Tiempo completo and Medio tiempo | the signer picks Medio tiempo, then the API is sent a value that is not an option | the first is saved and counts toward finishing; the second is refused and the saved value stays |
+| AC-04-17 | Routing is on; signer A (order 1) wrote «Gerente» in Cargo and signed | signer B (order 2) opens Documento | B sees «Gerente» and A's signature in place, marked «Completado por A», and cannot fill or clear them; B's progress counts only B's fields |
+| AC-04-18 | Routing is off; signer A has filled Cargo but not finished | signer B opens Documento | nothing of A's fields is shown or returned; once A finishes, B sees them on the next load |
 
 ## Decisions
 
 The open questions were settled on Dec 13, 2026, with the proposed answers:
 
 - [x] **Members signing from the app (FR-04-004):** a logged-in member skips the email code, since login already proves the email. SMS verification is still required.
-- [x] **Other signers' signatures (FR-04-022):** not shown while reviewing; signers see them in the sealed copy.
+- [x] **Other signers' signatures (FR-04-022):** amended 2026-12-15: shown read-only once that signer has finished, as in DocuSign, ShareFile and Acrobat Sign; signers who have not finished stay hidden. Alternative: a per-document visibility setting, like Acrobat Sign's Limited Document Visibility, left for when a client asks.
 - [x] **Code limits (BR-04-01 to BR-04-03):** kept as written: valid 10 minutes, 5 tries, 15-minute lockout, 5 sends per hour.
 - [x] **Session length (FR-04-011):** 30 minutes without activity. Reading pages and filling fields count as activity.
 - [ ] **Consent wording (`sign.consent`) and the full terms:** use the wording as written for now; it still needs review by Panamanian counsel before launch.

@@ -1,7 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { createCanvas } from '@napi-rs/canvas';
-import { auditEvents, consents, fields, recipients, type Database } from '@signatrak/server/db';
+import {
+  adoptedSignatures,
+  auditEvents,
+  consents,
+  fields,
+  recipients,
+  type Database,
+} from '@signatrak/server/db';
 import { connectTestDatabase, createTenant, type Tenant } from '@signatrak/server/db/testing';
 import {
   pageImageKey,
@@ -71,6 +78,17 @@ async function signIn(signers: SignerSpec[], who = signers[0].name) {
     request,
     mine: e.fields.filter((f) => f.recipientId === e.signers.find((s) => s.name === who)?.id),
   };
+}
+
+/** Verifies `who` on an envelope already made. */
+async function signInTo(e: Awaited<ReturnType<typeof sentEnvelope>>, who: string) {
+  const token = e.tokens[who];
+  await identity.sendCode({ token });
+  const code = (
+    notifier.sent.at(-1) as Extract<EnvelopeNotification, { kind: 'verification_code' }>
+  ).code;
+  const { sessionSecret } = await identity.verify({ token }, code);
+  return { request: { token, sessionSecret, ip: '200.1.2.3', userAgent: 'Prueba/1.0' } };
 }
 
 const events = (envelopeId: string, type: string) =>
@@ -197,6 +215,91 @@ describe('review (FR-04-021..024, BR-04-06)', () => {
     const url = await service.originalUrl(request, e.document.id);
     expect(url).toContain('name=contrato.pdf');
     expect(await events(e.envelope.id, 'document.downloaded')).toHaveLength(1);
+  });
+});
+
+describe('finished signers’ fields (FR-04-025, BR-04-14)', () => {
+  /** Ana's Cargo, Casilla and Firma, filled as she would have before finishing. */
+  async function fillAna(e: Awaited<ReturnType<typeof sentEnvelope>>) {
+    const ana = e.signers[0];
+    const [adopted] = await db
+      .insert(adoptedSignatures)
+      .values({
+        organizationId: ana.organizationId,
+        envelopeId: e.envelope.id,
+        recipientId: ana.id,
+        kind: 'signature',
+        method: 'draw',
+        storageKey: `signatures/${ana.id}.png`,
+      })
+      .returning();
+    const now = new Date();
+    for (const f of e.fields.filter((f) => f.recipientId === ana.id)) {
+      const set =
+        f.type === 'signature'
+          ? { adoptedSignatureId: adopted.id, filledAt: now }
+          : { value: f.type === 'checkbox' ? 'true' : 'Gerente', filledAt: now };
+      await db.update(fields).set(set).where(eq(fields.id, f.id));
+    }
+    return ana;
+  }
+  const anaFields: SignerSpec['fields'] = [
+    { type: 'text' },
+    { type: 'checkbox', required: false },
+    { type: 'signature' },
+  ];
+
+  it('AC-04-17: with routing, the next signer sees what a finished signer completed, read-only', async () => {
+    const e = await sentEnvelope(
+      db,
+      org,
+      [
+        { name: 'Ana', order: 1, status: 'signed', fields: anaFields },
+        { name: 'Beto', order: 2, fields: [{ type: 'signature' }] },
+      ],
+      { routing: true },
+    );
+    await fillAna(e);
+    const { request } = await signInTo(e, 'Beto');
+    const view = await service.envelope(request);
+
+    expect(view.completedFields).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'text', text: 'Gerente', signerName: 'Ana' }),
+        expect.objectContaining({ kind: 'check', signerName: 'Ana' }),
+        expect.objectContaining({
+          kind: 'image',
+          imageUrl: expect.stringContaining('signatures/'),
+          signerName: 'Ana',
+        }),
+      ]),
+    );
+    expect(view.completedFields).toHaveLength(3);
+    // Not fields: Beto's progress counts only his own, and Ana's stay out of reach (AC-04-13).
+    expect(view.fields).toHaveLength(1);
+    expect(view.progress.total).toBe(1);
+    const anaText = e.fields.find((f) => f.recipientId === e.signers[0].id && f.type === 'text');
+    await service.consent(request);
+    const err = await reasonOf(service.fillField(request, anaText?.id ?? '', { value: 'x' }));
+    expect(err.status).toBe(404);
+    expect(JSON.stringify(view.completedFields)).not.toContain(e.signers[0].email);
+  });
+
+  it('AC-04-18: a signer who has not finished shows nothing, until they finish', async () => {
+    const e = await sentEnvelope(db, org, [
+      { name: 'Ana', fields: anaFields },
+      { name: 'Beto', fields: [{ type: 'signature' }] },
+    ]);
+    const ana = await fillAna(e);
+    const { request } = await signInTo(e, 'Beto');
+
+    const before = await service.envelope(request);
+    expect(before.completedFields).toEqual([]);
+    expect(JSON.stringify(before)).not.toContain('Gerente');
+
+    await db.update(recipients).set({ status: 'signed' }).where(eq(recipients.id, ana.id));
+    const after = await service.envelope(request);
+    expect(after.completedFields.map((f) => f.kind).sort()).toEqual(['check', 'image', 'text']);
   });
 });
 

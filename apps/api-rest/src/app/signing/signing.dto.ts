@@ -134,6 +134,21 @@ export class SenderValueDto {
   @ApiProperty() multiline!: boolean;
 }
 
+/** FR-04-025: a field completed by a signer who already finished, as it will print. */
+export class CompletedFieldDto {
+  @ApiProperty() documentId!: string;
+  @ApiProperty({ description: '1-based' }) page!: number;
+  @ApiProperty({ description: 'PDF points from the top-left corner' }) x!: number;
+  @ApiProperty() y!: number;
+  @ApiProperty() width!: number;
+  @ApiProperty() height!: number;
+  @ApiProperty({ enum: ['text', 'check', 'image'] }) kind!: string;
+  @ApiProperty({ type: String, nullable: true }) text!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Short-lived URL of the PNG' })
+  imageUrl!: string | null;
+  @ApiProperty({ description: 'Shown as "Completado por {nombre}"' }) signerName!: string;
+}
+
 export class AdoptedSignatureDto {
   @ApiProperty() id!: string;
   @ApiProperty({ enum: SIGNATURE_KINDS }) kind!: string;
@@ -180,6 +195,11 @@ export class SignerEnvelopeDto {
   @ApiProperty({ type: [SignerDocumentDto] }) documents!: SignerDocumentDto[];
   @ApiProperty({ type: [SignerFieldDto], description: 'Only this signer’s own fields' })
   fields!: SignerFieldDto[];
+  @ApiProperty({
+    type: [CompletedFieldDto],
+    description: 'FR-04-025, BR-04-14: what signers who already finished completed',
+  })
+  completedFields!: CompletedFieldDto[];
   @ApiProperty({ type: [SenderValueDto], description: 'FR-05-056: the sender’s values, read-only' })
   senderValues!: SenderValueDto[];
   @ApiProperty({ type: AdoptedSignaturesDto }) signatures!: AdoptedSignaturesDto;

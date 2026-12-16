@@ -91,6 +91,7 @@
   "sign.codeSent": "Le enviamos un código de 6 dígitos a {destino}.",
   "sign.codeLabel": "Código de verificación",
   "sign.senderValue": "Completado por el remitente: {campo}",
+  "sign.otherSigner": "Completado por {nombre}",
   "sign.codeHint": "6 dígitos. Puede pegarlo directamente.",
   "sign.verify": "Verificar",
   "sign.resend": "Reenviar código",

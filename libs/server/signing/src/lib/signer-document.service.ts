@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, ne } from 'drizzle-orm';
 import {
   adoptedSignatures,
   consents,
   documents,
   fields,
   notifyEnvelopeUpdated,
+  recipients,
   type AdoptedSignatureRow,
   type Database,
   type DocumentRow,
@@ -86,6 +87,27 @@ export interface SenderValueView {
   multiline: boolean;
 }
 
+/**
+ * FR-04-025: a field completed by a signer who has already finished, as it will
+ * print (sealing, FR-06). Not a field: it cannot be selected or changed and does
+ * not count toward progress.
+ */
+export interface CompletedFieldView {
+  documentId: string;
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** text: Texto, Lista, Nombre, Fecha de firma; check: a ticked Casilla; image: Firma, Iniciales. */
+  kind: 'text' | 'check' | 'image';
+  text: string | null;
+  /** Short-lived URL of the signature PNG (XR-06). */
+  imageUrl: string | null;
+  /** Shown as `sign.otherSigner`. */
+  signerName: string;
+}
+
 export interface AdoptedSignatureView {
   id: string;
   kind: SignatureKind;
@@ -111,8 +133,10 @@ export interface SignerEnvelopeView {
     order: number;
     pages: { width: number; height: number }[];
   }[];
-  /** Only this signer's own fields; other signers' are never returned (FR-04-022, BR-04-06). */
+  /** Only this signer's own fields, the ones they can fill (FR-04-022, BR-04-06). */
   fields: SignerFieldView[];
+  /** FR-04-025, BR-04-14: what signers who already finished completed; none of anyone else's. */
+  completedFields: CompletedFieldView[];
   /** FR-05-056, BR-05-12: every placement of a sender value, for every signer. */
   senderValues: SenderValueView[];
   signatures: { signature: AdoptedSignatureView | null; initials: AdoptedSignatureView | null };
@@ -135,6 +159,17 @@ export interface FieldChange {
 }
 
 const MAX_TYPED_SIGNATURE_LENGTH = 100;
+
+/** FR-04-025: the signer field types that print. */
+const COMPLETED_TYPES: FieldType[] = [
+  'signature',
+  'initials',
+  'name',
+  'date_signed',
+  'text',
+  'checkbox',
+  'dropdown',
+];
 
 /**
  * Consent, review and filling (FR-04-020..036). Every method needs a verified
@@ -182,15 +217,16 @@ export class SignerDocumentService {
     return { consented: true };
   }
 
-  /** FR-04-021..023: message, documents, the signer's own fields and progress. */
+  /** FR-04-021..025: message, documents, own fields, finished signers' fields and progress. */
   async envelope(request: SignerRequest, now: Date = new Date()): Promise<SignerEnvelopeView> {
-    const { signer, docs, own, sender, adopted, consented, people } = await this.db.transaction(
-      async (tx) => {
+    const { signer, docs, own, sender, completed, adopted, consented, people } =
+      await this.db.transaction(async (tx) => {
         const signer = await this.access.verified(tx, request, now);
-        const [docs, own, sender, adopted, consent, people] = await Promise.all([
+        const [docs, own, sender, completed, adopted, consent, people] = await Promise.all([
           this.documentsOf(tx, signer),
           this.ownFields(tx, signer),
           this.senderValues(tx, signer),
+          this.completedByFinished(tx, signer),
           this.latestSignatures(tx, signer),
           tx
             .select({ id: consents.id })
@@ -198,9 +234,17 @@ export class SignerDocumentService {
             .where(eq(consents.recipientId, signer.recipient.id)),
           this.access.senderAndOrganization(tx, signer.envelope),
         ]);
-        return { signer, docs, own, sender, adopted, consented: consent.length > 0, people };
-      },
-    );
+        return {
+          signer,
+          docs,
+          own,
+          sender,
+          completed,
+          adopted,
+          consented: consent.length > 0,
+          people,
+        };
+      });
     const order = new Map(docs.map((d) => [d.id, d.order]));
     return {
       title: signer.envelope.title,
@@ -240,6 +284,7 @@ export class SignerDocumentService {
               },
             ],
       ),
+      completedFields: await this.completedViews(completed),
       signatures: {
         signature: adopted.signature ? await this.signatureView(adopted.signature) : null,
         initials: adopted.initials ? await this.signatureView(adopted.initials) : null,
@@ -527,6 +572,77 @@ export class SignerDocumentService {
         ),
       )
       .orderBy(asc(fields.page), asc(fields.y), asc(fields.x));
+  }
+
+  /**
+   * FR-04-025, BR-04-14: the filled fields of the other signers who are Firmado.
+   * A signer who has not finished, whatever the routing order, contributes nothing.
+   */
+  private completedByFinished(
+    tx: Transaction,
+    signer: VerifiedSigner,
+  ): Promise<{ field: FieldRow; signerName: string; storageKey: string | null }[]> {
+    return tx
+      .select({
+        field: fields,
+        signerName: recipients.name,
+        storageKey: adoptedSignatures.storageKey,
+      })
+      .from(fields)
+      .innerJoin(
+        recipients,
+        and(
+          eq(recipients.id, fields.recipientId),
+          eq(recipients.organizationId, fields.organizationId),
+        ),
+      )
+      .leftJoin(
+        adoptedSignatures,
+        and(
+          eq(adoptedSignatures.id, fields.adoptedSignatureId),
+          eq(adoptedSignatures.organizationId, fields.organizationId),
+        ),
+      )
+      .where(
+        and(
+          eq(fields.organizationId, signer.recipient.organizationId),
+          eq(fields.envelopeId, signer.envelope.id),
+          eq(fields.filledBy, 'signer'),
+          ne(fields.recipientId, signer.recipient.id),
+          eq(recipients.status, 'signed'),
+          inArray(fields.type, COMPLETED_TYPES),
+        ),
+      )
+      .orderBy(asc(fields.page), asc(fields.y), asc(fields.x));
+  }
+
+  /** FR-04-025: each completed field as sealing will print it (sealing.service). */
+  private async completedViews(
+    rows: { field: FieldRow; signerName: string; storageKey: string | null }[],
+  ): Promise<CompletedFieldView[]> {
+    const views: CompletedFieldView[] = [];
+    for (const { field: f, signerName, storageKey } of rows) {
+      const box = {
+        documentId: f.documentId,
+        page: f.page,
+        x: f.x,
+        y: f.y,
+        width: f.width,
+        height: f.height,
+        signerName,
+      };
+      if (f.type === 'signature' || f.type === 'initials') {
+        if (storageKey) {
+          const imageUrl = await this.storage.presignDownload(storageKey);
+          views.push({ ...box, kind: 'image', text: null, imageUrl });
+        }
+      } else if (f.type === 'checkbox') {
+        if (f.value === 'true') views.push({ ...box, kind: 'check', text: null, imageUrl: null });
+      } else if (f.value) {
+        views.push({ ...box, kind: 'text', text: f.value, imageUrl: null });
+      }
+    }
+    return views;
   }
 
   /** BR-04-06, AC-04-13: another signer's field is not found, and nothing about it is returned. */
