@@ -156,7 +156,7 @@ describe('developer guides (FR-08-069..073)', () => {
     );
     const text = markdownOf('webhooks');
     expect(text).toContain('webhook-id');
-    expect(text).toContain("from standardwebhooks.webhooks import Webhook");
+    expect(text).toContain('from standardwebhooks.webhooks import Webhook');
     expect(text).toContain("import { Webhook } from 'standardwebhooks'");
   });
 

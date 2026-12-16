@@ -84,7 +84,9 @@ export function webhookView(row: WebhookSubscriptionRow, now = new Date()): Webh
     url: row.url,
     description: row.description,
     events: row.events.filter(isWebhookEvent),
-    modes: row.modes.filter((m): m is WebhookMode => (WEBHOOK_MODES as readonly string[]).includes(m)),
+    modes: row.modes.filter((m): m is WebhookMode =>
+      (WEBHOOK_MODES as readonly string[]).includes(m),
+    ),
     status: row.status === 'disabled' ? 'disabled' : 'active',
     failingSince: row.failingSince,
     lastSuccessAt: row.lastSuccessAt,
@@ -128,7 +130,11 @@ export class WebhooksService {
   }
 
   /** FR-08-040, FR-08-041 */
-  async create(actor: Actor, input: WebhookInput, request: RequestInfo = {}): Promise<CreatedWebhook> {
+  async create(
+    actor: Actor,
+    input: WebhookInput,
+    request: RequestInfo = {},
+  ): Promise<CreatedWebhook> {
     const clean = await this.clean(input);
     const secret = generateWebhookSecret();
     const row = await this.db.transaction(async (tx) => {
@@ -301,12 +307,18 @@ export class WebhooksService {
     return {
       items,
       nextCursor:
-        rows.length > limit && last ? encodeCursor({ createdAt: last.createdAt, id: last.id }) : null,
+        rows.length > limit && last
+          ? encodeCursor({ createdAt: last.createdAt, id: last.id })
+          : null,
     };
   }
 
   /** FR-08-046 "Reenviar": the same event (same `webhook-id` and body) sent again now. */
-  async replay(actor: Actor, subscriptionId: string, deliveryId: string): Promise<WebhookDeliveryRow> {
+  async replay(
+    actor: Actor,
+    subscriptionId: string,
+    deliveryId: string,
+  ): Promise<WebhookDeliveryRow> {
     await this.requireManager(this.db, actor);
     const sub = await this.load(this.db, actor, subscriptionId);
     if (!isUuid(deliveryId)) throw new NotFoundException();
@@ -314,10 +326,7 @@ export class WebhooksService {
       .select()
       .from(webhookDeliveries)
       .where(
-        and(
-          eq(webhookDeliveries.id, deliveryId),
-          eq(webhookDeliveries.subscriptionId, sub.id),
-        ),
+        and(eq(webhookDeliveries.id, deliveryId), eq(webhookDeliveries.subscriptionId, sub.id)),
       );
     if (!original) throw new NotFoundException();
     const [row] = await this.db
@@ -341,7 +350,11 @@ export class WebhooksService {
   /** FR-08-041: the secrets that sign now, current first. */
   secretsOf(row: WebhookSubscriptionRow, now = new Date()): string[] {
     const secrets = [this.open(row.id, row.signingSecretEncrypted)];
-    if (row.previousSecretEncrypted && row.previousSecretExpiresAt && row.previousSecretExpiresAt > now) {
+    if (
+      row.previousSecretEncrypted &&
+      row.previousSecretExpiresAt &&
+      row.previousSecretExpiresAt > now
+    ) {
       secrets.push(this.open(row.id, row.previousSecretEncrypted));
     }
     return secrets;
@@ -357,12 +370,18 @@ export class WebhooksService {
     return this.cipher.decrypt<string>(subscriptionId, Buffer.from(sealed, 'base64'));
   }
 
-  private async clean(input: Partial<WebhookInput>, partial = false): Promise<Partial<WebhookInput> & {
-    events?: string[];
-    modes?: string[];
-    description?: string | null;
-  }> {
-    const out: { url?: string; description?: string | null; events?: string[]; modes?: string[] } = {};
+  private async clean(
+    input: Partial<WebhookInput>,
+    partial = false,
+  ): Promise<
+    Partial<WebhookInput> & {
+      events?: string[];
+      modes?: string[];
+      description?: string | null;
+    }
+  > {
+    const out: { url?: string; description?: string | null; events?: string[]; modes?: string[] } =
+      {};
     if (input.url !== undefined || !partial) {
       const url = (input.url ?? '').trim();
       const problem = await this.http.urlProblem(url);
@@ -384,7 +403,10 @@ export class WebhooksService {
     }
     if (input.modes !== undefined) {
       const modes = [...new Set(input.modes)];
-      if (modes.length === 0 || modes.some((m) => !(WEBHOOK_MODES as readonly string[]).includes(m))) {
+      if (
+        modes.length === 0 ||
+        modes.some((m) => !(WEBHOOK_MODES as readonly string[]).includes(m))
+      ) {
         throw new RuleViolation('webhookModesInvalid');
       }
       out.modes = modes;

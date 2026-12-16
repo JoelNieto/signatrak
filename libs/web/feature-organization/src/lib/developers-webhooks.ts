@@ -51,7 +51,8 @@ interface DeliveryLog {
   loading: boolean;
 }
 
-const eventHint = (e: WebhookEvent) => `developers.webhooks.event.${e.replace('.', '_')}` as MessageKey;
+const eventHint = (e: WebhookEvent) =>
+  `developers.webhooks.event.${e.replace('.', '_')}` as MessageKey;
 
 /**
  * FR-08-040, FR-08-041, FR-08-045, FR-08-046: the Webhooks section of
@@ -76,7 +77,9 @@ const eventHint = (e: WebhookEvent) => `developers.webhooks.event.${e.replace('.
     <section class="flex flex-col gap-3" aria-labelledby="st-dev-webhooks">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="flex max-w-2xl flex-col gap-1">
-          <h2 class="text-heading-md" id="st-dev-webhooks">{{ 'developers.webhooks.title' | t }}</h2>
+          <h2 class="text-heading-md" id="st-dev-webhooks">
+            {{ 'developers.webhooks.title' | t }}
+          </h2>
           <p class="text-body-sm text-ink-muted">
             {{ 'developers.webhooks.intro' | t }}
             <a routerLink="/docs/webhooks" class="focus-ring rounded-sm text-brand underline">{{
@@ -252,8 +255,10 @@ const eventHint = (e: WebhookEvent) => `developers.webhooks.event.${e.replace('.
                   } @empty {
                     <li class="p-3 text-body-sm text-ink-muted">
                       {{
-                        (l.loading ? 'notifications.loading' : 'developers.webhooks.deliveries.none')
-                          | t
+                        (l.loading
+                          ? 'notifications.loading'
+                          : 'developers.webhooks.deliveries.none'
+                        ) | t
                       }}
                     </li>
                   }
@@ -543,9 +548,14 @@ export class DevelopersWebhooks implements OnInit {
     const parts = [translate('developers.webhooks.deliveries.attempts', { n: d.attempts })];
     if (d.lastStatus !== null && d.lastStatus !== undefined) parts.push(`HTTP ${d.lastStatus}`);
     else if (d.lastError) parts.push(d.lastError);
-    if (d.lastDurationMs !== null && d.lastDurationMs !== undefined) parts.push(`${d.lastDurationMs} ms`);
+    if (d.lastDurationMs !== null && d.lastDurationMs !== undefined)
+      parts.push(`${d.lastDurationMs} ms`);
     if (d.status === 'pending' && d.nextAttemptAt) {
-      parts.push(translate('developers.webhooks.deliveries.nextAttempt', { fecha: this.when(d.nextAttemptAt) }));
+      parts.push(
+        translate('developers.webhooks.deliveries.nextAttempt', {
+          fecha: this.when(d.nextAttemptAt),
+        }),
+      );
     }
     return parts.join(' · ');
   }
@@ -553,7 +563,8 @@ export class DevelopersWebhooks implements OnInit {
   protected open(dialog: NonNullable<Dialog>): void {
     this.dialogProblem.set(null);
     this.copied.set(false);
-    if (dialog.kind === 'form') this.allEvents.set(!dialog.webhook || dialog.webhook.events.length === 0);
+    if (dialog.kind === 'form')
+      this.allEvents.set(!dialog.webhook || dialog.webhook.events.length === 0);
     this.dialog.set(dialog);
   }
 
@@ -682,7 +693,12 @@ export class DevelopersWebhooks implements OnInit {
     this.log.set({ webhookId, items: [], nextCursor: null, loading: true });
     try {
       const page = await this.developers.deliveries(webhookId);
-      this.log.set({ webhookId, items: page.items, nextCursor: page.nextCursor ?? null, loading: false });
+      this.log.set({
+        webhookId,
+        items: page.items,
+        nextCursor: page.nextCursor ?? null,
+        loading: false,
+      });
     } catch (error) {
       this.log.set(null);
       this.problem.set(describeError(error));

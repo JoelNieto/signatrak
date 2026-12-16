@@ -27,7 +27,10 @@ const TEXT: Record<Item['kind'], MessageKey> = {
 };
 
 /** FR-08-006, FR-08-045: integration notices open Organización > Desarrolladores. */
-const INTEGRATION_KINDS: ReadonlySet<Item['kind']> = new Set(['webhook_disabled', 'api_key_sender_inactive']);
+const INTEGRATION_KINDS: ReadonlySet<Item['kind']> = new Set([
+  'webhook_disabled',
+  'api_key_sender_inactive',
+]);
 
 /**
  * FR-07-050, FR-07-051: the bell in the sidebar (or the phone's top bar). The count is live; opening

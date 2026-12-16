@@ -59,7 +59,11 @@ class FakeHttp extends WebhookHttp {
   constructor() {
     super(resolver);
   }
-  override async post(url: string, headers: Record<string, string>, body: string): Promise<WebhookResponse> {
+  override async post(
+    url: string,
+    headers: Record<string, string>,
+    body: string,
+  ): Promise<WebhookResponse> {
     this.sent.push({ url, headers, body });
     const status = this.answers.shift() ?? 200;
     return { status, error: status < 300 ? null : 'boom', durationMs: 5 };
@@ -104,7 +108,12 @@ let key: ApiClientActor;
 async function newEnvelope(tenant: Tenant, livemode = true): Promise<string> {
   const [row] = await db
     .insert(envelopes)
-    .values({ organizationId: tenant.organizationId, senderId: tenant.owner.id, title: 'Contrato', livemode })
+    .values({
+      organizationId: tenant.organizationId,
+      senderId: tenant.owner.id,
+      title: 'Contrato',
+      livemode,
+    })
     .returning({ id: envelopes.id });
   return row.id;
 }
@@ -120,8 +129,18 @@ async function deliveriesOf(subscriptionId: string) {
 beforeAll(async () => {
   org = await createTenant(db, 'Webhooks');
   other = await createTenant(db, 'Otra');
-  owner = { kind: 'member', userId: org.owner.id, organizationId: org.organizationId, role: 'owner' };
-  member = { kind: 'member', userId: org.member.id, organizationId: org.organizationId, role: 'member' };
+  owner = {
+    kind: 'member',
+    userId: org.owner.id,
+    organizationId: org.organizationId,
+    role: 'owner',
+  };
+  member = {
+    kind: 'member',
+    userId: org.member.id,
+    organizationId: org.organizationId,
+    role: 'member',
+  };
   key = {
     kind: 'api',
     apiKeyId: '00000000-0000-4000-8000-0000000000bb',
@@ -145,13 +164,25 @@ describe('Webhook subscriptions (FR-08-040, FR-08-041)', () => {
       events: ['envelope.completed'],
     });
     expect(secret).toMatch(/^whsec_/);
-    expect(webhook).toMatchObject({ status: 'active', events: ['envelope.completed'], modes: ['test', 'live'] });
-    const [row] = await db.select().from(webhookSubscriptions).where(eq(webhookSubscriptions.id, webhook.id));
+    expect(webhook).toMatchObject({
+      status: 'active',
+      events: ['envelope.completed'],
+      modes: ['test', 'live'],
+    });
+    const [row] = await db
+      .select()
+      .from(webhookSubscriptions)
+      .where(eq(webhookSubscriptions.id, webhook.id));
     expect(row.signingSecretEncrypted).not.toContain(secret.slice(6));
     const [logged] = await db
       .select()
       .from(integrationEvents)
-      .where(and(eq(integrationEvents.organizationId, org.organizationId), eq(integrationEvents.type, 'webhook.created')));
+      .where(
+        and(
+          eq(integrationEvents.organizationId, org.organizationId),
+          eq(integrationEvents.type, 'webhook.created'),
+        ),
+      );
     expect(logged.actorUserId).toBe(org.owner.id);
     await webhooks.remove(owner, webhook.id);
   });
@@ -173,16 +204,27 @@ describe('Webhook subscriptions (FR-08-040, FR-08-041)', () => {
   it('FR-08-040: Members cannot manage webhooks; other organizations see not found', async () => {
     await expect(webhooks.list(member)).rejects.toBeInstanceOf(ForbiddenException);
     const { webhook } = await webhooks.create(key, { url: 'https://hooks.example.com/k' });
-    const stranger: MemberActor = { ...owner, userId: other.owner.id, organizationId: other.organizationId };
+    const stranger: MemberActor = {
+      ...owner,
+      userId: other.owner.id,
+      organizationId: other.organizationId,
+    };
     await expect(webhooks.get(stranger, webhook.id)).rejects.toBeInstanceOf(NotFoundException);
     await webhooks.remove(key, webhook.id);
   });
 
   it('FR-08-040: up to 10 per organization', async () => {
     const tenant = await createTenant(db, 'Límite');
-    const boss: MemberActor = { ...owner, userId: tenant.owner.id, organizationId: tenant.organizationId };
-    for (let i = 0; i < 10; i++) await webhooks.create(boss, { url: `https://hooks.example.com/${i}` });
-    await expect(webhooks.create(boss, { url: 'https://hooks.example.com/11' })).rejects.toMatchObject({
+    const boss: MemberActor = {
+      ...owner,
+      userId: tenant.owner.id,
+      organizationId: tenant.organizationId,
+    };
+    for (let i = 0; i < 10; i++)
+      await webhooks.create(boss, { url: `https://hooks.example.com/${i}` });
+    await expect(
+      webhooks.create(boss, { url: 'https://hooks.example.com/11' }),
+    ).rejects.toMatchObject({
       reason: 'webhookLimit',
     });
   });
@@ -191,7 +233,10 @@ describe('Webhook subscriptions (FR-08-040, FR-08-041)', () => {
 describe('Webhook delivery (FR-08-042 to FR-08-046)', () => {
   it('FR-08-043: a new envelope queues envelope.created for matching subscriptions and modes only', async () => {
     const all = await webhooks.create(owner, { url: 'https://hooks.example.com/all' });
-    const liveOnly = await webhooks.create(owner, { url: 'https://hooks.example.com/live', modes: ['live'] });
+    const liveOnly = await webhooks.create(owner, {
+      url: 'https://hooks.example.com/live',
+      modes: ['live'],
+    });
     const signedOnly = await webhooks.create(owner, {
       url: 'https://hooks.example.com/signed',
       events: ['recipient.signed'],
@@ -199,9 +244,9 @@ describe('Webhook delivery (FR-08-042 to FR-08-046)', () => {
     const testEnvelope = await newEnvelope(org, false);
     await newEnvelope(other);
 
-    expect((await deliveriesOf(all.webhook.id)).map((d) => [d.type, d.envelopeId, d.livemode])).toEqual([
-      ['envelope.created', testEnvelope, false],
-    ]);
+    expect(
+      (await deliveriesOf(all.webhook.id)).map((d) => [d.type, d.envelopeId, d.livemode]),
+    ).toEqual([['envelope.created', testEnvelope, false]]);
     expect(await deliveriesOf(liveOnly.webhook.id)).toEqual([]);
     expect(await deliveriesOf(signedOnly.webhook.id)).toEqual([]);
     for (const w of [all, liveOnly, signedOnly]) await webhooks.remove(owner, w.webhook.id);
@@ -218,7 +263,12 @@ describe('Webhook delivery (FR-08-042 to FR-08-046)', () => {
         organizationId: org.organizationId,
         envelopeId,
         type: 'recipient.signed',
-        actor: { kind: 'signer', recipientId: RECIPIENT_ID, name: 'Firmante', email: 'f@ejemplo.com' },
+        actor: {
+          kind: 'signer',
+          recipientId: RECIPIENT_ID,
+          name: 'Firmante',
+          email: 'f@ejemplo.com',
+        },
       });
       await audit.record(tx, {
         organizationId: org.organizationId,
@@ -231,7 +281,9 @@ describe('Webhook delivery (FR-08-042 to FR-08-046)', () => {
     const run = await sender.runDue();
     expect(run.delivered).toBeGreaterThanOrEqual(2);
     const mine = http.sent.filter((s) => s.url === 'https://hooks.example.com/done');
-    const bodies = mine.map((s) => new Webhook(secret).verify(s.body, s.headers) as Record<string, unknown>);
+    const bodies = mine.map(
+      (s) => new Webhook(secret).verify(s.body, s.headers) as Record<string, unknown>,
+    );
     expect(bodies.map((b) => b['type'])).toEqual(['recipient.signed', 'envelope.completed']);
     expect(bodies[0]).toMatchObject({
       livemode: true,
@@ -240,7 +292,10 @@ describe('Webhook delivery (FR-08-042 to FR-08-046)', () => {
     expect(bodies[1]['data']).not.toHaveProperty('recipient');
     expect(mine[1].headers['webhook-id']).toBe(bodies[1]['id']);
 
-    const [sub] = await db.select().from(webhookSubscriptions).where(eq(webhookSubscriptions.id, webhook.id));
+    const [sub] = await db
+      .select()
+      .from(webhookSubscriptions)
+      .where(eq(webhookSubscriptions.id, webhook.id));
     expect(sub.lastSuccessAt).not.toBeNull();
     expect((await deliveriesOf(webhook.id)).every((d) => d.status === 'delivered')).toBe(true);
     await webhooks.remove(owner, webhook.id);
@@ -255,7 +310,9 @@ describe('Webhook delivery (FR-08-042 to FR-08-046)', () => {
     expect(await sender.runDue(start)).toMatchObject({ failed: 1 });
     let [delivery] = await deliveriesOf(webhook.id);
     expect(delivery).toMatchObject({ status: 'pending', attempts: 1, lastStatus: 500 });
-    expect((delivery.nextAttemptAt?.getTime() ?? 0) - start.getTime()).toBeGreaterThanOrEqual(59_000);
+    expect((delivery.nextAttemptAt?.getTime() ?? 0) - start.getTime()).toBeGreaterThanOrEqual(
+      59_000,
+    );
     const firstId = http.sent[0].headers['webhook-id'];
 
     // Not due yet: nothing is sent.
@@ -277,13 +334,21 @@ describe('Webhook delivery (FR-08-042 to FR-08-046)', () => {
     http.answers = [500];
     await sender.runDue(new Date(start.getTime() + 600_000));
 
-    const [sub] = await db.select().from(webhookSubscriptions).where(eq(webhookSubscriptions.id, webhook.id));
+    const [sub] = await db
+      .select()
+      .from(webhookSubscriptions)
+      .where(eq(webhookSubscriptions.id, webhook.id));
     expect(sub.status).toBe('disabled');
     expect((await deliveriesOf(webhook.id)).every((d) => d.status === 'failed')).toBe(true);
     const bell = await db
       .select()
       .from(inAppNotifications)
-      .where(and(eq(inAppNotifications.userId, org.owner.id), eq(inAppNotifications.kind, 'webhook_disabled')));
+      .where(
+        and(
+          eq(inAppNotifications.userId, org.owner.id),
+          eq(inAppNotifications.kind, 'webhook_disabled'),
+        ),
+      );
     expect(bell).toHaveLength(1);
     expect(bell[0].params).toEqual({ subject: 'https://hooks.example.com/down' });
     expect(emails).toEqual([{ to: org.owner.email, subject: expect.stringContaining('webhook') }]);
@@ -292,7 +357,10 @@ describe('Webhook delivery (FR-08-042 to FR-08-046)', () => {
     http.sent = [];
     http.answers = [];
     await webhooks.update(owner, webhook.id, { status: 'active' });
-    expect(await sender.runDue(new Date(start.getTime() + 120_000))).toEqual({ delivered: 0, failed: 0 });
+    expect(await sender.runDue(new Date(start.getTime() + 120_000))).toEqual({
+      delivered: 0,
+      failed: 0,
+    });
     const replayed = await webhooks.replay(owner, webhook.id, delivery.id);
     expect(replayed.eventId).toBe(delivery.eventId);
     await sender.runDue();
@@ -304,7 +372,9 @@ describe('Webhook delivery (FR-08-042 to FR-08-046)', () => {
   });
 
   it('FR-08-041: after a rotation both secrets verify for 24 hours; ping reaches a disabled webhook', async () => {
-    const { webhook, secret: oldSecret } = await webhooks.create(owner, { url: 'https://hooks.example.com/rot' });
+    const { webhook, secret: oldSecret } = await webhooks.create(owner, {
+      url: 'https://hooks.example.com/rot',
+    });
     const { secret: newSecret } = await webhooks.rotateSecret(owner, webhook.id);
     await webhooks.update(owner, webhook.id, { status: 'disabled' });
     await webhooks.sendTest(owner, webhook.id);

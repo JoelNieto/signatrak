@@ -256,6 +256,8 @@ describe('deleteOldTestEnvelopes (BR-08-06)', () => {
       .update(envelopes)
       .set({ createdAt: new Date(Date.now() - 400 * DAY) })
       .where(eq(envelopes.id, live.envelope.id));
-    await expect(db.delete(auditEvents).where(eq(auditEvents.envelopeId, live.envelope.id))).rejects.toThrow();
+    await expect(
+      db.delete(auditEvents).where(eq(auditEvents.envelopeId, live.envelope.id)),
+    ).rejects.toThrow();
   });
 });

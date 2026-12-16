@@ -41,20 +41,20 @@ curl -X POST "$SIGNATRAK_URL/v1/webhooks/$WEBHOOK_ID/test" \
 
 ## Eventos
 
-| Evento                    | Cuándo llega                                              |
-| ------------------------- | --------------------------------------------------------- |
-| `envelope.created`        | Se creó un borrador, en la app o por la API               |
-| `envelope.sent`           | Se envió el sobre                                         |
+| Evento                    | Cuándo llega                                               |
+| ------------------------- | ---------------------------------------------------------- |
+| `envelope.created`        | Se creó un borrador, en la app o por la API                |
+| `envelope.sent`           | Se envió el sobre                                          |
 | `recipient.notified`      | Le tocó el turno a un destinatario y le enviamos el correo |
-| `recipient.corrected`     | El remitente corrigió el nombre o el correo de alguien    |
-| `recipient.viewed`        | Un destinatario abrió el sobre por primera vez            |
-| `recipient.signed`        | Un firmante terminó                                       |
-| `recipient.declined`      | Un firmante rechazó el sobre                              |
-| `recipient.email_bounced` | Rebotó el correo de firma de un destinatario              |
-| `envelope.completed`      | Todos firmaron y el PDF sellado ya se puede descargar     |
-| `envelope.voided`         | El remitente anuló el sobre                               |
-| `envelope.expired`        | El sobre venció sin completarse                           |
-| `ping`                    | Lo pediste con **Enviar prueba**                          |
+| `recipient.corrected`     | El remitente corrigió el nombre o el correo de alguien     |
+| `recipient.viewed`        | Un destinatario abrió el sobre por primera vez             |
+| `recipient.signed`        | Un firmante terminó                                        |
+| `recipient.declined`      | Un firmante rechazó el sobre                               |
+| `recipient.email_bounced` | Rebotó el correo de firma de un destinatario               |
+| `envelope.completed`      | Todos firmaron y el PDF sellado ya se puede descargar      |
+| `envelope.voided`         | El remitente anuló el sobre                                |
+| `envelope.expired`        | El sobre venció sin completarse                            |
+| `ping`                    | Lo pediste con **Enviar prueba**                           |
 
 `envelope.completed` llega después del sellado, así que puedes descargar el PDF sellado en cuanto lo recibes.
 
@@ -78,7 +78,12 @@ Y este cuerpo:
   "createdAt": "2026-12-16T15:20:00.000Z",
   "livemode": false,
   "data": {
-    "envelope": { "object": "envelope", "id": "5b0c…", "status": "sent", "metadata": { "employeeId": "E-1042" } },
+    "envelope": {
+      "object": "envelope",
+      "id": "5b0c…",
+      "status": "sent",
+      "metadata": { "employeeId": "E-1042" }
+    },
     "recipient": { "object": "recipient", "id": "a91e…", "name": "Luis Gómez", "status": "signed" }
   }
 }

@@ -122,7 +122,10 @@ export class PublicWebhooksController {
 
   @Delete(':id')
   @HttpCode(204)
-  @ApiOperation({ summary: 'Eliminar un webhook', description: 'Borra también su historial de entregas y las pendientes.' })
+  @ApiOperation({
+    summary: 'Eliminar un webhook',
+    description: 'Borra también su historial de entregas y las pendientes.',
+  })
   @ApiNoContentResponse()
   @ApiNotFoundResponse(NOT_FOUND)
   async remove(

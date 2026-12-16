@@ -1,12 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  ArrayMaxSize,
-  IsArray,
-  IsIn,
-  IsOptional,
-  IsString,
-  MaxLength,
-} from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import type { WebhookDeliveryRow } from '@signatrak/server/db';
 import type { WebhookView } from '@signatrak/server/integrations';
 import {
@@ -158,7 +151,12 @@ export class WebhookDeliveryDto {
   @ApiProperty() livemode!: boolean;
   @ApiProperty({ enum: ['pending', 'delivered', 'failed', 'canceled'] }) status!: string;
   @ApiProperty({ example: 1 }) attempts!: number;
-  @ApiProperty({ type: Number, nullable: true, example: 200, description: 'Código HTTP de la última respuesta' })
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 200,
+    description: 'Código HTTP de la última respuesta',
+  })
   lastStatus!: number | null;
   @ApiProperty({ type: String, nullable: true }) lastError!: string | null;
   @ApiProperty({ type: Number, nullable: true, example: 184 }) lastDurationMs!: number | null;

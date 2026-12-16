@@ -54,11 +54,7 @@ type View =
             <p class="text-body text-danger" role="alert">{{ 'docs.loadFailed' | t }}</p>
           }
           @case ('ready') {
-            <article
-              class="st-prose max-w-3xl"
-              [innerHTML]="html()"
-              data-guide
-            ></article>
+            <article class="st-prose max-w-3xl" [innerHTML]="html()" data-guide></article>
           }
         }
         <div class="mt-10 md:hidden"><st-docs-nav /></div>

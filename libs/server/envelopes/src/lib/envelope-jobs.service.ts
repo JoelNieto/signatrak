@@ -272,22 +272,37 @@ export class EnvelopeJobsService {
         const [row] = await tx
           .select({ id: envelopes.id, organizationId: envelopes.organizationId })
           .from(envelopes)
-          .where(and(eq(envelopes.id, id), eq(envelopes.livemode, false), lt(envelopes.createdAt, cutoff)))
+          .where(
+            and(
+              eq(envelopes.id, id),
+              eq(envelopes.livemode, false),
+              lt(envelopes.createdAt, cutoff),
+            ),
+          )
           .for('update', { skipLocked: true });
         if (!row) return null;
         const org = row.organizationId;
         const docs = await tx
-          .select({ id: documents.id, storageKey: documents.storageKey, pageCount: documents.pageCount })
+          .select({
+            id: documents.id,
+            storageKey: documents.storageKey,
+            pageCount: documents.pageCount,
+          })
           .from(documents)
           .where(eq(documents.envelopeId, id));
         const signatures = await tx
           .select({ id: adoptedSignatures.id })
           .from(adoptedSignatures)
           .where(eq(adoptedSignatures.envelopeId, id));
-        const people = tx.select({ id: recipients.id }).from(recipients).where(eq(recipients.envelopeId, id));
+        const people = tx
+          .select({ id: recipients.id })
+          .from(recipients)
+          .where(eq(recipients.envelopeId, id));
         await tx
           .delete(notifications)
-          .where(sql`${notifications.envelopeId} = ${id} or ${notifications.recipientId} in (${people})`);
+          .where(
+            sql`${notifications.envelopeId} = ${id} or ${notifications.recipientId} in (${people})`,
+          );
         await tx.delete(sealingJobs).where(eq(sealingJobs.envelopeId, id));
         await tx.delete(completedArtifacts).where(eq(completedArtifacts.envelopeId, id));
         await tx.delete(auditEvents).where(eq(auditEvents.envelopeId, id));

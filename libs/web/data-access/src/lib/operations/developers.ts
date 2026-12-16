@@ -214,7 +214,8 @@ export class DevelopersAdmin {
   }
 
   async deliveries(webhookId: string, cursor: string | null = null) {
-    return (await this.gql.request(WebhookDeliveriesQuery, { webhookId, cursor })).webhookDeliveries;
+    return (await this.gql.request(WebhookDeliveriesQuery, { webhookId, cursor }))
+      .webhookDeliveries;
   }
 
   /** FR-08-041: the only time the secret comes back. */

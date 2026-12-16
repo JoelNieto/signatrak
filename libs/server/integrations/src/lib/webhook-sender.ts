@@ -67,7 +67,9 @@ export class WebhookSender {
     const before = new Date(now.getTime() - WEBHOOK_DELIVERY_RETENTION_DAYS * 86_400_000);
     const rows = await this.db
       .delete(webhookDeliveries)
-      .where(and(lt(webhookDeliveries.createdAt, before), sql`${webhookDeliveries.status} <> 'pending'`))
+      .where(
+        and(lt(webhookDeliveries.createdAt, before), sql`${webhookDeliveries.status} <> 'pending'`),
+      )
       .returning({ id: webhookDeliveries.id });
     return rows.length;
   }
@@ -184,9 +186,17 @@ export class WebhookSender {
         .where(eq(webhookSubscriptions.id, sub.id));
       await tx
         .update(webhookDeliveries)
-        .set({ status: 'failed', lastError: 'subscriptionDisabled', nextAttemptAt: null, lockedUntil: null })
+        .set({
+          status: 'failed',
+          lastError: 'subscriptionDisabled',
+          nextAttemptAt: null,
+          lockedUntil: null,
+        })
         .where(
-          and(eq(webhookDeliveries.subscriptionId, sub.id), eq(webhookDeliveries.status, 'pending')),
+          and(
+            eq(webhookDeliveries.subscriptionId, sub.id),
+            eq(webhookDeliveries.status, 'pending'),
+          ),
         );
       await recordIntegrationEvent(tx, {
         organizationId: sub.organizationId,

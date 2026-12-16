@@ -70,7 +70,10 @@ export class AdminNotices {
       })),
     );
     for (const a of admins) {
-      await notifyNotificationsUpdated(tx, { organizationId: notice.organizationId, userId: a.userId });
+      await notifyNotificationsUpdated(tx, {
+        organizationId: notice.organizationId,
+        userId: a.userId,
+      });
     }
     return () => this.sendEmails(notice, admins);
   }
@@ -106,7 +109,9 @@ export class AdminNotices {
       try {
         await this.email.send({ to: admin.email, subject, text: body, html: rendered.html });
       } catch (error) {
-        this.logger.error(`Admin notice ${notice.kind} for ${notice.organizationId} failed: ${String(error)}`);
+        this.logger.error(
+          `Admin notice ${notice.kind} for ${notice.organizationId} failed: ${String(error)}`,
+        );
       }
     }
   }

@@ -150,7 +150,12 @@ export class DevelopersResolver {
     @Args('active') active: boolean,
     @Context() ctx: GqlContext,
   ) {
-    return this.hooks.update(actor, id, { status: active ? 'active' : 'disabled' }, requestInfo(ctx));
+    return this.hooks.update(
+      actor,
+      id,
+      { status: active ? 'active' : 'disabled' },
+      requestInfo(ctx),
+    );
   }
 
   @Mutation(() => Boolean)

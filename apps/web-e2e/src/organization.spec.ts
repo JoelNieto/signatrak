@@ -210,12 +210,14 @@ test('FR-08-040, FR-08-041, FR-08-046: an Admin adds a webhook, sees its secret 
   await page.route('**/graphql', (route) => {
     const body = route.request().postData() ?? '';
     const variables = () => (route.request().postDataJSON() as { variables: unknown }).variables;
-    if (body.includes('query Members')) return route.fulfill({ json: { data: { members: MEMBERS } } });
+    if (body.includes('query Members'))
+      return route.fulfill({ json: { data: { members: MEMBERS } } });
     if (body.includes('query ApiKeys')) return route.fulfill({ json: { data: { apiKeys: [] } } });
     if (body.includes('query IntegrationEvents')) {
       return route.fulfill({ json: { data: { integrationEvents: [] } } });
     }
-    if (body.includes('query Webhooks')) return route.fulfill({ json: { data: { webhooks: hooks } } });
+    if (body.includes('query Webhooks'))
+      return route.fulfill({ json: { data: { webhooks: hooks } } });
     if (body.includes('query WebhookDeliveries')) {
       return route.fulfill({
         json: { data: { webhookDeliveries: { items: [delivery], nextCursor: null } } },
@@ -263,7 +265,9 @@ test('FR-08-040, FR-08-041, FR-08-046: an Admin adds a webhook, sees its secret 
     },
   });
 
-  await expect(page.locator('[data-webhook-url]')).toHaveText('https://rrhh.empresa.com.pa/signatrak');
+  await expect(page.locator('[data-webhook-url]')).toHaveText(
+    'https://rrhh.empresa.com.pa/signatrak',
+  );
   await expect(page.locator('[data-webhook-status]')).toHaveText('Activo');
   await page.locator('[data-webhook-deliveries]').click();
   await expect(page.locator('[data-delivery-status]')).toHaveText('Falló');

@@ -107,7 +107,9 @@ describe('FRD-08 configuration', () => {
   });
 
   it('FR-08-041: the development webhook secrets key is a valid AES-256 key', () => {
-    const key = loadServerEnv({ DATABASE_URL: 'postgres://u:p@localhost:5432/db' }).WEBHOOK_SECRETS_KEY;
+    const key = loadServerEnv({
+      DATABASE_URL: 'postgres://u:p@localhost:5432/db',
+    }).WEBHOOK_SECRETS_KEY;
     expect(Buffer.from(key, 'base64')).toHaveLength(32);
   });
 

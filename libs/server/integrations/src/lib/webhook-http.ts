@@ -90,15 +90,17 @@ export class WebhookHttp {
         pick([{ address: host, family: literal }]);
         return;
       }
-      this.resolve(host).then(pick, (error: NodeJS.ErrnoException) =>
-        callback(error, '', 4),
-      );
+      this.resolve(host).then(pick, (error: NodeJS.ErrnoException) => callback(error, '', 4));
     };
 
     return new Promise<WebhookResponse>((resolve) => {
       const req = request(
         url,
-        { method: 'POST', headers: { ...headers, 'content-length': Buffer.byteLength(body) }, lookup },
+        {
+          method: 'POST',
+          headers: { ...headers, 'content-length': Buffer.byteLength(body) },
+          lookup,
+        },
         (res) => {
           const chunks: Buffer[] = [];
           let size = 0;
@@ -119,7 +121,10 @@ export class WebhookHttp {
       req.setTimeout(timeoutMs, () => req.destroy(new Error('timeout')));
       req.on('error', (error: NodeJS.ErrnoException) => {
         if (error instanceof PrivateAddressError) resolve(done(null, 'privateAddress'));
-        else resolve(done(null, error.message === 'timeout' ? 'timeout' : (error.code ?? 'networkError')));
+        else
+          resolve(
+            done(null, error.message === 'timeout' ? 'timeout' : (error.code ?? 'networkError')),
+          );
       });
       req.end(body);
     });
