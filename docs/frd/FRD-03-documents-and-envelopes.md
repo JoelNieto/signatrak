@@ -32,7 +32,7 @@ This module covers everything a sender does with an envelope, from uploading a P
 
 ## Functional requirements
 
-The sender's flow has four steps, shown as a stepper: **Documentos → Destinatarios → Campos → Revisar y enviar**. The envelope is saved as a draft after every change.
+The sender's flow has four steps, shown as a stepper: **Documentos → Destinatarios → Campos → Revisar y enviar**. When the draft has sender fields, a fifth step, "Datos del sobre", comes before Revisar y enviar (FR-05-060). The envelope is saved as a draft after every change.
 
 ### Upload and documents
 

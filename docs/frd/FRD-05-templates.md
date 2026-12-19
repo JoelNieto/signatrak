@@ -62,8 +62,8 @@ Templates serve the office administrator who sends the same lease, consent form 
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
-| FR-05-030 | "Usar plantilla" asks for the name and email (and phone, for SMS roles) of each role, with the same autocomplete as recipients (FR-03-012). Fixed roles arrive filled in. | Must |
-| FR-05-031 | Confirming creates a draft envelope with a copy of the documents, the fields assigned to the new recipients, the subject, message and settings, and `sourceTemplateId` set. The sender lands on "Revisar y enviar" (FR-03-033). | Must |
+| FR-05-030 | "Usar plantilla" asks for each role in a table like Destinatarios: one row per role with its name and type, then name, email and, for SMS roles, phone, with the same autocomplete as recipients (FR-03-012). Fixed roles arrive filled in. | Must |
+| FR-05-031 | Confirming creates a draft envelope with a copy of the documents, the fields assigned to the new recipients, the subject, message and settings, and `sourceTemplateId` set. The sender lands on "Datos del sobre" when the template has sender fields (FR-05-060), else on "Revisar y enviar" (FR-03-033). | Must |
 | FR-05-032 | The draft is an ordinary envelope: everything stays editable before sending, and later changes to the template never reach it. | Must |
 | FR-05-033 | A role may be left empty in the dialog; its fields are then removed from the draft and the sender sees which ones were dropped. At least one signer is required. | Should |
 | FR-05-034 | "Nuevo sobre" offers "Desde plantilla", which opens the template list in picking mode. | Must |
@@ -87,13 +87,14 @@ Sender fields hold what the sender knows and the signer must not change, such as
 | FR-05-050 | Campos offers "Remitente (al enviar)" in the assignee selector beside the roles. Fields assigned to it are sender fields, of type Texto, Fecha, Número or Lista. Firma, Iniciales, Nombre, Fecha de firma and Casilla cannot be assigned to it; Fecha and Número are for sender fields only (signers get Lista too, FR-03-020). | Must |
 | FR-05-051 | A sender field has a label (required, up to 60 characters), a key, a required flag and an optional default value. Texto has a max length (up to 1,000) and may be multi-line; Número may have a minimum, a maximum and decimals; Lista has 2 to 20 options. | Must |
 | FR-05-052 | The key is a slug of the first label (`fecha-de-inicio`) and keeps its value when the label is renamed, like role keys (FR-05-012). Fields with the same key are one value: placing it on another page shows the value in both places. | Must |
-| FR-05-053 | "Usar plantilla" shows "Datos del sobre" under the roles: one input per key, in document order, holding its default value. The sender may leave them empty; the draft is still created. | Must |
-| FR-05-054 | On a draft, "Revisar y enviar" lists every sender value with its label and pages, editable in place; clicking a sender field in Campos edits the same value. An empty required value is a blocking issue (FR-03-040) with a link to it. | Must |
+| FR-05-053 | "Usar plantilla" asks only for people. Sender values start as their defaults and are filled in the draft's "Datos del sobre" step (FR-05-060). The sender may leave them empty; the draft is still created. | Must |
+| FR-05-054 | On a draft, "Revisar y enviar" lists every sender value with its label and pages, each with a link to it in "Datos del sobre" (FR-05-060); clicking a sender field in Campos edits the same value. An empty required value is a blocking issue (FR-03-040) with a link to it. | Must |
 | FR-05-055 | The envelope editor offers the same assignee, so an envelope made without a template can have sender fields too. | Should |
 | FR-05-056 | In the ceremony (FRD-04) the signer sees sender values as text printed on the page, marked as filled by the sender. They are not fields: the signer cannot select or change them, and they do not count toward "Finalizar firma". | Must |
 | FR-05-057 | Sealing flattens sender values as text at each placement (FR-06-011): Fecha as dd/mm/aaaa, Número with es-PA separators, Lista as the chosen option. | Must |
 | FR-05-058 | "Guardar como plantilla" (FR-05-002) keeps sender fields with their labels, keys and defaults, never the envelope's values. | Should |
 | FR-05-059 | `createEnvelopeFromTemplate` takes `fields: [{key, value}]`, and FRD-08's public endpoint uses the same keys. An unknown key or an invalid value refuses the whole request and names the key. | Must |
+| FR-05-060 | When a draft has sender fields, the envelope editor shows a step "Datos del sobre" between Campos and Revisar y enviar. It is a table like Destinatarios, one row per key in document order: the label (marked when required), the value's input for its type, and the pages it is on. Values are saved as they change, like every step. With no sender fields the step is hidden. | Must |
 
 ## Business rules
 
@@ -120,11 +121,12 @@ Member copy uses tú (XR-01). Keys go under `templates.*` in `es-PA.json`.
 | --- | --- | --- |
 | Plantillas | /plantillas | Tabs Mis plantillas / Compartidas, search, "Nueva plantilla"; per row: name, "Compartida" badge, "Incompleta" badge, roles, owner, last change, times used; actions Usar, Editar, Duplicar, Compartir, Eliminar |
 | Template editor | /plantillas/{id}/editar | The envelope editor's steps (Documentos, Roles, Campos, Mensaje y ajustes) with "Guardar" in place of "Enviar" |
-| Usar plantilla | dialog over the list | One row per role: role name, name, email, phone for SMS roles; "Datos del sobre" with one input per sender field; "Crear borrador" |
+| Usar plantilla | dialog over the list | A table, one row per role: role name, name, email, phone for SMS roles; "Crear borrador" |
 | Nuevo sobre | /sobres | A menu: "Subir documentos" or "Desde plantilla" |
 | Envelope detail | /sobres/{id} | "Creado desde la plantilla {nombre}" (plain text once the template is deleted) and "Guardar como plantilla" |
 | Campos (template and envelope editor) | ?paso=campos | The assignee selector gains "Remitente (al enviar)"; sender fields show their label and key in a neutral colour; placing a key already used says where else it appears |
-| Revisar y enviar | ?paso=revisar | "Datos del sobre": each sender value with its label and pages, editable on a draft; empty required values among the blocking issues |
+| Datos del sobre | ?paso=datos | Only when the draft has sender fields: a table with each value's label, input and pages |
+| Revisar y enviar | ?paso=revisar | "Datos del sobre": each sender value with its label and pages, each linking to it in "Datos del sobre"; empty required values among the blocking issues |
 | Signing ceremony | FRD-04 | Sender values as printed text with a "filled by the sender" hint; not focusable as fields |
 
 | Key | Text |
@@ -143,6 +145,7 @@ Member copy uses tú (XR-01). Keys go under `templates.*` in `es-PA.json`.
 | `templates.senderFields.assignee` | Remitente (al enviar) |
 | `templates.senderFields.title` | Datos del sobre |
 | `templates.senderFields.hint` | Los completas tú al crear el sobre. Los firmantes los ven en el documento, pero no pueden cambiarlos. |
+| `templates.senderFields.column` | Dato |
 | `templates.senderFields.key` | Clave para la API: {clave} |
 | `templates.senderFields.sameKey` | Este dato también está en la página {n}. Se completa una sola vez. |
 | `templates.senderFields.missing` | Completa "{campo}" antes de enviar. |
@@ -198,11 +201,12 @@ The send event (FRD-06) also records each sender value (key, label and value), s
 | AC-05-10 | An envelope with 2 signers and 1 Copia | Ana picks "Guardar como plantilla" | a private template exists with roles Firmante 1, Firmante 2, Copia 1 and the same fields and message |
 | AC-05-11 | Ana is removed from the organization and Carla takes her work | Carla opens Plantillas | Ana's private templates are now Carla's |
 | AC-05-12 | A template with no signer role | Ana tries to use it | "Usar" is disabled with the Incompleta message |
-| AC-05-13 | A template "Contrato laboral" with sender fields Puesto (Texto, on pages 1 and 3), Salario (Número) and Fecha de inicio (Fecha, required) | Ana uses it and types "Asistente contable", 1200 and 15/01/2027 | the draft shows the job title on pages 1 and 3 and all three values under "Datos del sobre" |
+| AC-05-13 | A template "Contrato laboral" with sender fields Puesto (Texto, on pages 1 and 3), Salario (Número) and Fecha de inicio (Fecha, required) | Ana uses it, lands on "Datos del sobre" and types "Asistente contable", 1200 and 15/01/2027 | the draft shows the job title on pages 1 and 3 and all three values under "Datos del sobre" |
 | AC-05-14 | Ana leaves Fecha de inicio empty when using the template | she opens "Revisar y enviar" | sending is blocked with "Completa "Fecha de inicio" antes de enviar." and a link to the value |
 | AC-05-15 | The envelope from AC-05-13, sent to Carlos | Carlos opens it to sign | he sees the three values as text he cannot change, and his progress counts only his own fields |
 | AC-05-16 | Carlos finishes | the envelope is sealed | the PDF shows the values at every placement, the salary as 1,200.00 (es-PA separators), and the send event lists them |
 | AC-05-17 | Ana renamed Puesto to "Cargo" after an API client was built | the client sends `puesto` and `salario: "mil"` | the request is refused naming `salario`; with a valid salary it creates the draft and fills Cargo |
+| AC-05-18 | A draft made without a template, with no sender fields | Ana places a Remitente Texto field in Campos | the stepper goes from 4 to 5 steps, with "Datos del sobre" before "Revisar y enviar"; removing the field hides it again |
 
 ## Decisions
 
@@ -228,6 +232,7 @@ Six decisions, each with the main alternative; Joel approved all six on 2026-12-
 - [x] **Types:** Texto, Fecha, Número and Lista. Alternative: Casilla and images too.
 - [x] **One value per key:** the same key placed twice is filled once. Alternative: every placement is filled separately.
 - [x] **Audit:** the send event records each value. Alternative: only the sealed PDF shows them.
+- [x] **Where the sender fills values (2026-12-19):** a "Datos del sobre" step in the envelope editor, shared by envelopes made with or without a template. Alternative: inputs in "Usar plantilla", which crowded the dialog and left envelopes made without a template only Revisar to fill them in.
 
 ### Open questions
 

@@ -17,10 +17,10 @@ import {
   TemplateCommands,
   TemplateQueries,
 } from '@signatrak/web/data-access';
-import { ButtonDirective, DialogComponent, InputDirective, TranslatePipe } from '@signatrak/web/ui';
+import { ButtonDirective, DialogComponent, TranslatePipe } from '@signatrak/web/ui';
 import { translate } from '@signatrak/shared/i18n';
 import type { DroppedRolesState, TemplateRole } from './template-model';
-import { SenderValueField, senderKeysInOrder } from '../editor/sender-value';
+import { TABLE_ADD_CELL } from '../editor/table-cells';
 
 interface Fill {
   key: string;
@@ -29,13 +29,16 @@ interface Fill {
   phone: string;
 }
 
-/** "Usar plantilla" (FR-05-030, FR-05-031): one row per role, then a draft on Revisar y enviar. */
+/**
+ * "Usar plantilla" (FR-05-030, FR-05-031): a table with one row per role, then a draft.
+ * Sender values are filled in the draft's "Datos del sobre" step (FR-05-053, FR-05-060).
+ */
 @Component({
   selector: 'st-use-template-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonDirective, DialogComponent, InputDirective, SenderValueField, TranslatePipe],
+  imports: [ButtonDirective, DialogComponent, TranslatePipe],
   template: `
-    <st-dialog [open]="true" [heading]="heading()" (closed)="closed.emit()">
+    <st-dialog size="wide" [open]="true" [heading]="heading()" (closed)="closed.emit()">
       @if (detail.isPending()) {
         <p class="text-ink-muted" role="status">{{ 'templates.editor.loading' | t }}</p>
       } @else if (detail.isError()) {
@@ -43,76 +46,75 @@ interface Fill {
       } @else {
         <form class="flex flex-col gap-4" (submit)="submit($event)">
           <p class="text-body-sm text-ink-muted">{{ 'templates.use.help' | t }}</p>
-          @for (role of roles(); track role.id; let i = $index) {
-            <fieldset class="flex flex-col gap-2 rounded-md border border-line p-3" data-role-row>
-              <legend class="px-1 text-label">
-                {{ role.name }}
-                <span class="text-ink-muted"
-                  >·
-                  {{
-                    (role.type === 'signer' ? 'recipient.type.signer' : 'recipient.type.cc') | t
-                  }}</span
-                >
-              </legend>
-              <div class="grid gap-2 sm:grid-cols-2">
-                <label class="flex flex-col gap-1">
-                  <span class="text-label">{{ 'recipients.name' | t }}</span>
-                  <input
-                    stInput
-                    autocomplete="off"
-                    [value]="fills()[i].name"
-                    (input)="set(i, 'name', $event)"
-                  />
-                </label>
-                <label class="flex flex-col gap-1">
-                  <span class="text-label">{{ 'recipients.email' | t }}</span>
-                  <input
-                    stInput
-                    type="email"
-                    autocomplete="off"
-                    [value]="fills()[i].email"
-                    (input)="set(i, 'email', $event)"
-                  />
-                </label>
-                <!-- FR-05-030: phone only for roles that verify by SMS. -->
-                @if (
-                  role.type === 'signer' && role.verificationMethod === 'sms' && smsAvailable()
-                ) {
-                  <label class="flex flex-col gap-1">
-                    <span class="text-label">{{ 'recipients.phone' | t }}</span>
-                    <input
-                      stInput
-                      type="tel"
-                      [value]="fills()[i].phone"
-                      (input)="set(i, 'phone', $event)"
-                    />
-                  </label>
+          <!-- FR-05-030: one row per role, as in Destinatarios; each cell is its own control. -->
+          <div class="overflow-x-auto rounded-lg border border-line">
+            <table class="w-full min-w-[40rem] border-collapse text-body-sm" data-roles-table>
+              <thead class="bg-surface-raised text-left text-label text-ink-muted">
+                <tr>
+                  <th scope="col" class="w-44 px-3 py-2 font-medium">
+                    {{ 'templates.roles.name' | t }}
+                  </th>
+                  <th scope="col" class="px-1 py-2 font-medium">{{ 'recipients.name' | t }}</th>
+                  <th scope="col" class="px-1 py-2 font-medium">{{ 'recipients.email' | t }}</th>
+                  @if (anySms()) {
+                    <th scope="col" class="w-40 px-1 py-2 font-medium">
+                      {{ 'recipients.phone' | t }}
+                    </th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (role of roles(); track role.id; let i = $index) {
+                  <tr class="border-t border-line align-middle" data-role-row>
+                    <th scope="row" class="px-3 py-2 text-left font-normal">
+                      <span class="block font-medium text-ink">{{ role.name }}</span>
+                      <span class="block text-caption text-ink-muted">{{
+                        (role.type === 'signer' ? 'recipient.type.signer' : 'recipient.type.cc') | t
+                      }}</span>
+                      @if (role.fixedEmail) {
+                        <span class="block text-caption text-ink-muted">{{
+                          'templates.use.fixed' | t
+                        }}</span>
+                      }
+                    </th>
+                    <td class="px-1 py-1">
+                      <input
+                        [class]="cell"
+                        autocomplete="off"
+                        [value]="fills()[i].name"
+                        [attr.aria-label]="('recipients.name' | t) + ': ' + role.name"
+                        (input)="set(i, 'name', $event)"
+                      />
+                    </td>
+                    <td class="px-1 py-1">
+                      <input
+                        [class]="cell"
+                        type="email"
+                        autocomplete="off"
+                        [value]="fills()[i].email"
+                        [attr.aria-label]="('recipients.email' | t) + ': ' + role.name"
+                        (input)="set(i, 'email', $event)"
+                      />
+                    </td>
+                    @if (anySms()) {
+                      <td class="px-1 py-1">
+                        <!-- FR-05-030: phone only for roles that verify by SMS. -->
+                        @if (needsPhone(role)) {
+                          <input
+                            [class]="cell"
+                            type="tel"
+                            [value]="fills()[i].phone"
+                            [attr.aria-label]="('recipients.phone' | t) + ': ' + role.name"
+                            (input)="set(i, 'phone', $event)"
+                          />
+                        }
+                      </td>
+                    }
+                  </tr>
                 }
-              </div>
-              @if (role.fixedEmail) {
-                <p class="text-caption text-ink-muted">{{ 'templates.use.fixed' | t }}</p>
-              }
-            </fieldset>
-          }
-          <!-- FR-05-053: the sender's values, in document order, starting from their defaults. -->
-          @if (senderKeys().length > 0) {
-            <fieldset
-              class="flex flex-col gap-3 rounded-md border border-line p-3"
-              data-sender-values
-            >
-              <legend class="px-1 text-label">{{ 'templates.senderFields.title' | t }}</legend>
-              <p class="text-body-sm text-ink-muted">{{ 'templates.senderFields.hint' | t }}</p>
-              @for (k of senderKeys(); track k.key) {
-                <st-sender-value
-                  [rules]="k"
-                  [value]="k.defaultValue"
-                  [inputId]="'usar-' + k.key"
-                  (committed)="setValue(k.key, $event)"
-                  (refused)="markRefused(k.key, $event)"
-                />
-              }
-            </fieldset>
-          }
+              </tbody>
+            </table>
+          </div>
           @if (needsConfirm()) {
             <label class="flex items-center gap-2 text-label">
               <input
@@ -145,10 +147,6 @@ export class UseTemplateDialog {
   readonly closed = output<void>();
 
   protected readonly fills = signal<Fill[]>([]);
-  /** FR-05-053: the value of each sender key; absent means its default. */
-  private readonly values = signal<ReadonlyMap<string, string | null>>(new Map());
-  /** Keys whose input holds something their rules refuse (BR-05-11). */
-  private readonly refused = signal<ReadonlySet<string>>(new Set());
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly needsConfirm = signal(false);
@@ -163,11 +161,14 @@ export class UseTemplateDialog {
   protected readonly roles = computed<readonly TemplateRole[]>(() =>
     [...(this.detail.data()?.template.roles ?? [])].sort((a, b) => a.routingOrder - b.routingOrder),
   );
-  protected readonly senderKeys = computed(() => {
-    const t = this.detail.data()?.template;
-    return t ? senderKeysInOrder(t.senderFields, t.documents) : [];
-  });
+  /** FR-05-031: a template with sender fields opens its draft on "Datos del sobre". */
+  private readonly hasSenderFields = computed(
+    () => (this.detail.data()?.template.senderFields.length ?? 0) > 0,
+  );
   protected readonly smsAvailable = computed(() => !!this.session.member()?.smsAvailable);
+  protected readonly anySms = computed(() => this.roles().some((r) => this.needsPhone(r)));
+  /** Bordered, like Destinatarios' add row: every cell here is to be filled in. */
+  protected readonly cell = TABLE_ADD_CELL;
   protected readonly heading = computed(() =>
     translate('templates.use.title', { nombre: this.detail.data()?.template.name ?? '' }),
   );
@@ -190,31 +191,17 @@ export class UseTemplateDialog {
     });
   }
 
+  protected needsPhone(role: TemplateRole): boolean {
+    return role.type === 'signer' && role.verificationMethod === 'sms' && this.smsAvailable();
+  }
+
   protected set(index: number, prop: 'name' | 'email' | 'phone', event: Event): void {
     const value = (event.target as HTMLInputElement).value;
     this.fills.update((list) => list.map((f, i) => (i === index ? { ...f, [prop]: value } : f)));
   }
 
-  protected setValue(key: string, value: string | null): void {
-    this.values.update((m) => new Map(m).set(key, value));
-  }
-
-  protected markRefused(key: string, refused: boolean): void {
-    this.refused.update((set) => {
-      const next = new Set(set);
-      if (refused) next.add(key);
-      else next.delete(key);
-      return next;
-    });
-  }
-
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
-    const refused = this.senderKeys().find((k) => this.refused().has(k.key));
-    if (refused) {
-      this.error.set(translate('error.invalidFieldValue', { key: refused.label }));
-      return;
-    }
     this.saving.set(true);
     this.error.set(null);
     try {
@@ -226,13 +213,13 @@ export class UseTemplateDialog {
           phone: f.phone || null,
         })),
         confirmSignerAndCopy: this.confirmSame(),
-        // Only the values the sender changed; the rest keep their defaults (FR-05-059).
-        fields: [...this.values()].map(([key, value]) => ({ key, value })),
+        // Sender values keep their defaults until "Datos del sobre" (FR-05-053).
+        fields: [],
       });
       const state: DroppedRolesState = { droppedRoles: result.droppedRoles };
-      // FR-05-031: the sender lands on "Revisar y enviar".
+      // FR-05-031: "Datos del sobre" when there are values to fill, else "Revisar y enviar".
       await this.router.navigate(['/sobres', result.envelopeId, 'editar'], {
-        queryParams: { paso: 'revisar' },
+        queryParams: { paso: this.hasSenderFields() ? 'datos' : 'revisar' },
         state,
       });
       this.closed.emit();
