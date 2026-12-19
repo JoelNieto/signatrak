@@ -103,7 +103,7 @@ describe('UseTemplateDialog', () => {
     });
   });
 
-  it('AC-05-07, FR-05-031: fixed people arrive filled in; the draft opens on Revisar y enviar', async () => {
+  it('AC-05-07, FR-05-031: fixed people arrive filled in; with no sender fields the draft opens on Revisar y enviar', async () => {
     request.mockImplementation(async (_doc: unknown, vars: Record<string, unknown>) =>
       'input' in vars ? { useTemplate: { envelopeId: 'e9', droppedRoles: [] } } : detail,
     );
@@ -127,7 +127,10 @@ describe('UseTemplateDialog', () => {
     el.querySelector('form')?.dispatchEvent(new Event('submit'));
 
     await vi.waitFor(() =>
-      expect(navigate).toHaveBeenCalledWith(['/sobres', 'e9', 'editar'], expect.anything()),
+      expect(navigate).toHaveBeenCalledWith(['/sobres', 'e9', 'editar'], {
+        queryParams: { paso: 'revisar' },
+        state: { droppedRoles: [] },
+      }),
     );
     expect(request).toHaveBeenCalledWith(
       expect.anything(),
@@ -150,7 +153,7 @@ describe('UseTemplateDialog', () => {
     );
   });
 
-  it('AC-05-13 / FR-05-053: "Datos del sobre" lists each key once, in document order, from its default', async () => {
+  it('FR-05-053, FR-05-031: asks only for people, and a template with sender fields opens on Datos del sobre', async () => {
     request.mockImplementation(async (_doc: unknown, vars: Record<string, unknown>) =>
       'input' in vars ? { useTemplate: { envelopeId: 'e9', droppedRoles: [] } } : contract,
     );
@@ -161,42 +164,26 @@ describe('UseTemplateDialog', () => {
     const el = fixture.nativeElement as HTMLElement;
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('[data-sender-values]')).not.toBeNull();
+      expect(el.querySelectorAll('[data-role-row]').length).toBe(1);
     });
-    const section = el.querySelector('[data-sender-values]') as HTMLElement;
-    const labels = [...section.querySelectorAll('label')].map((l) => l.textContent?.trim());
-    expect(labels).toEqual(['Puesto *', 'Salario', 'Fecha de inicio *']);
-    const salario = section.querySelector<HTMLInputElement>('#usar-salario');
-    expect(salario?.value).toBe('900.00');
+    // FR-05-030: a table, one row per role; no sender values here.
+    expect(el.querySelector('[data-roles-table]')).not.toBeNull();
+    expect(el.querySelectorAll('input').length).toBe(2);
+    expect(el.textContent).not.toContain('Puesto');
 
-    const fill = (id: string, value: string) => {
-      const input = section.querySelector<HTMLInputElement>(`#${id}`) as HTMLInputElement;
-      input.value = value;
-      input.dispatchEvent(new Event('change'));
-    };
-    // BR-05-11: refused in the dialog before it reaches the server.
-    fill('usar-salario', 'mil');
-    fixture.detectChanges();
-    expect(section.textContent).toContain('Escribe un número');
+    const [name, email] = [...el.querySelectorAll('input')];
+    name.value = 'Carlos Pérez';
+    name.dispatchEvent(new Event('input'));
+    email.value = 'carlos@correo.pa';
+    email.dispatchEvent(new Event('input'));
     el.querySelector('form')?.dispatchEvent(new Event('submit'));
-    fixture.detectChanges();
-    expect(el.textContent).toContain('Revisa el valor de «Salario».');
-    expect(request).toHaveBeenCalledTimes(1);
 
-    fill('usar-puesto', 'Asistente contable');
-    fill('usar-salario', '1200');
-    fixture.detectChanges();
-    expect(salario?.value).toBe('1200.00');
-    el.querySelector('form')?.dispatchEvent(new Event('submit'));
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
-    // Fecha de inicio is left empty: the draft is still created (FR-05-053).
-    expect(request.mock.calls[1][1]).toMatchObject({
-      input: {
-        fields: [
-          { key: 'puesto', value: 'Asistente contable' },
-          { key: 'salario', value: '1200.00' },
-        ],
-      },
-    });
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(['/sobres', 'e9', 'editar'], {
+        queryParams: { paso: 'datos' },
+        state: { droppedRoles: [] },
+      }),
+    );
+    expect(request.mock.calls[1][1]).toMatchObject({ input: { fields: [] } });
   });
 });

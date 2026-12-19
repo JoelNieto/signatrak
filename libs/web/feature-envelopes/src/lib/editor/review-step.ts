@@ -20,13 +20,13 @@ import {
   signerTone,
   TranslatePipe,
 } from '@signatrak/web/ui';
-import { LIMITS } from '@signatrak/shared/domain';
+import { formatSenderValue, LIMITS, type SenderFieldType } from '@signatrak/shared/domain';
 import { translate, type MessageKey, type MessageParams } from '@signatrak/shared/i18n';
 import type { Step, Workspace } from './workspace';
 import { flattenPages } from './page-navigation';
 import { PageNavigator } from './page-navigator';
 import { SENDER } from './field-editor-state';
-import { pageList, SenderValueField, senderKeysInOrder, senderValueInputId } from './sender-value';
+import { pageList, senderKeysInOrder } from './sender-value';
 
 /** Which step fixes each send issue (FR-03-040: "links to fix them"). */
 const ISSUE_STEP: Record<string, Step> = {
@@ -40,8 +40,8 @@ const ISSUE_STEP: Record<string, Step> = {
   missingSignature: 'campos',
   invalidExpiry: 'revisar',
   messageTooLong: 'revisar',
-  // FR-05-054: sender values are filled in Revisar y enviar.
-  senderFieldMissing: 'revisar',
+  // FR-05-060: sender values are filled in Datos del sobre.
+  senderFieldMissing: 'datos',
 };
 
 /** Where a link from the review goes: a step, and in Campos a page and a signer. */
@@ -51,20 +51,15 @@ export interface ReviewLink {
   /** A page number, or "ultima" for the envelope's last page. */
   pagina?: string;
   firmante?: string;
+  /** In Datos del sobre, the sender value to focus. */
+  dato?: string;
 }
 
 /** Paso 4 — Revisar y enviar (FR-03-030..033, FR-03-040..042). */
 @Component({
   selector: 'st-review-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    ButtonDirective,
-    IconComponent,
-    InputDirective,
-    PageNavigator,
-    SenderValueField,
-    TranslatePipe,
-  ],
+  imports: [ButtonDirective, IconComponent, InputDirective, PageNavigator, TranslatePipe],
   template: `
     <!-- FR-03-033: message and settings on the left, the summary and send on the right. -->
     <div class="grid gap-8 lg:grid-cols-3">
@@ -104,32 +99,58 @@ export interface ReviewLink {
             />
           </section>
         }
-        <!-- FR-05-054: every sender value with its label and pages, editable on the draft. -->
+        <!-- FR-05-054: every sender value with its label and pages; edited in Datos del sobre. -->
         @if (senderKeys().length > 0) {
           <section
             class="flex flex-col gap-4 rounded-lg border border-line p-6"
             data-review-sender-values
           >
-            <div class="flex flex-col gap-1">
-              <h2 class="text-heading-md">{{ 'templates.senderFields.title' | t }}</h2>
-              <p class="text-body-sm text-ink-muted">{{ 'templates.senderFields.hint' | t }}</p>
+            <h2 class="text-heading-md">{{ 'templates.senderFields.title' | t }}</h2>
+            <div class="overflow-x-auto rounded-lg border border-line">
+              <table class="w-full border-collapse text-body-sm">
+                <thead class="bg-surface-raised text-left text-label text-ink-muted">
+                  <tr>
+                    <th scope="col" class="px-3 py-2 font-medium">
+                      {{ 'templates.senderFields.column' | t }}
+                    </th>
+                    <th scope="col" class="px-3 py-2 font-medium">
+                      {{ 'fields.sender.value' | t }}
+                    </th>
+                    <th scope="col" class="px-3 py-2 font-medium">{{ 'fields.pages' | t }}</th>
+                    <th scope="col" class="w-12 px-1 py-2">
+                      <span class="sr-only">{{ 'recipients.actions' | t }}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (k of senderKeys(); track k.key) {
+                    <tr class="border-t border-line" [attr.data-review-value]="k.key">
+                      <th scope="row" class="px-3 py-2 text-left font-medium text-ink">
+                        {{ k.label }}
+                      </th>
+                      <td class="px-3 py-2 break-words whitespace-pre-line text-ink">
+                        {{ shown(k) }}
+                      </td>
+                      <td class="px-3 py-2 text-ink-muted tabular-nums">
+                        {{ pageList(k.pages) }}
+                      </td>
+                      <td class="px-1 py-1 text-right">
+                        <button
+                          type="button"
+                          class="inline-grid size-10 place-items-center rounded-sm text-ink-muted hover:bg-surface-sunken hover:text-ink focus-ring"
+                          [attr.aria-label]="('action.edit' | t) + ': ' + k.label"
+                          [title]="'action.edit' | t"
+                          [attr.data-edit-value]="k.key"
+                          (click)="goTo.emit({ step: 'datos', dato: k.key })"
+                        >
+                          <st-icon name="pen" [size]="16" />
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
             </div>
-            <div class="grid gap-4 sm:grid-cols-2">
-              @for (k of senderKeys(); track k.key) {
-                <div class="flex flex-col gap-1" [class.sm:col-span-2]="k.multiline">
-                  <st-sender-value
-                    [rules]="k"
-                    [value]="k.value"
-                    [inputId]="valueInputId(k.key)"
-                    (committed)="setValue(k.key, $event)"
-                  />
-                  <span class="text-caption text-ink-muted">{{ pagesText(k.pages) }}</span>
-                </div>
-              }
-            </div>
-            @if (senderError()) {
-              <p class="text-body-sm text-danger" role="alert">{{ senderError() }}</p>
-            }
           </section>
         }
 
@@ -230,18 +251,6 @@ export interface ReviewLink {
                     >
                       {{ 'review.fix' | t }}
                     </button>
-                  } @else if (issue.code === 'senderFieldMissing' && issue.key) {
-                    <!-- AC-05-14: the link goes to the value, on this same step. -->
-                    <button
-                      stButton
-                      variant="quiet"
-                      size="sm"
-                      type="button"
-                      [attr.data-fix-value]="issue.key"
-                      (click)="focusValue(issue.key)"
-                    >
-                      {{ 'review.fix' | t }}
-                    </button>
                   }
                 </li>
               }
@@ -339,7 +348,6 @@ export class ReviewStep {
   protected readonly messageLength = signal<number | null>(null);
   protected readonly sending = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly senderError = signal<string | null>(null);
 
   private readonly commands = inject(EnvelopeCommands);
   private readonly router = inject(Router);
@@ -371,7 +379,17 @@ export class ReviewStep {
     ...this.envelope().fields,
     ...this.envelope().senderFields.map((f) => ({ ...f, recipientId: SENDER })),
   ]);
-  protected readonly valueInputId = senderValueInputId;
+  protected readonly pageList = pageList;
+
+  /** The value as signers will see it on the page (FR-05-057); empty shows a dash. */
+  protected shown(k: { type: string; decimals?: number | null; value?: string | null }): string {
+    return k.value
+      ? formatSenderValue(
+          { type: k.type as SenderFieldType, decimals: k.decimals ?? null },
+          k.value,
+        )
+      : '—';
+  }
 
   /** A thumbnail opens its page in Campos. */
   protected openPage(index: number): void {
@@ -386,31 +404,12 @@ export class ReviewStep {
   protected fix(issue: Workspace['sendIssues'][number], step: Step): void {
     if (issue.code === 'missingSignature' && issue.recipientId) {
       this.goTo.emit({ step, pagina: 'ultima', firmante: issue.recipientId });
+    } else if (issue.code === 'senderFieldMissing' && issue.key) {
+      // AC-05-14: the link goes to the value itself.
+      this.goTo.emit({ step, dato: issue.key });
     } else {
       this.goTo.emit({ step });
     }
-  }
-
-  protected pagesText(pages: readonly number[]): string {
-    return translate(pages.length === 1 ? 'review.senderPages' : 'review.senderPagesMany', {
-      paginas: pageList(pages),
-    });
-  }
-
-  /** FR-05-054: saved on change; every placement of the key takes the value. */
-  protected async setValue(key: string, value: string | null): Promise<void> {
-    this.senderError.set(null);
-    try {
-      await this.commands.setSenderFieldValues(this.envelope().id, [{ key, value }]);
-    } catch (error) {
-      const m = describeError(error);
-      this.senderError.set(translate(m.key, m.params));
-    }
-  }
-
-  protected focusValue(key: string): void {
-    // Focusing scrolls the input into view.
-    document.getElementById(senderValueInputId(key))?.focus();
   }
 
   protected tone(colour: string | null) {
