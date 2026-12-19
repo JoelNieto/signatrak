@@ -30,7 +30,7 @@ import { initials } from './active-organization';
       <st-menu
         [label]="'shell.accountMenu' | t"
         [placement]="
-          variant() === 'bar' ? 'below-end' : variant() === 'compact' ? 'side' : 'above-start'
+          variant() === 'bar' ? 'below-end' : variant() === 'compact' ? 'side-above' : 'above-start'
         "
         [panelClass]="variant() === 'full' ? 'w-full' : 'w-60'"
       >

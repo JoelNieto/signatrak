@@ -28,6 +28,18 @@ class Host {}
 })
 class FixedHost {}
 
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MenuComponent, MenuItemDirective, MenuTriggerDirective],
+  template: `
+    <st-menu label="Cuenta" placement="side-above">
+      <button stMenuTrigger type="button">Abrir</button>
+      <button stMenuItem type="button">Uno</button>
+    </st-menu>
+  `,
+})
+class SideAboveHost {}
+
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 describe('st-menu', () => {
@@ -104,5 +116,16 @@ describe('st-menu', () => {
     fixture.detectChanges();
     expect(panel.style.top).toBe('');
     expect(panel.style.bottom).toBe('54px');
+  });
+
+  it('side-above: opens beside the trigger and grows upwards, so a foot-of-screen trigger stays put', () => {
+    const fixture = TestBed.createComponent(SideAboveHost);
+    fixture.detectChanges();
+    const panel = (fixture.nativeElement as HTMLElement).querySelector(
+      '[role="menu"]',
+    ) as HTMLElement;
+    expect(panel.classList).toContain('left-full');
+    expect(panel.classList).toContain('bottom-0');
+    expect(panel.classList).not.toContain('top-0');
   });
 });

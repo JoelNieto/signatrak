@@ -59,10 +59,13 @@ export class MenuComponent {
   private static next = 0;
   readonly panelId = `st-menu-${MenuComponent.next++}`;
   readonly label = input.required<string>();
-  /** Where the panel opens, relative to the trigger. */
-  readonly placement = input<'below-start' | 'below-end' | 'above-start' | 'above-end' | 'side'>(
-    'below-start',
-  );
+  /**
+   * Where the panel opens, relative to the trigger. `side-above` is for a trigger near
+   * the foot of the screen (the collapsed sidebar's account menu): beside it, growing upwards.
+   */
+  readonly placement = input<
+    'below-start' | 'below-end' | 'above-start' | 'above-end' | 'side' | 'side-above'
+  >('below-start');
   readonly panelClass = input('');
   /** Place the panel against the viewport, to escape a box that clips. */
   readonly fixed = input(false, { transform: booleanAttribute });
@@ -100,6 +103,8 @@ export class MenuComponent {
         return 'absolute right-0 bottom-full mb-1';
       case 'side':
         return 'absolute left-full top-0 ml-2';
+      case 'side-above':
+        return 'absolute left-full bottom-0 ml-2';
       default:
         return 'absolute left-0 top-full mt-1';
     }
