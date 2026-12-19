@@ -124,7 +124,13 @@ interface Gesture {
     <div
       class="hidden overflow-hidden rounded-lg border border-line md:grid md:grid-cols-[16rem_minmax(0,1fr)] lg:grid-cols-[16rem_minmax(0,1fr)_19rem]"
     >
-      <aside class="flex flex-col gap-6 border-r border-line p-6">
+      <!--
+        On desktop the side panes take the page column's height and scroll on their own,
+        so a long list (e.g. many sender values to place again) doesn't stretch the editor.
+      -->
+      <aside
+        class="flex flex-col gap-6 border-r border-line p-6 lg:h-0 lg:min-h-full lg:overflow-y-auto"
+      >
         @if (signers().length === 0) {
           @if (canEditSigners()) {
             <p class="text-body-sm text-ink-muted">{{ 'fields.noSignersHere' | t }}</p>
@@ -511,7 +517,7 @@ interface Gesture {
       </div>
 
       <aside
-        class="flex flex-col gap-5 border-t border-r border-line p-6 md:col-start-1 md:row-start-2 lg:col-start-3 lg:row-start-1 lg:border-t-0 lg:border-r-0 lg:border-l"
+        class="flex flex-col gap-5 border-t border-r border-line p-6 md:col-start-1 md:row-start-2 lg:col-start-3 lg:row-start-1 lg:h-0 lg:min-h-full lg:overflow-y-auto lg:border-t-0 lg:border-r-0 lg:border-l"
         [attr.aria-label]="'fields.selected' | t"
       >
         @if (selected(); as f) {
