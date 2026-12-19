@@ -106,37 +106,37 @@ describe('ReviewStep — Datos del sobre (FR-05-054)', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
 
-  it('lists each value once, with its label and pages, editable in place', async () => {
-    request.mockResolvedValue({ setSenderFieldValues: [] });
+  it('lists each value once, as signers will see it, with its pages and a link to edit it', () => {
     const { fixture, el } = render();
+    const goTo = vi.fn();
+    fixture.componentInstance.goTo.subscribe(goTo);
     const section = el.querySelector('[data-review-sender-values]') as HTMLElement;
-    const labels = [...section.querySelectorAll('label')].map((l) => l.textContent?.trim());
-    expect(labels).toEqual(['Puesto *', 'Salario', 'Fecha de inicio *']);
-    expect(section.textContent).toContain('Páginas 1 y 3');
-    expect(section.querySelector<HTMLInputElement>('#dato-salario')?.value).toBe('1200.00');
-
-    const date = section.querySelector<HTMLInputElement>(
-      '#dato-fecha-de-inicio',
-    ) as HTMLInputElement;
-    date.value = '2027-01-15';
-    date.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    await vi.waitFor(() =>
-      expect(request).toHaveBeenCalledWith(expect.anything(), {
-        envelopeId: 'e1',
-        values: [{ key: 'fecha-de-inicio', value: '2027-01-15' }],
-      }),
+    const rows = [...section.querySelectorAll('[data-review-value]')].map((r) =>
+      [...r.querySelectorAll('th, td')].map((c) => c.textContent?.trim()),
     );
+    expect(rows).toEqual([
+      ['Puesto', 'Asistente contable', '1 y 3', ''],
+      ['Salario', '1,200.00', '1', ''],
+      ['Fecha de inicio', '—', '1', ''],
+    ]);
+    // FR-05-060: values are edited in Datos del sobre, not here.
+    expect(section.querySelector('input, select, textarea')).toBeNull();
+    section.querySelector<HTMLButtonElement>('[data-edit-value="salario"]')?.click();
+    expect(goTo).toHaveBeenCalledWith({ step: 'datos', dato: 'salario' });
   });
 
-  it('AC-05-14: an empty required value blocks sending and links to its input', () => {
-    const { el } = render();
+  it('AC-05-14: an empty required value blocks sending and links to it in Datos del sobre', () => {
+    const { fixture, el } = render();
+    const goTo = vi.fn();
+    fixture.componentInstance.goTo.subscribe(goTo);
     const issues = el.querySelector('[role="alert"]') as HTMLElement;
     expect(issues.textContent).toContain('Completa "Fecha de inicio" antes de enviar.');
     const send = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Enviar'));
     expect(send?.disabled).toBe(true);
 
-    el.querySelector<HTMLButtonElement>('[data-fix-value="fecha-de-inicio"]')?.click();
-    expect(document.activeElement?.id).toBe('dato-fecha-de-inicio');
+    [...issues.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Corregir'))
+      ?.click();
+    expect(goTo).toHaveBeenCalledWith({ step: 'datos', dato: 'fecha-de-inicio' });
   });
 });

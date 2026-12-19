@@ -6,5 +6,6 @@ export type WorkspaceRecipient = Workspace['recipients'][number];
 export type WorkspaceField = Workspace['fields'][number];
 export type WorkspaceSenderField = Workspace['senderFields'][number];
 
-export const STEPS = ['documentos', 'destinatarios', 'campos', 'revisar'] as const;
+/** "datos" shows only when the draft has sender fields (FR-05-060). */
+export const STEPS = ['documentos', 'destinatarios', 'campos', 'datos', 'revisar'] as const;
 export type Step = (typeof STEPS)[number];

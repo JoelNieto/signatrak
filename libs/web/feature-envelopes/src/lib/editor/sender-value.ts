@@ -7,7 +7,8 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { InputDirective } from '@signatrak/web/ui';
+import { INPUT_CLASS } from '@signatrak/web/ui';
+import { TABLE_ADD_CELL } from './table-cells';
 import {
   LIMITS,
   validateSenderValue,
@@ -116,11 +117,10 @@ export const senderValueInputId = (key: string) => `dato-${key}`;
 @Component({
   selector: 'st-sender-value',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputDirective],
   template: `
     @let r = rules();
     <div class="flex flex-col gap-1">
-      <label class="text-label" [for]="inputId()">
+      <label [class]="variant() === 'cell' ? 'sr-only' : 'text-label'" [for]="inputId()">
         {{ label() ?? r.label }}
         @if (r.required) {
           <span class="text-ink-muted" aria-hidden="true">*</span>
@@ -129,7 +129,7 @@ export const senderValueInputId = (key: string) => `dato-${key}`;
       @switch (r.type) {
         @case ('date') {
           <input
-            stInput
+            [class]="control()"
             type="date"
             [id]="inputId()"
             [attr.aria-required]="r.required"
@@ -141,7 +141,7 @@ export const senderValueInputId = (key: string) => `dato-${key}`;
         }
         @case ('number') {
           <input
-            stInput
+            [class]="control()"
             inputmode="decimal"
             autocomplete="off"
             [id]="inputId()"
@@ -155,7 +155,7 @@ export const senderValueInputId = (key: string) => `dato-${key}`;
         }
         @case ('dropdown') {
           <select
-            stInput
+            [class]="control()"
             [id]="inputId()"
             [attr.aria-required]="r.required"
             [attr.aria-invalid]="!!issue()"
@@ -170,7 +170,7 @@ export const senderValueInputId = (key: string) => `dato-${key}`;
         @default {
           @if (r.multiline) {
             <textarea
-              stInput
+              [class]="control('multiline')"
               rows="3"
               [id]="inputId()"
               [attr.aria-required]="r.required"
@@ -183,7 +183,7 @@ export const senderValueInputId = (key: string) => `dato-${key}`;
             ></textarea>
           } @else {
             <input
-              stInput
+              [class]="control()"
               autocomplete="off"
               [id]="inputId()"
               [attr.aria-required]="r.required"
@@ -210,12 +210,21 @@ export class SenderValueField {
   /** Overrides the field's label, e.g. "Valor" in the field editor. */
   readonly label = input<string | null>(null);
   readonly inputId = input<string>(`dato-sin-clave-${nextId++}`);
+  /** `cell` sits in a table row (FR-05-060): 40 px and bordered, its label for screen readers only. */
+  readonly variant = input<'stacked' | 'cell'>('stacked');
   /** A valid value, canonical, or null when cleared. */
   readonly committed = output<string | null>();
   /** True while the input holds something its rules refuse. */
   readonly refused = output<boolean>();
 
   protected readonly maxText = LIMITS.maxSenderTextLength;
+
+  protected control(kind: 'line' | 'multiline' = 'line'): string {
+    if (this.variant() === 'stacked') return INPUT_CLASS;
+    // A table cell is one line tall; a multi-line Texto grows to its rows.
+    const cell = `${TABLE_ADD_CELL} aria-[invalid=true]:border-danger`;
+    return kind === 'multiline' ? `${cell} h-auto min-h-10 py-2` : cell;
+  }
   protected readonly chooseLabel = translate('fields.sender.choose');
   protected readonly draft = signal<string | null>(null);
   private readonly issueCode = signal<SenderValueIssue | null>(null);

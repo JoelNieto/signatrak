@@ -1004,6 +1004,7 @@
   "fields.addRoles": "Agregar roles",
   "templates.senderFields.assignee": "Remitente (al enviar)",
   "templates.senderFields.title": "Datos del sobre",
+  "templates.senderFields.column": "Dato",
   "templates.senderFields.hint": "Los completas tú al crear el sobre. Los firmantes los ven en el documento, pero no pueden cambiarlos.",
   "templates.senderFields.key": "Clave para la API: {clave}",
   "templates.senderFields.sameKey": "Este dato también está en la página {n}. Se completa una sola vez.",

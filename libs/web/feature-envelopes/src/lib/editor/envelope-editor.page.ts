@@ -27,6 +27,7 @@ import { DocumentsStep } from './documents-step';
 import { RecipientsStep } from './recipients-step';
 import { FieldsStep } from './fields-step';
 import { ReviewStep, type ReviewLink } from './review-step';
+import { SenderValuesStep } from './sender-values-step';
 import { EditorBar, type EditorBarStep } from './editor-bar';
 import { SignerPreview, type PreviewField } from './signer-preview';
 import { countLabel } from './step-summary';
@@ -44,15 +45,23 @@ function droppedNotesFrom(state: DroppedRolesState | undefined): string[] {
     );
 }
 
+/** "3 datos": one per key, however many placements it has (FR-05-052). */
+function senderCount(env: { senderFields: readonly { key: string }[] }): string {
+  const n = new Set(env.senderFields.map((f) => f.key)).size;
+  return n === 1 ? translate('fields.sender.countOne') : translate('fields.sender.count', { n });
+}
+
 const STEP_LABELS: Record<Step, MessageKey> = {
   documentos: 'stepper.documents',
   destinatarios: 'stepper.recipients',
   campos: 'stepper.fields',
+  datos: 'templates.senderFields.title',
   revisar: 'stepper.review',
 };
 
 /**
- * Nuevo sobre: Documentos → Destinatarios → Campos → Revisar y enviar (FRD-03).
+ * Nuevo sobre: Documentos → Destinatarios → Campos → Revisar y enviar (FRD-03), with
+ * "Datos del sobre" before Revisar when the draft has sender fields (FR-05-060).
  * Every change is saved to the draft as it happens; the stepper only navigates.
  */
 @Component({
@@ -69,6 +78,7 @@ const STEP_LABELS: Record<Step, MessageKey> = {
     RecipientsStep,
     FieldsStep,
     ReviewStep,
+    SenderValuesStep,
     EditorBar,
     SignerPreview,
   ],
@@ -147,6 +157,14 @@ const STEP_LABELS: Record<Step, MessageKey> = {
                   [canPreview]="true"
                   (preview)="preview.set($event)"
                   (editSigners)="signersOpen.set(true)"
+                />
+              }
+              @case ('datos') {
+                <st-sender-values-step
+                  data-step-panel
+                  class="block"
+                  [envelope]="env"
+                  [focusKey]="dato() ?? null"
                 />
               }
               @case ('revisar') {
@@ -240,6 +258,8 @@ export class EnvelopeEditorPage {
   readonly documento = input<string | undefined>();
   readonly pagina = input<string | undefined>();
   readonly firmante = input<string | undefined>();
+  /** A link into Datos del sobre: the sender value to focus (FR-05-054). */
+  readonly dato = input<string | undefined>();
   protected readonly openAt = computed(() => {
     const pagina = this.pagina();
     if (pagina === 'ultima') return 'last' as const;
@@ -248,11 +268,17 @@ export class EnvelopeEditorPage {
     return documentId && page >= 1 ? { documentId, page } : null;
   });
 
-  protected readonly steps = STEPS;
-  protected readonly current = computed<Step>(() =>
-    (STEPS as readonly string[]).includes(this.paso() ?? '') ? (this.paso() as Step) : 'documentos',
+  /** FR-05-060: "Datos del sobre" only while the draft has sender fields. */
+  protected readonly steps = computed<readonly Step[]>(() =>
+    (this.envelope()?.senderFields.length ?? 0) > 0 ? STEPS : STEPS.filter((s) => s !== 'datos'),
   );
-  protected readonly index = computed(() => STEPS.indexOf(this.current()));
+  protected readonly current = computed<Step>(() => {
+    const paso = this.paso() ?? '';
+    if ((this.steps() as readonly string[]).includes(paso)) return paso as Step;
+    // A link to a hidden "datos" (its last sender field removed) lands on the next step.
+    return paso === 'datos' ? 'revisar' : 'documentos';
+  });
+  protected readonly index = computed(() => this.steps().indexOf(this.current()));
   /** The step menu: each step with what it holds so far. */
   protected readonly stepItems = computed<EditorBarStep[]>(() => {
     const env = this.envelope();
@@ -260,9 +286,10 @@ export class EnvelopeEditorPage {
       documentos: env ? countLabel(env.documents.length, 'editor.summary.documents') : null,
       destinatarios: env ? countLabel(env.recipients.length, 'editor.summary.recipients') : null,
       campos: env ? countLabel(env.fields.length, 'editor.summary.fields') : null,
+      datos: env ? senderCount(env) : null,
       revisar: null,
     };
-    return STEPS.map((id) => ({ id, label: STEP_LABELS[id], summary: summary[id] }));
+    return this.steps().map((id) => ({ id, label: STEP_LABELS[id], summary: summary[id] }));
   });
   /** Atrás (or an earlier step) slides in from the left. */
   protected readonly direction = linkedSignal<number, 'forward' | 'back'>({
@@ -309,6 +336,7 @@ export class EnvelopeEditorPage {
         documento: link.documento,
         pagina: link.pagina,
         firmante: link.firmante,
+        dato: link.dato,
       },
     });
   }
