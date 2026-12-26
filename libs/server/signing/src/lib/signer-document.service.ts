@@ -34,6 +34,7 @@ import {
   defaultInitials,
   formatSenderValue,
   formatSigningDate,
+  isSameName,
   isUuid,
   signerProgress,
   validateFieldValue,
@@ -550,11 +551,12 @@ export class SignerDocumentService {
    * FR-04-033: the profile's, only for a session opened from the member's own
    * login. An email code proves the mailbox, not the account: a signer who came
    * by the link gets what they chose to have remembered for that email instead.
+   * Either way only under the same name: otherwise the signer makes a new one.
    */
   private async savedSignatures(tx: Transaction, signer: VerifiedSigner): Promise<SavedSignatures> {
     if (signer.session.method !== 'member') return this.remembered.of(tx, signer);
     const [user] = await tx
-      .select({ saved: users.savedSignature })
+      .select({ saved: users.savedSignature, name: users.name })
       .from(users)
       .innerJoin(
         memberships,
@@ -564,7 +566,7 @@ export class SignerDocumentService {
         ),
       )
       .where(eq(sql`lower(${users.email})`, signer.recipient.email));
-    return user?.saved ?? {};
+    return user?.saved && isSameName(user.name, signer.recipient.name) ? user.saved : {};
   }
 
   private async savedView(saved: SavedSignature | undefined): Promise<SavedSignatureView | null> {

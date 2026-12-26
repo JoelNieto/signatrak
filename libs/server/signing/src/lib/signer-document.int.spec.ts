@@ -520,10 +520,8 @@ describe('the signature saved in the profile (FR-04-033)', () => {
       })
       .where(eq(users.id, org.member.id));
   };
-  const sendToMember = () =>
-    sentEnvelope(db, org, [
-      { name: 'Luis', email: org.member.email, fields: [{ type: 'signature' }] },
-    ]);
+  const sendToMember = (name = org.member.name) =>
+    sentEnvelope(db, org, [{ name, email: org.member.email, fields: [{ type: 'signature' }] }]);
 
   it('a member signing from the app adopts it; the envelope keeps its own copy', async () => {
     await save();
@@ -563,10 +561,29 @@ describe('the signature saved in the profile (FR-04-033)', () => {
     await expect(service.adoptSaved(request, 'initials')).rejects.toMatchObject({ status: 404 });
   });
 
+  it('is not offered when the envelope names the member differently', async () => {
+    await save();
+    const e = await sendToMember('Otra Persona');
+    const { token, sessionSecret } = await identity.startAsMember(
+      {
+        kind: 'member',
+        userId: org.member.id,
+        organizationId: org.organizationId,
+        role: 'member',
+      },
+      e.envelope.id,
+      {},
+    );
+    const request = { token, sessionSecret };
+    await service.consent(request);
+    expect((await service.envelope(request)).savedSignatures.signature).toBeNull();
+    await expect(service.adoptSaved(request, 'signature')).rejects.toMatchObject({ status: 404 });
+  });
+
   it('a signer who came by the link and a code is never offered it, even with that email', async () => {
     await save();
     const e = await sendToMember();
-    const token = e.tokens['Luis'];
+    const token = e.tokens[org.member.name];
     await identity.sendCode({ token });
     const { code } = notifier.sent.at(-1) as Extract<
       EnvelopeNotification,
@@ -586,16 +603,16 @@ describe('the signature saved in the profile (FR-04-033)', () => {
 describe('a signature remembered by email, without an account', () => {
   const email = () => `firmante-${randomUUID()}@cliente.com`;
   /** Verifies with a code (by email, or by SMS with a phone) and consents. */
-  const arrive = async (tenant: Tenant, address: string, phone?: string) => {
+  const arrive = async (tenant: Tenant, address: string, phone?: string, name = 'Rosa Vargas') => {
     const e = await sentEnvelope(db, tenant, [
       {
-        name: 'Rosa',
+        name,
         email: address,
         fields: [{ type: 'signature' }],
         ...(phone ? { phone, verification: 'sms' as const } : {}),
       },
     ]);
-    const token = e.tokens['Rosa'];
+    const token = e.tokens[name];
     await identity.sendCode({ token });
     const { code } = notifier.sent.at(-1) as Extract<
       EnvelopeNotification,
@@ -674,6 +691,21 @@ describe('a signature remembered by email, without an account', () => {
     });
     await service.forgetSaved(bySms, 'signature');
     expect(await savedFor(owner)).toEqual(offered);
+  });
+
+  it('starts over under another name, and the new one takes its place', async () => {
+    const address = email();
+    const keep = { method: 'draw' as const, image: png, remember: true };
+    await service.adoptSignature(await arrive(org, address), 'signature', keep);
+    // The same name typed differently is the same person.
+    expect(await savedFor(await arrive(org, address, undefined, 'ROSA  Várgas'))).not.toBeNull();
+
+    const other = await arrive(org, address, undefined, 'Pedro Gómez');
+    expect(await savedFor(other)).toBeNull();
+    await expect(service.adoptSaved(other, 'signature')).rejects.toMatchObject({ status: 404 });
+    await service.adoptSignature(other, 'signature', keep);
+    expect(await savedFor(other)).not.toBeNull();
+    expect(await savedFor(await arrive(org, address))).toBeNull();
   });
 
   it('is not offered to another email', async () => {

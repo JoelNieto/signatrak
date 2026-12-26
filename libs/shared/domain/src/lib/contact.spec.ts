@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeEmail, normalizePhone } from './contact';
+import { isSameName, normalizeEmail, normalizePhone } from './contact';
 
 describe('normalizeEmail', () => {
   it('trims and lower-cases', () => {
@@ -32,5 +32,14 @@ describe('isUuid', () => {
     expect(isUuid('00000000-0000-4000-8000-000000000101')).toBe(true);
     expect(isUuid('u')).toBe(false);
     expect(isUuid("1' or '1'='1")).toBe(false);
+  });
+});
+
+describe('isSameName', () => {
+  it('ignores case, accents and spacing, and nothing else', () => {
+    expect(isSameName('José  Pérez ', 'jose perez')).toBe(true);
+    expect(isSameName('José Pérez', 'José Pérez Ruiz')).toBe(false);
+    expect(isSameName('Ana Díaz', 'Beto Díaz')).toBe(false);
+    expect(isSameName('Ana', '')).toBe(false);
   });
 });

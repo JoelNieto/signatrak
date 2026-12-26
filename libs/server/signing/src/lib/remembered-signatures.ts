@@ -9,7 +9,7 @@ import {
   type SavedSignatures,
 } from '@signatrak/server/db';
 import { DATABASE, rememberedSignatureKey, StorageService } from '@signatrak/server/core';
-import { normalizeEmail, type SignatureKind } from '@signatrak/shared/domain';
+import { isSameName, normalizeEmail, type SignatureKind } from '@signatrak/shared/domain';
 import type { VerifiedSigner } from './signer-access';
 
 /**
@@ -47,7 +47,9 @@ export class RememberedSignatures {
       .select()
       .from(rememberedSignatures)
       .where(eq(rememberedSignatures.email, email));
-    return Object.fromEntries(rows.map((r) => [r.kind, r]));
+    // Another name on the same email is another person, or a new name: they start over.
+    const theirs = rows.filter((r) => isSameName(r.signerName, signer.recipient.name));
+    return Object.fromEntries(theirs.map((r) => [r.kind, r]));
   }
 
   /** Remembers a copy of what was just adopted, in place of the one before. */
@@ -69,7 +71,7 @@ export class RememberedSignatures {
           .from(rememberedSignatures)
           .where(this.key(email, kind))
           .for('update');
-        const values = { method, font, typedText, storageKey };
+        const values = { signerName: signer.recipient.name, method, font, typedText, storageKey };
         await tx
           .insert(rememberedSignatures)
           .values({ email, kind, ...values })

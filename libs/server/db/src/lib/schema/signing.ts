@@ -129,6 +129,8 @@ export const rememberedSignatures = pgTable(
     id: id(),
     /** Normalized (lower case). */
     email: text('email').notNull(),
+    /** Who made it: it is offered only to a signer of that name. Empty matches nobody. */
+    signerName: text('signer_name').notNull().default(''),
     kind: signatureKind('kind').notNull(),
     method: signatureMethod('method').notNull(),
     font: text('font'),
