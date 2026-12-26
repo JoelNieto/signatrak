@@ -1,4 +1,5 @@
 export * from './lib/config';
+export * from './lib/provide-data-access';
 export * from './lib/graphql-client';
 export * from './lib/query-keys';
 export * from './lib/live-updates';

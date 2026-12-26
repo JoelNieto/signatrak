@@ -1,6 +1,4 @@
 import type { Route, UrlSegment } from '@angular/router';
-import { requireMember, requireMemberChild } from './member.guard';
-import { SenderShell } from '@signatrak/web/feature-shell';
 
 /** FRD-01 account screens: their first path segment. */
 export const AUTH_PATHS = [
@@ -38,27 +36,8 @@ export const appRoutes: Route[] = [
     matcher: authMatcher,
     loadChildren: () => import('@signatrak/web/feature-auth').then((m) => m.authRoutes),
   },
-  {
-    path: '',
-    component: SenderShell,
-    canActivate: [requireMember],
-    canActivateChild: [requireMemberChild],
-    children: [
-      {
-        path: 'perfil',
-        loadChildren: () => import('@signatrak/web/feature-account').then((m) => m.accountRoutes),
-      },
-      {
-        path: 'organizacion',
-        loadChildren: () =>
-          import('@signatrak/web/feature-organization').then((m) => m.organizationRoutes),
-      },
-      {
-        path: '',
-        loadChildren: () =>
-          import('@signatrak/web/feature-envelopes').then((m) => m.envelopeRoutes),
-      },
-    ],
-  },
+  // The sender app, last so it never catches the paths above. Its shell and data
+  // layer load with it: signers never download them (FR-04-052).
+  { path: '', loadChildren: () => import('./sender.routes').then((m) => m.senderRoutes) },
   { path: '**', redirectTo: '' },
 ];

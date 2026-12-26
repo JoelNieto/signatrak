@@ -33,6 +33,8 @@ jobs:
 
       - run: pnpm nx format:check
       - run: pnpm nx affected -t lint typecheck test build
+      # FR-04-052: signers never download sender code, and the page stays small.
+      - run: pnpm nx affected -t signing-bundle
 
       # Generated contracts must be committed and current.
       - run: pnpm codegen

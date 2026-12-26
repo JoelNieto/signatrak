@@ -9,3 +9,5 @@ export * from './lib/menu/menu';
 export * from './lib/toast/toast';
 export * from './lib/pagination/pagination';
 export * from './lib/signature-pad/signature-pad';
+export * from './lib/navigation/title-strategy';
+export * from './lib/navigation/view-transitions';

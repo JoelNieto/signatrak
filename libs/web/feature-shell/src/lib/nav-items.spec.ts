@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { currentNavId, envelopeViewItems, navSections } from './nav-items';
 import { shellModeFor } from './shell-layout';
-import { pageTitle } from './title-strategy';
 import { initials } from './active-organization';
 
 const ids = (role: Parameters<typeof navSections>[0]) =>
@@ -69,14 +68,6 @@ describe('shellModeFor', () => {
     expect(shellModeFor(767)).toBe('phone');
   });
 });
-
-describe('pageTitle', () => {
-  it('names the page, then the brand', () => {
-    expect(pageTitle('envelopes.title')).toBe('Sobres · SignaTrak');
-    expect(pageTitle(undefined)).toBe('SignaTrak');
-  });
-});
-
 describe('initials', () => {
   it('takes up to two words', () => {
     expect(initials('Ana María Pérez')).toBe('AM');
