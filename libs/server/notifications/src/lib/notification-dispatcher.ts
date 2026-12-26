@@ -28,7 +28,7 @@ import {
   type EmailAttachment,
   type EmailTransport,
 } from './email-transport';
-import { EMAIL_COLOURS, renderEmail, type EmailBrand } from './email-layout';
+import { EMAIL_COLOURS, renderEmail, type EmailBrand, type EmailImage } from './email-layout';
 import { envelopeEmail, signerFromHeader } from './envelope-emails';
 import { DeliveryTracker } from './delivery-tracker';
 import { PayloadCipher } from './payload-crypto';
@@ -49,6 +49,16 @@ export interface EmailLogo {
 const LOGO_BOX = { width: 200, height: 80 };
 /** The SignaTrak logo is drawn at 2× for sharp screens and shown at 160 px. */
 const SIGNATRAK_LOGO_WIDTH = 160;
+
+/** The SignaTrak logo in the header, referenced as `cid:` (FR-07-012). */
+export function signatrakLogoImage(logo: EmailLogo): EmailImage {
+  return {
+    contentId: 'signatrak-logo',
+    alt: 'SignaTrak',
+    width: SIGNATRAK_LOGO_WIDTH,
+    height: Math.round((logo.height * SIGNATRAK_LOGO_WIDTH) / logo.width),
+  };
+}
 
 export type DeliveryOutcome = 'sent' | 'dropped' | 'failed' | 'skipped';
 
@@ -315,21 +325,14 @@ export class NotificationDispatcher {
     }
     const logo = await this.signatrakLogo();
     if (!logo) return { colour, logo: null };
+    const image = signatrakLogoImage(logo);
     attachments.push({
       filename: 'signatrak.png',
       content: logo.png,
       contentType: 'image/png',
-      contentId: 'signatrak-logo',
+      contentId: image.contentId,
     });
-    return {
-      colour,
-      logo: {
-        contentId: 'signatrak-logo',
-        alt: 'SignaTrak',
-        width: SIGNATRAK_LOGO_WIDTH,
-        height: Math.round((logo.height * SIGNATRAK_LOGO_WIDTH) / logo.width),
-      },
-    };
+    return { colour, logo: image };
   }
 }
 

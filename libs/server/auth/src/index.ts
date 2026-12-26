@@ -1,6 +1,7 @@
 export * from './lib/auth';
 export * from './lib/auth.module';
 export * from './lib/account-emails';
+export * from './lib/account-email-samples';
 export * from './lib/security-events';
 export * from './lib/sessions';
 export * from './lib/tokens';

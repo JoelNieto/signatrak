@@ -4,6 +4,10 @@
     "ws": true,
     "secure": false
   },
+  "/dev/correos": {
+    "target": "http://localhost:3000",
+    "secure": false
+  },
   "/v1": {
     "target": "http://localhost:3001",
     "secure": false
