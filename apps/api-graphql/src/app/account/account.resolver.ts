@@ -1,6 +1,6 @@
 import { Inject, UseGuards } from '@nestjs/common';
 import { Args, Mutation, Query, ResolveField, Resolver } from '@nestjs/graphql';
-import { AccountService } from '@signatrak/server/auth';
+import { AccountService, SavedSignatureService } from '@signatrak/server/auth';
 import {
   ActorGuard,
   AllowPendingTwoFactor,
@@ -10,10 +10,14 @@ import {
   type Actor,
   type ServerEnv,
 } from '@signatrak/server/core';
+import type { SignatureKind } from '@signatrak/shared/domain';
 import {
   MeModel,
   NotificationPreferencesInput,
+  SavedSignaturesModel,
+  SaveSignatureInput,
   SecurityEventModel,
+  SignatureKindEnum,
   UpdateProfileInput,
 } from './account.models';
 
@@ -22,6 +26,7 @@ import {
 export class AccountResolver {
   constructor(
     private readonly account: AccountService,
+    private readonly signatures: SavedSignatureService,
     @Inject(SERVER_ENV)
     private readonly env: Pick<
       ServerEnv,
@@ -49,6 +54,28 @@ export class AccountResolver {
   @Mutation(() => MeModel)
   updateProfile(@CurrentActor() actor: Actor, @Args('input') input: UpdateProfileInput) {
     return this.account.updateProfile(actor, input);
+  }
+
+  /** FR-01-051: the member's saved signature and initials. */
+  @Query(() => SavedSignaturesModel)
+  savedSignatures(@CurrentActor() actor: Actor) {
+    return this.signatures.list(actor);
+  }
+
+  /** FR-01-051: saves or replaces the signature or the initials. */
+  @Mutation(() => SavedSignaturesModel)
+  saveSignature(@CurrentActor() actor: Actor, @Args('input') input: SaveSignatureInput) {
+    const { kind, image, ...rest } = input;
+    return this.signatures.save(actor, kind, { ...rest, image: Buffer.from(image, 'base64') });
+  }
+
+  /** FR-01-051. */
+  @Mutation(() => SavedSignaturesModel)
+  deleteSignature(
+    @CurrentActor() actor: Actor,
+    @Args('kind', { type: () => SignatureKindEnum }) kind: SignatureKind,
+  ) {
+    return this.signatures.remove(actor, kind);
   }
 
   /** FR-07-052, FR-07-053. */

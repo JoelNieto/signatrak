@@ -1,5 +1,12 @@
-import type { EnvelopeStatus, FieldType, RecipientStatus, RecipientType } from './enums';
-import { AUTO_FILLED_FIELD_TYPES } from './enums';
+import type {
+  EnvelopeStatus,
+  FieldType,
+  RecipientStatus,
+  RecipientType,
+  SignatureFont,
+  SignatureMethod,
+} from './enums';
+import { AUTO_FILLED_FIELD_TYPES, SIGNATURE_FONTS } from './enums';
 import { MAX_TEXT_FIELD_LENGTH } from './fields';
 import { BUSINESS_UTC_OFFSET_MINUTES, LIMITS } from './limits';
 
@@ -205,6 +212,42 @@ export function validateSignatureImage(bytes: Uint8Array): SignatureImageIssue |
   if (bytes.length > LIMITS.maxSignatureImageBytes) return 'signatureTooLarge';
   if (!detectSignatureImageType(bytes)) return 'signatureInvalidType';
   return null;
+}
+
+/** FR-04-030: the longest text a typed signature takes. */
+export const MAX_TYPED_SIGNATURE_LENGTH = 100;
+
+export interface SignatureInput {
+  method: SignatureMethod;
+  /** The PNG or JPG as drawn, typed (rendered by the page) or uploaded. */
+  image: Uint8Array;
+  font?: string | null;
+  typedText?: string | null;
+}
+
+export type SignatureInputIssue =
+  SignatureImageIssue | 'invalidSignatureFont' | 'invalidTypedSignature';
+
+export type SignatureInputCheck =
+  | { issue: SignatureInputIssue; params: Record<string, number> }
+  | { issue: null; font: SignatureFont | null; typedText: string | null };
+
+/**
+ * FR-04-030, FR-04-031, BR-04-08: the same check for a signature adopted in the
+ * ceremony and one saved in the profile (FR-01-051). Font and text are kept
+ * only for typed signatures.
+ */
+export function checkSignatureInput(input: SignatureInput): SignatureInputCheck {
+  const issue = validateSignatureImage(input.image);
+  if (issue) return { issue, params: { maxBytes: LIMITS.maxSignatureImageBytes } };
+  if (input.method !== 'type') return { issue: null, font: null, typedText: null };
+  const font = SIGNATURE_FONTS.find((f) => f === input.font);
+  if (!font) return { issue: 'invalidSignatureFont', params: {} };
+  const typedText = input.typedText?.trim() ?? '';
+  if (!typedText || typedText.length > MAX_TYPED_SIGNATURE_LENGTH) {
+    return { issue: 'invalidTypedSignature', params: { max: MAX_TYPED_SIGNATURE_LENGTH } };
+  }
+  return { issue: null, font, typedText };
 }
 
 /* ───────────── Fields (FR-04-023, FR-04-034, BR-04-09) ───────────── */

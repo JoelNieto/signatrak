@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBase64, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBase64, IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import {
   FIELD_TYPES,
   SIGNATURE_FONTS,
@@ -180,6 +180,17 @@ export class AdoptedSignaturesDto {
   initials!: AdoptedSignatureDto | null;
 }
 
+export class SavedSignatureDto {
+  @ApiProperty({ description: 'Short-lived URL of the PNG' }) imageUrl!: string;
+}
+
+export class SavedSignaturesDto {
+  @ApiProperty({ type: SavedSignatureDto, nullable: true })
+  signature!: SavedSignatureDto | null;
+  @ApiProperty({ type: SavedSignatureDto, nullable: true })
+  initials!: SavedSignatureDto | null;
+}
+
 export class AutoFillPreviewDto {
   @ApiProperty({ description: 'Nombre' }) name!: string;
   @ApiProperty({ description: 'Fecha de firma, dd/mm/aaaa (BR-04-12)' }) dateSigned!: string;
@@ -203,6 +214,14 @@ export class SignerEnvelopeDto {
   @ApiProperty({ type: [SenderValueDto], description: 'FR-05-056: the sender’s values, read-only' })
   senderValues!: SenderValueDto[];
   @ApiProperty({ type: AdoptedSignaturesDto }) signatures!: AdoptedSignaturesDto;
+  @ApiProperty({
+    type: SavedSignaturesDto,
+    description:
+      'FR-04-033: from the member’s profile, or remembered for the email the signer verified',
+  })
+  savedSignatures!: SavedSignaturesDto;
+  @ApiProperty({ description: 'Verified by email: "remember" works when adopting a signature' })
+  canRemember!: boolean;
   @ApiProperty({ type: SignerProgressDto }) progress!: SignerProgressDto;
   @ApiProperty({ type: AutoFillPreviewDto }) preview!: AutoFillPreviewDto;
 }
@@ -227,6 +246,13 @@ export class AdoptSignatureDto {
   @IsString()
   @MaxLength(100)
   typedText?: string;
+
+  @ApiPropertyOptional({
+    description: 'Remember it for this signer’s email; ignored unless canRemember',
+  })
+  @IsOptional()
+  @IsBoolean()
+  remember?: boolean;
 }
 
 export class FillFieldDto {

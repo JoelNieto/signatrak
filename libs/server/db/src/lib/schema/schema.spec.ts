@@ -6,9 +6,10 @@ import * as schema from './index';
 const tables = Object.values(schema).filter((v): v is PgTable => is(v, PgTable));
 /**
  * Global tables: users exist across organizations; organizations are the tenant
- * itself; a bounced address is suppressed for every organization (BR-07-05).
+ * itself; a bounced address is suppressed for every organization (BR-07-05); a
+ * remembered signature belongs to the signer, not to who sent the envelope.
  */
-const GLOBAL = new Set(['users', 'organizations', 'email_suppressions']);
+const GLOBAL = new Set(['users', 'organizations', 'email_suppressions', 'remembered_signatures']);
 /** FRD-01: a user's own sign-in records, which belong to the user rather than to an organization. */
 const USER_SCOPED = new Set([
   'accounts',
@@ -43,6 +44,7 @@ describe('schema', () => {
       'organizations',
       'rate_limit_buckets',
       'recipients',
+      'remembered_signatures',
       'sealing_jobs',
       'security_events',
       'signer_sessions',

@@ -1,5 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { graphql } from '../gql';
+import type {
+  SavedSignaturesQuery as SavedSignaturesData,
+  SaveSignatureInput,
+} from '../gql/graphql';
 import { GraphqlClient } from '../graphql-client';
 import { SessionState } from '../session-state';
 
@@ -52,6 +56,54 @@ const SecurityEventsQuery = graphql(`
   }
 `);
 
+const SavedSignaturesQuery = graphql(`
+  query SavedSignatures {
+    savedSignatures {
+      signature {
+        method
+        imageUrl
+      }
+      initials {
+        method
+        imageUrl
+      }
+    }
+  }
+`);
+
+const SaveSignatureMutation = graphql(`
+  mutation SaveSignature($input: SaveSignatureInput!) {
+    saveSignature(input: $input) {
+      signature {
+        method
+        imageUrl
+      }
+      initials {
+        method
+        imageUrl
+      }
+    }
+  }
+`);
+
+const DeleteSignatureMutation = graphql(`
+  mutation DeleteSignature($kind: SignatureKind!) {
+    deleteSignature(kind: $kind) {
+      signature {
+        method
+        imageUrl
+      }
+      initials {
+        method
+        imageUrl
+      }
+    }
+  }
+`);
+
+/** FR-01-051: the member's saved signature and initials, each with a short-lived image URL. */
+export type SavedSignatures = SavedSignaturesData['savedSignatures'];
+
 /** FR-01-050 and the account's own events (FRD-01 "Events and audit"). */
 @Injectable({ providedIn: 'root' })
 export class AccountProfile {
@@ -79,6 +131,19 @@ export class AccountProfile {
         notificationPreferences: updateNotificationPreferences.notificationPreferences,
       });
     }
+  }
+
+  /** FR-01-051. */
+  async savedSignatures(): Promise<SavedSignatures> {
+    return (await this.gql.request(SavedSignaturesQuery)).savedSignatures;
+  }
+
+  async saveSignature(input: SaveSignatureInput): Promise<SavedSignatures> {
+    return (await this.gql.request(SaveSignatureMutation, { input })).saveSignature;
+  }
+
+  async deleteSignature(kind: SaveSignatureInput['kind']): Promise<SavedSignatures> {
+    return (await this.gql.request(DeleteSignatureMutation, { kind })).deleteSignature;
   }
 
   async securityEvents() {

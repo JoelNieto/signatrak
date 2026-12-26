@@ -1,17 +1,21 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, isNotNull, ne } from 'drizzle-orm';
+import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import {
   adoptedSignatures,
   consents,
   documents,
   fields,
+  memberships,
   notifyEnvelopeUpdated,
   recipients,
+  users,
   type AdoptedSignatureRow,
   type Database,
   type DocumentRow,
   type FieldRow,
+  type SavedSignature,
+  type SavedSignatures,
   type Transaction,
 } from '@signatrak/server/db';
 import {
@@ -25,22 +29,22 @@ import {
 import { AuditService } from '@signatrak/server/audit';
 import { renderPdfPage, signatureImageToPng } from '@signatrak/server/pdf';
 import {
+  checkSignatureInput,
   CONSENT_TEXT_VERSION,
   defaultInitials,
   formatSenderValue,
   formatSigningDate,
   isUuid,
   signerProgress,
-  SIGNATURE_FONTS,
   validateFieldValue,
-  validateSignatureImage,
   type FieldType,
   type SenderFieldType,
-  type SignatureFont,
+  type SignatureInput,
   type SignatureKind,
   type SignatureMethod,
   type SignerProgress,
 } from '@signatrak/shared/domain';
+import { RememberedSignatures } from './remembered-signatures';
 import {
   SignerAccess,
   signerAuditActor,
@@ -118,6 +122,11 @@ export interface AdoptedSignatureView {
   imageUrl: string;
 }
 
+export interface SavedSignatureView {
+  /** Short-lived URL of the PNG (XR-06). */
+  imageUrl: string;
+}
+
 /** GET /v1/signing/{token}/envelope (FR-04-021..023, BR-04-06). */
 export interface SignerEnvelopeView {
   title: string;
@@ -140,25 +149,19 @@ export interface SignerEnvelopeView {
   /** FR-05-056, BR-05-12: every placement of a sender value, for every signer. */
   senderValues: SenderValueView[];
   signatures: { signature: AdoptedSignatureView | null; initials: AdoptedSignatureView | null };
+  /** FR-04-033: from the member's profile, or remembered for the email the signer verified. */
+  savedSignatures: { signature: SavedSignatureView | null; initials: SavedSignatureView | null };
+  /** The signer verified by email, so a signature can be remembered for that email. */
+  canRemember: boolean;
   progress: SignerProgress;
   /** What Nombre and Fecha de firma will hold (FR-04-034 preview, BR-04-12). */
   preview: { name: string; dateSigned: string };
-}
-
-export interface AdoptSignatureInput {
-  method: SignatureMethod;
-  /** The PNG or JPG as drawn, typed (rendered by the page) or uploaded. */
-  image: Uint8Array;
-  font?: string | null;
-  typedText?: string | null;
 }
 
 export interface FieldChange {
   field: SignerFieldView;
   progress: SignerProgress;
 }
-
-const MAX_TYPED_SIGNATURE_LENGTH = 100;
 
 /** FR-04-025: the signer field types that print. */
 const COMPLETED_TYPES: FieldType[] = [
@@ -178,11 +181,14 @@ const COMPLETED_TYPES: FieldType[] = [
  */
 @Injectable()
 export class SignerDocumentService {
+  private readonly logger = new Logger(SignerDocumentService.name);
+
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     private readonly access: SignerAccess,
     private readonly audit: AuditService,
     private readonly storage: StorageService,
+    private readonly remembered: RememberedSignatures,
   ) {}
 
   /** FR-04-020: records consent once per recipient per envelope, with evidence (BR-04-11). */
@@ -219,15 +225,16 @@ export class SignerDocumentService {
 
   /** FR-04-021..025: message, documents, own fields, finished signers' fields and progress. */
   async envelope(request: SignerRequest, now: Date = new Date()): Promise<SignerEnvelopeView> {
-    const { signer, docs, own, sender, completed, adopted, consented, people } =
+    const { signer, docs, own, sender, completed, adopted, saved, consented, people } =
       await this.db.transaction(async (tx) => {
         const signer = await this.access.verified(tx, request, now);
-        const [docs, own, sender, completed, adopted, consent, people] = await Promise.all([
+        const [docs, own, sender, completed, adopted, saved, consent, people] = await Promise.all([
           this.documentsOf(tx, signer),
           this.ownFields(tx, signer),
           this.senderValues(tx, signer),
           this.completedByFinished(tx, signer),
           this.latestSignatures(tx, signer),
+          this.savedSignatures(tx, signer),
           tx
             .select({ id: consents.id })
             .from(consents)
@@ -241,6 +248,7 @@ export class SignerDocumentService {
           sender,
           completed,
           adopted,
+          saved,
           consented: consent.length > 0,
           people,
         };
@@ -289,6 +297,11 @@ export class SignerDocumentService {
         signature: adopted.signature ? await this.signatureView(adopted.signature) : null,
         initials: adopted.initials ? await this.signatureView(adopted.initials) : null,
       },
+      savedSignatures: {
+        signature: await this.savedView(saved.signature),
+        initials: await this.savedView(saved.initials),
+      },
+      canRemember: this.remembered.mayUse(signer),
       progress: progressOf(own, order),
       preview: { name: signer.recipient.name, dateSigned: formatSigningDate(now) },
     };
@@ -350,25 +363,11 @@ export class SignerDocumentService {
   async adoptSignature(
     request: SignerRequest,
     kind: SignatureKind,
-    input: AdoptSignatureInput,
+    input: SignatureInput & { remember?: boolean },
     now: Date = new Date(),
   ): Promise<AdoptedSignatureView> {
-    const issue = validateSignatureImage(input.image);
-    if (issue) {
-      throw new RuleViolation(issue, { maxBytes: 2 * 1024 * 1024 });
-    }
-    let font: SignatureFont | null = null;
-    let typedText: string | null = null;
-    if (input.method === 'type') {
-      if (!input.font || !SIGNATURE_FONTS.includes(input.font as SignatureFont)) {
-        throw new RuleViolation('invalidSignatureFont');
-      }
-      typedText = input.typedText?.trim() ?? '';
-      if (!typedText || typedText.length > MAX_TYPED_SIGNATURE_LENGTH) {
-        throw new RuleViolation('invalidTypedSignature', { max: MAX_TYPED_SIGNATURE_LENGTH });
-      }
-      font = input.font as SignatureFont;
-    }
+    const check = checkSignatureInput(input);
+    if (check.issue) throw new RuleViolation(check.issue, check.params);
 
     // Before any upload: a refused session must not leave files behind.
     const signer = await this.db.transaction(async (tx) => {
@@ -382,34 +381,36 @@ export class SignerDocumentService {
     } catch {
       throw new RuleViolation('signatureInvalidType');
     }
-    const id = randomUUID();
-    const key = signatureImageKey(signer.recipient.organizationId, signer.envelope.id, id);
-    await this.storage.putObject(key, png, 'image/png');
-
-    try {
-      const row = await this.db.transaction(async (tx) => {
-        const again = await this.access.verified(tx, request, now);
-        const [row] = await tx
-          .insert(adoptedSignatures)
-          .values({
-            id,
-            organizationId: again.recipient.organizationId,
-            envelopeId: again.envelope.id,
-            recipientId: again.recipient.id,
-            kind,
-            method: input.method,
-            font,
-            typedText,
-            storageKey: key,
-          })
-          .returning();
-        return row;
-      });
-      return this.signatureView(row);
-    } catch (error) {
-      await this.storage.deleteObjects([key]).catch(() => undefined);
-      throw error;
+    const made = { kind, method: input.method, font: check.font, typedText: check.typedText };
+    const adopted = await this.storeAdopted(request, signer, { ...made, png }, now);
+    if (input.remember) {
+      // Signing goes on without it: remembering is a convenience for next time.
+      await this.remembered
+        .remember(signer, made, png)
+        .catch((error) => this.logger.warn(`Could not remember a signature: ${String(error)}`));
     }
+    return adopted;
+  }
+
+  /**
+   * FR-04-033: adopts the signature or initials saved in the member's profile
+   * (FR-01-051) or remembered for the signer's email. The image is copied to the envelope, so changing or deleting
+   * the saved one later never touches what was signed.
+   */
+  async adoptSaved(
+    request: SignerRequest,
+    kind: SignatureKind,
+    now: Date = new Date(),
+  ): Promise<AdoptedSignatureView> {
+    const { signer, saved } = await this.db.transaction(async (tx) => {
+      const signer = await this.access.verified(tx, request, now);
+      await this.requireConsent(tx, signer);
+      return { signer, saved: (await this.savedSignatures(tx, signer))[kind] };
+    });
+    const png = saved && (await this.storage.getObject(saved.storageKey));
+    if (!png) throw new NotFoundException();
+    const { method, font, typedText } = saved;
+    return this.storeAdopted(request, signer, { kind, method, font, typedText, png }, now);
   }
 
   /**
@@ -497,7 +498,78 @@ export class SignerDocumentService {
     });
   }
 
+  /** The signer stops having a signature remembered for their email. */
+  async forgetSaved(
+    request: SignerRequest,
+    kind: SignatureKind,
+    now: Date = new Date(),
+  ): Promise<void> {
+    const signer = await this.db.transaction((tx) => this.access.verified(tx, request, now));
+    await this.remembered.forget(signer, kind);
+  }
+
   /* ───────────── helpers ───────────── */
+
+  /** Stores the PNG with the envelope and records the adoption (BR-04-08). */
+  private async storeAdopted(
+    request: SignerRequest,
+    signer: VerifiedSigner,
+    adopted: Pick<AdoptedSignatureRow, 'kind' | 'method' | 'font' | 'typedText'> & {
+      png: Uint8Array;
+    },
+    now: Date,
+  ): Promise<AdoptedSignatureView> {
+    const { png, ...values } = adopted;
+    const id = randomUUID();
+    const key = signatureImageKey(signer.recipient.organizationId, signer.envelope.id, id);
+    await this.storage.putObject(key, png, 'image/png');
+    try {
+      const row = await this.db.transaction(async (tx) => {
+        const again = await this.access.verified(tx, request, now);
+        const [row] = await tx
+          .insert(adoptedSignatures)
+          .values({
+            ...values,
+            id,
+            organizationId: again.recipient.organizationId,
+            envelopeId: again.envelope.id,
+            recipientId: again.recipient.id,
+            storageKey: key,
+          })
+          .returning();
+        return row;
+      });
+      return this.signatureView(row);
+    } catch (error) {
+      await this.storage.deleteObjects([key]).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  /**
+   * FR-04-033: the profile's, only for a session opened from the member's own
+   * login. An email code proves the mailbox, not the account: a signer who came
+   * by the link gets what they chose to have remembered for that email instead.
+   */
+  private async savedSignatures(tx: Transaction, signer: VerifiedSigner): Promise<SavedSignatures> {
+    if (signer.session.method !== 'member') return this.remembered.of(tx, signer);
+    const [user] = await tx
+      .select({ saved: users.savedSignature })
+      .from(users)
+      .innerJoin(
+        memberships,
+        and(
+          eq(memberships.userId, users.id),
+          eq(memberships.organizationId, signer.recipient.organizationId),
+        ),
+      )
+      .where(eq(sql`lower(${users.email})`, signer.recipient.email));
+    return user?.saved ?? {};
+  }
+
+  private async savedView(saved: SavedSignature | undefined): Promise<SavedSignatureView | null> {
+    return saved ? { imageUrl: await this.storage.presignDownload(saved.storageKey) } : null;
+  }
 
   private async requireConsent(tx: Transaction, signer: VerifiedSigner): Promise<void> {
     const [row] = await tx

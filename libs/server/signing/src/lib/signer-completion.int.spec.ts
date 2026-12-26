@@ -30,6 +30,7 @@ import {
 } from '../testing/fixtures';
 import { SignerAccess, type SignerRequest } from './signer-access';
 import { SignerIdentityService } from './signer-identity.service';
+import { RememberedSignatures } from './remembered-signatures';
 import { SignerDocumentService } from './signer-document.service';
 import { SignerCompletionService } from './signer-completion.service';
 
@@ -54,7 +55,13 @@ const identity = new SignerIdentityService(
   links,
   fakeLogoStorage,
 );
-const documentsService = new SignerDocumentService(db, access, audit, storage);
+const documentsService = new SignerDocumentService(
+  db,
+  access,
+  audit,
+  storage,
+  new RememberedSignatures(db, storage),
+);
 const completion = new SignerCompletionService(
   db,
   access,

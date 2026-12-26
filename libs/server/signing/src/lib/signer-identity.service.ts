@@ -289,7 +289,7 @@ export class SignerIdentityService {
         .update(verificationCodes)
         .set({ consumedAt: now })
         .where(eq(verificationCodes.id, current.id));
-      return this.startSession(tx, link, 'code', request, now);
+      return this.startSession(tx, link, 'code', request, now, current.channel);
     });
 
     if ('sessionSecret' in outcome) return outcome;
@@ -398,6 +398,7 @@ export class SignerIdentityService {
     method: 'code' | 'member',
     request: SignerRequest,
     now: Date,
+    channel: 'email' | 'sms' | null = null,
   ): Promise<SignerSessionStarted> {
     const { recipient, envelope } = link;
     const sessionSecret = randomBytes(32).toString('base64url');
@@ -407,6 +408,7 @@ export class SignerIdentityService {
       recipientId: recipient.id,
       tokenVersion: recipient.tokenVersion,
       method,
+      channel,
       secretHash: hashSessionSecret(sessionSecret),
       verifiedAt: now,
       lastActivityAt: now,

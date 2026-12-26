@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { createCanvas } from '@napi-rs/canvas';
@@ -7,6 +8,8 @@ import {
   consents,
   fields,
   recipients,
+  rememberedSignatures,
+  users,
   type Database,
 } from '@signatrak/server/db';
 import { connectTestDatabase, createTenant, type Tenant } from '@signatrak/server/db/testing';
@@ -26,6 +29,7 @@ import {
 } from '../testing/fixtures';
 import { SignerAccess } from './signer-access';
 import { SignerIdentityService } from './signer-identity.service';
+import { RememberedSignatures } from './remembered-signatures';
 import { SignerDocumentService } from './signer-document.service';
 import { SignerSessionRequired } from './signing-errors';
 
@@ -48,7 +52,13 @@ const identity = new SignerIdentityService(
   links,
   fakeLogoStorage,
 );
-const service = new SignerDocumentService(db, access, audit, storage);
+const service = new SignerDocumentService(
+  db,
+  access,
+  audit,
+  storage,
+  new RememberedSignatures(db, storage),
+);
 
 let org: Tenant;
 let png: Buffer;
@@ -494,5 +504,185 @@ describe('adopt and fill (FR-04-030..036, BR-04-08, BR-04-09)', () => {
     expect((await reasonOf(service.fillField(request, mine[0].id, { value: 'x' }))).reason).toBe(
       'link.replaced',
     );
+  });
+});
+
+describe('the signature saved in the profile (FR-04-033)', () => {
+  const savedKey = () => `users/${org.member.id}/signatures/guardada.png`;
+  const save = async () => {
+    objects.set(savedKey(), png);
+    await db
+      .update(users)
+      .set({
+        savedSignature: {
+          signature: { method: 'draw', font: null, typedText: null, storageKey: savedKey() },
+        },
+      })
+      .where(eq(users.id, org.member.id));
+  };
+  const sendToMember = () =>
+    sentEnvelope(db, org, [
+      { name: 'Luis', email: org.member.email, fields: [{ type: 'signature' }] },
+    ]);
+
+  it('a member signing from the app adopts it; the envelope keeps its own copy', async () => {
+    await save();
+    const e = await sendToMember();
+    const start = await identity.startAsMember(
+      {
+        kind: 'member',
+        userId: org.member.id,
+        organizationId: org.organizationId,
+        role: 'member',
+      },
+      e.envelope.id,
+      {},
+    );
+    const request = { token: start.token, sessionSecret: start.sessionSecret };
+    expect((await reasonOf(service.adoptSaved(request, 'signature'))).reason).toBe(
+      'consentRequired',
+    );
+    await service.consent(request);
+    expect((await service.envelope(request)).savedSignatures).toEqual({
+      signature: { imageUrl: `https://s3.test/${savedKey()}` },
+      initials: null,
+    });
+
+    const adopted = await service.adoptSaved(request, 'signature');
+    expect(adopted).toMatchObject({ kind: 'signature', method: 'draw' });
+    const { field } = await service.fillField(request, e.fields[0].id, {});
+    expect(field).toMatchObject({ filled: true, adoptedSignatureId: adopted.id });
+    const [row] = await db
+      .select()
+      .from(adoptedSignatures)
+      .where(eq(adoptedSignatures.id, adopted.id));
+    expect(row.storageKey).not.toBe(savedKey());
+    expect(objects.get(row.storageKey)).toEqual(png);
+
+    // Nothing saved for the other kind.
+    await expect(service.adoptSaved(request, 'initials')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('a signer who came by the link and a code is never offered it, even with that email', async () => {
+    await save();
+    const e = await sendToMember();
+    const token = e.tokens['Luis'];
+    await identity.sendCode({ token });
+    const { code } = notifier.sent.at(-1) as Extract<
+      EnvelopeNotification,
+      { kind: 'verification_code' }
+    >;
+    const { sessionSecret } = await identity.verify({ token }, code);
+    const request = { token, sessionSecret };
+    await service.consent(request);
+    expect((await service.envelope(request)).savedSignatures).toEqual({
+      signature: null,
+      initials: null,
+    });
+    await expect(service.adoptSaved(request, 'signature')).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('a signature remembered by email, without an account', () => {
+  const email = () => `firmante-${randomUUID()}@cliente.com`;
+  /** Verifies with a code (by email, or by SMS with a phone) and consents. */
+  const arrive = async (tenant: Tenant, address: string, phone?: string) => {
+    const e = await sentEnvelope(db, tenant, [
+      {
+        name: 'Rosa',
+        email: address,
+        fields: [{ type: 'signature' }],
+        ...(phone ? { phone, verification: 'sms' as const } : {}),
+      },
+    ]);
+    const token = e.tokens['Rosa'];
+    await identity.sendCode({ token });
+    const { code } = notifier.sent.at(-1) as Extract<
+      EnvelopeNotification,
+      { kind: 'verification_code' }
+    >;
+    const { sessionSecret } = await identity.verify({ token }, code);
+    const request = { token, sessionSecret };
+    await service.consent(request);
+    return request;
+  };
+  const savedFor = async (request: Awaited<ReturnType<typeof arrive>>) =>
+    (await service.envelope(request)).savedSignatures.signature;
+
+  it('is offered on the next envelope, from any organization, changed and forgotten', async () => {
+    const address = email();
+    const first = await arrive(org, address);
+    expect(await service.envelope(first)).toMatchObject({
+      canRemember: true,
+      savedSignatures: { signature: null },
+    });
+    await service.adoptSignature(first, 'signature', {
+      method: 'draw',
+      image: png,
+      remember: true,
+    });
+
+    const other = await createTenant(db, 'Otra');
+    const second = await arrive(other, address);
+    const offered = await savedFor(second);
+    expect(offered).not.toBeNull();
+    const adopted = await service.adoptSaved(second, 'signature');
+    expect(adopted.method).toBe('draw');
+
+    // Changing it replaces the one before; not remembering leaves it alone.
+    await service.adoptSignature(second, 'signature', { method: 'upload', image: png });
+    expect(await savedFor(second)).toEqual(offered);
+    await service.adoptSignature(second, 'signature', {
+      method: 'upload',
+      image: png,
+      remember: true,
+    });
+    expect(await savedFor(second)).not.toEqual(offered);
+    const kept = await db
+      .select()
+      .from(rememberedSignatures)
+      .where(eq(rememberedSignatures.email, address));
+    expect(kept).toHaveLength(1);
+
+    await service.forgetSaved(second, 'signature');
+    expect(await savedFor(second)).toBeNull();
+    expect(objects.has(kept[0].storageKey)).toBe(false);
+    // What was already adopted stays with its envelope.
+    expect((await service.envelope(first)).signatures.signature).not.toBeNull();
+  });
+
+  it('is never shown or changed after an SMS code: the sender chose that phone', async () => {
+    const address = email();
+    const owner = await arrive(org, address);
+    await service.adoptSignature(owner, 'signature', {
+      method: 'draw',
+      image: png,
+      remember: true,
+    });
+    const offered = await savedFor(owner);
+
+    const bySms = await arrive(org, address, '+50761234567');
+    expect(await service.envelope(bySms)).toMatchObject({
+      canRemember: false,
+      savedSignatures: { signature: null, initials: null },
+    });
+    await expect(service.adoptSaved(bySms, 'signature')).rejects.toMatchObject({ status: 404 });
+    await service.adoptSignature(bySms, 'signature', {
+      method: 'upload',
+      image: png,
+      remember: true,
+    });
+    await service.forgetSaved(bySms, 'signature');
+    expect(await savedFor(owner)).toEqual(offered);
+  });
+
+  it('is not offered to another email', async () => {
+    const request = await arrive(org, email());
+    await service.adoptSignature(request, 'signature', {
+      method: 'draw',
+      image: png,
+      remember: true,
+    });
+    expect(await savedFor(await arrive(org, email()))).toBeNull();
   });
 });

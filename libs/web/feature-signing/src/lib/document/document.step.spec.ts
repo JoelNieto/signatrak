@@ -253,6 +253,92 @@ describe('DocumentStep (FR-04-021..044)', () => {
     );
   });
 
+  it('FR-04-033: a member signing from the app is offered their saved signature', async () => {
+    fixture.componentRef.setInput('envelope', {
+      ...ENVELOPE,
+      savedSignatures: { signature: { imageUrl: 'https://s3.test/guardada.png' }, initials: null },
+    } satisfies SignerEnvelope);
+    fixture.detectChanges();
+    fieldButton('f-sign').click();
+    fixture.detectChanges();
+    expect(root().querySelector('[data-saved-signature] img')?.getAttribute('src')).toBe(
+      'https://s3.test/guardada.png',
+    );
+    expect(root().querySelector('st-signature-pad')).toBeNull();
+
+    buttonWith('Usar y firmar').click();
+    const adopt = http.expectOne(`${BASE}/signatures/signature/saved`);
+    expect(adopt.request.method).toBe('POST');
+    adopt.flush({
+      id: 's9',
+      kind: 'signature',
+      method: 'draw',
+      font: null,
+      typedText: null,
+      imageUrl: 'https://s3.test/s9.png',
+    });
+    await settle();
+    http.expectOne(`${BASE}/fields/f-sign`).flush({
+      field: { ...FIELDS[2], filled: true, adoptedSignatureId: 's9' },
+      progress: { ...ENVELOPE.progress, completed: 1 },
+    });
+    await settle();
+    expect(emitted.at(-1)?.signatures.signature?.id).toBe('s9');
+  });
+
+  it('FR-04-033: "Usar otra" opens the pad, and so does a saved one that is gone', async () => {
+    fixture.componentRef.setInput('envelope', {
+      ...ENVELOPE,
+      savedSignatures: { signature: { imageUrl: 'https://s3.test/guardada.png' }, initials: null },
+    } satisfies SignerEnvelope);
+    fixture.detectChanges();
+    fieldButton('f-sign').click();
+    fixture.detectChanges();
+    buttonWith('Usar y firmar').click();
+    http
+      .expectOne(`${BASE}/signatures/signature/saved`)
+      .flush({}, { status: 404, statusText: 'Not Found' });
+    await settle();
+    expect(root().querySelector('st-signature-pad')).not.toBeNull();
+    expect(text()).toContain('Ya no está guardada.');
+
+    buttonWith('Volver').click();
+    fixture.detectChanges();
+    fieldButton('f-sign').click();
+    fixture.detectChanges();
+    buttonWith('Usar otra').click();
+    fixture.detectChanges();
+    expect(root().querySelector('st-signature-pad')).not.toBeNull();
+    expect(buttonWith('Adoptar y firmar')).toBeTruthy();
+  });
+
+  it('a signer verified by email can forget the remembered signature and choose to keep a new one', async () => {
+    fixture.componentRef.setInput('envelope', {
+      ...ENVELOPE,
+      savedSignatures: { signature: { imageUrl: 'https://s3.test/guardada.png' }, initials: null },
+      canRemember: true,
+    } satisfies SignerEnvelope);
+    fixture.detectChanges();
+    fieldButton('f-sign').click();
+    fixture.detectChanges();
+    buttonWith('Olvidar').click();
+    const req = http.expectOne(`${BASE}/signatures/signature/saved`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    expect(emitted.at(-1)?.savedSignatures?.signature).toBeNull();
+    expect(root().querySelector('st-signature-pad')).not.toBeNull();
+    expect(root().querySelector<HTMLInputElement>('[data-remember]')?.checked).toBe(true);
+    expect(text()).toContain('Recordar para la próxima vez');
+  });
+
+  it('no "Recordar" when the signer did not verify by email', () => {
+    fieldButton('f-sign').click();
+    fixture.detectChanges();
+    expect(root().querySelector('st-signature-pad')).not.toBeNull();
+    expect(root().querySelector('[data-remember]')).toBeNull();
+  });
+
   it('FR-04-036: tapping a signed field asks before clearing it', async () => {
     fixture.componentRef.setInput('envelope', {
       ...ENVELOPE,

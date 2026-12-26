@@ -8,6 +8,7 @@ import { AccountService } from './account.service';
 import { createAuth } from './auth';
 import { InvitationAcceptance } from './organizations/invitation-acceptance';
 import { OrganizationService } from './organizations/organization.service';
+import { SavedSignatureService } from './saved-signature.service';
 import { BetterAuthSessions } from './sessions';
 import { BETTER_AUTH } from './tokens';
 
@@ -32,6 +33,7 @@ import { BETTER_AUTH } from './tokens';
     },
     BetterAuthSessions,
     AccountService,
+    SavedSignatureService,
     OrganizationService,
     InvitationAcceptance,
     { provide: SessionAuthenticator, useExisting: BetterAuthSessions },
@@ -40,6 +42,7 @@ import { BETTER_AUTH } from './tokens';
     BETTER_AUTH,
     BetterAuthSessions,
     AccountService,
+    SavedSignatureService,
     OrganizationService,
     InvitationAcceptance,
     SessionAuthenticator,

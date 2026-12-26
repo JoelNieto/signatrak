@@ -11,6 +11,7 @@ import { describeDevice } from './device';
 import { NotificationsSection } from './notifications-section';
 import { problemOf } from './profile-errors';
 import { SessionsSection } from './sessions-section';
+import { SignatureSection } from './signature-section';
 import { TwoFactorSection } from './two-factor-section';
 
 vi.mock('qrcode', () => ({
@@ -74,6 +75,9 @@ describe('profile sections', () => {
     setTwoFactor: vi.fn((enabled: boolean) =>
       member.update((m) => ({ ...m, twoFactorEnabled: enabled })),
     ),
+    savedSignatures: vi.fn(),
+    saveSignature: vi.fn(),
+    deleteSignature: vi.fn(),
     setNotificationPreference: vi.fn(async (key: string, on: boolean) =>
       member.update((m) => ({
         ...m,
@@ -83,6 +87,12 @@ describe('profile sections', () => {
   };
 
   beforeEach(() => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+      this.open = false;
+    };
     member.update((m) => ({ ...m, twoFactorEnabled: false }));
     TestBed.configureTestingModule({
       providers: [
@@ -220,5 +230,37 @@ describe('profile sections', () => {
     expect(profile.setNotificationPreference).toHaveBeenCalledWith('recipientSigned', false);
     expect(member().notificationPreferences.recipientSigned).toBe(false);
     expect(root.textContent).toContain('Guardado.');
+  });
+
+  it('FR-01-051: shows what is saved, asks for a drawing before saving, and deletes', async () => {
+    const image = { method: 'draw', imageUrl: 'https://s3.test/firma.png' };
+    profile.savedSignatures.mockResolvedValue({ signature: image, initials: null });
+    profile.deleteSignature.mockResolvedValue({ signature: null, initials: null });
+    const fixture = TestBed.createComponent(SignatureSection);
+    await render(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    const row = (kind: string) => root.querySelector(`[data-signature="${kind}"]`) as HTMLElement;
+    expect(row('signature').querySelector('img')?.getAttribute('src')).toBe(image.imageUrl);
+    expect(row('initials').textContent).toContain('Sin guardar');
+
+    click(row('initials'), 'Agregar');
+    await render(fixture);
+    // FR-04-031: typed initials start from the member's name; members are tú.
+    expect(root.textContent).toContain('Tus iniciales');
+    expect(root.querySelector<HTMLInputElement>('st-signature-pad input')?.value).toBe('A');
+    click(root, 'Dibujar');
+    await render(fixture);
+    click(root, 'Guardar');
+    await render(fixture);
+    expect(root.textContent).toContain('Dibuja al menos un trazo.');
+    expect(profile.saveSignature).not.toHaveBeenCalled();
+    click(root, 'Cancelar');
+    await render(fixture);
+    expect(root.querySelector('st-signature-pad')).toBeNull();
+
+    click(row('signature'), 'Eliminar');
+    await render(fixture);
+    expect(profile.deleteSignature).toHaveBeenCalledWith('signature');
+    expect(row('signature').textContent).toContain('Sin guardar');
   });
 });

@@ -1,11 +1,30 @@
 import { Field, ID, InputType, ObjectType, registerEnumType } from '@nestjs/graphql';
-import { MEMBER_ROLES, type MemberRole } from '@signatrak/shared/domain';
+import {
+  MEMBER_ROLES,
+  SIGNATURE_KINDS,
+  SIGNATURE_METHODS,
+  type MemberRole,
+  type SignatureKind,
+  type SignatureMethod,
+} from '@signatrak/shared/domain';
 
 export const MemberRoleEnum = Object.fromEntries(MEMBER_ROLES.map((r) => [r, r])) as Record<
   MemberRole,
   MemberRole
 >;
 registerEnumType(MemberRoleEnum, { name: 'MemberRole' });
+
+export const SignatureKindEnum = Object.fromEntries(SIGNATURE_KINDS.map((k) => [k, k])) as Record<
+  SignatureKind,
+  SignatureKind
+>;
+registerEnumType(SignatureKindEnum, { name: 'SignatureKind' });
+
+const SignatureMethodEnum = Object.fromEntries(SIGNATURE_METHODS.map((m) => [m, m])) as Record<
+  SignatureMethod,
+  SignatureMethod
+>;
+registerEnumType(SignatureMethodEnum, { name: 'SignatureMethod' });
 
 @ObjectType('MyOrganization')
 export class MyOrganizationModel {
@@ -47,6 +66,31 @@ export class SecurityEventModel {
   @Field(() => String, { nullable: true }) ip!: string | null;
   @Field(() => String, { nullable: true }) userAgent!: string | null;
   @Field() occurredAt!: Date;
+}
+
+/** FR-01-051: one image saved in the profile. */
+@ObjectType('SavedSignature')
+export class SavedSignatureModel {
+  @Field(() => SignatureMethodEnum) method!: SignatureMethod;
+  /** Short-lived URL of the PNG (XR-06). */
+  @Field() imageUrl!: string;
+}
+
+/** FR-01-051: at most one signature and one set of initials. */
+@ObjectType('SavedSignatures')
+export class SavedSignaturesModel {
+  @Field(() => SavedSignatureModel, { nullable: true }) signature!: SavedSignatureModel | null;
+  @Field(() => SavedSignatureModel, { nullable: true }) initials!: SavedSignatureModel | null;
+}
+
+@InputType()
+export class SaveSignatureInput {
+  @Field(() => SignatureKindEnum) kind!: SignatureKind;
+  @Field(() => SignatureMethodEnum) method!: SignatureMethod;
+  @Field({ description: 'PNG or JPG, base64, at most 2 MB decoded (BR-04-08)' }) image!: string;
+  @Field(() => String, { nullable: true, description: 'Typed signatures' }) font?: string | null;
+  @Field(() => String, { nullable: true, description: 'Typed signatures: the text as typed' })
+  typedText?: string | null;
 }
 
 @InputType()

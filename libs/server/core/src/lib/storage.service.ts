@@ -153,6 +153,20 @@ export function signatureImageKey(
   return `${organizationId}/signatures/${envelopeId}/${adoptedSignatureId}.png`;
 }
 
+/**
+ * FR-01-051: a member's saved signature or initials. It belongs to the person,
+ * not to an organization, so the key has no organization prefix;
+ * only that member's own services build or read it.
+ */
+export function savedSignatureKey(userId: string, imageId: string): string {
+  return `users/${userId}/signatures/${imageId}.png`;
+}
+
+/** A signature remembered for a signer by email: the person's too, and no email in the key. */
+export function rememberedSignatureKey(imageId: string): string {
+  return `signers/signatures/${imageId}.png`;
+}
+
 /** FRD-06: the sealed PDF (documents + certificate pages), written once by the sealing job. */
 export function sealedPdfKey(organizationId: string, envelopeId: string): string {
   return `${organizationId}/sealed/${envelopeId}/sobre-sellado.pdf`;

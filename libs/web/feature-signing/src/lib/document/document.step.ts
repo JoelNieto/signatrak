@@ -328,6 +328,9 @@ const TYPE_LABEL: Record<SignerField['type'], MessageKey> = {
       [kind]="d?.kind === 'adopt' ? d.signature : 'signature'"
       [signerName]="env.signer.name"
       [initials]="env.signer.defaultInitials"
+      [saved]="(d?.kind === 'adopt' && env.savedSignatures?.[d.signature]) || null"
+      [canRemember]="env.canRemember ?? false"
+      (forgotten)="onForgotten($event)"
       (adopted)="onAdopted($event)"
       (failed)="giveUp($event)"
       (closed)="closeDialog()"
@@ -711,6 +714,14 @@ export class DocumentStep {
     });
     this.dialog.set(null);
     if (d?.kind === 'adopt') await this.fill(d.fieldId);
+  }
+
+  protected onForgotten(kind: SignatureKind): void {
+    const env = this.envelope();
+    this.envelopeChange.emit({
+      ...env,
+      savedSignatures: { signature: null, initials: null, ...env.savedSignatures, [kind]: null },
+    });
   }
 
   protected async saveText(event: Event, field: SignerField): Promise<void> {
