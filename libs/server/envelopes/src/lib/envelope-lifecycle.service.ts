@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import {
+  adoptedSignatures,
+  consents,
   documents,
   envelopes,
   fields,
@@ -264,7 +266,9 @@ export class EnvelopeLifecycleService implements RoutingTurns {
   /**
    * FR-03-053: fixes a pending recipient's name, email or phone. Bumping the
    * token version revokes the old link (AC-03-08); if the recipient's turn had
-   * started they get a new request, and a changed email gets a notice.
+   * started they get a new request, and a changed email gets a notice. What was
+   * done under the old link is not kept (BR-04-13): whoever opens the new one
+   * consents, signs and fills for themselves. The audit trail keeps the record.
    */
   async correctRecipient(
     actor: Actor,
@@ -272,6 +276,7 @@ export class EnvelopeLifecycleService implements RoutingTurns {
     input: CorrectRecipientInput,
   ): Promise<RecipientRow> {
     const outbox: Outbox = [];
+    let images: string[] = [];
     const row = await this.inTransaction(outbox, async (tx) => {
       const current = await this.recipientInTenant(tx, actor, recipientId);
       const envelope = await lockEnvelopeFor(tx, actor, current.envelopeId, 'correctRecipient');
@@ -324,6 +329,7 @@ export class EnvelopeLifecycleService implements RoutingTurns {
         })
         .where(eq(recipients.id, recipientId))
         .returning();
+      images = await this.clearProgress(tx, updated);
 
       await this.audit.record(tx, {
         organizationId: envelope.organizationId,
@@ -360,7 +366,43 @@ export class EnvelopeLifecycleService implements RoutingTurns {
       }
       return updated;
     });
+    if (images.length > 0) {
+      await this.storage
+        .deleteObjects(images)
+        .catch((error) => this.logger.warn(`Could not delete signatures: ${String(error)}`));
+    }
     return row;
+  }
+
+  /** BR-04-13: consent, filled fields and adopted signatures. Returns the images to delete. */
+  private async clearProgress(tx: Transaction, recipient: RecipientRow): Promise<string[]> {
+    await tx
+      .update(fields)
+      .set({ value: null, adoptedSignatureId: null, filledAt: null })
+      .where(
+        and(
+          eq(fields.organizationId, recipient.organizationId),
+          eq(fields.recipientId, recipient.id),
+        ),
+      );
+    await tx
+      .delete(consents)
+      .where(
+        and(
+          eq(consents.organizationId, recipient.organizationId),
+          eq(consents.recipientId, recipient.id),
+        ),
+      );
+    const adopted = await tx
+      .delete(adoptedSignatures)
+      .where(
+        and(
+          eq(adoptedSignatures.organizationId, recipient.organizationId),
+          eq(adoptedSignatures.recipientId, recipient.id),
+        ),
+      )
+      .returning({ storageKey: adoptedSignatures.storageKey });
+    return adopted.map((a) => a.storageKey);
   }
 
   /** FR-03-054: a later expiry date (YYYY-MM-DD, America/Panama), up to 120 days from today. */

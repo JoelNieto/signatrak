@@ -26,6 +26,16 @@ export function normalizePhone(
   return /^\+[1-9]\d{7,14}$/.test(e164) ? e164 : null;
 }
 
+/**
+ * Whether two spellings are the same person's name: case, accents and spacing
+ * don't count, any other difference does.
+ */
+export function isSameName(a: string, b: string): boolean {
+  const plain = (name: string) =>
+    name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim().replace(/\s+/g, ' ');
+  return plain(a) === plain(b);
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** True for RFC 9562 UUIDs (v1–v8), the format of every entity id. */

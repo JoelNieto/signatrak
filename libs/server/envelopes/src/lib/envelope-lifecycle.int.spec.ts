@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
 import {
+  consents,
+  adoptedSignatures,
   auditEvents,
   documents,
   envelopes,
@@ -37,9 +39,10 @@ const notifier = {
   enqueue: async (_tx: unknown, n: readonly EnvelopeNotification[]) => void sent.push(...n),
 } as Notifier;
 const copies: [string, string][] = [];
+const deleted: string[] = [];
 const storage = {
   copyObject: async (from: string, to: string) => void copies.push([from, to]),
-  deleteObjects: async () => undefined,
+  deleteObjects: async (keys: readonly string[]) => void deleted.push(...keys),
 } as unknown as StorageService;
 const links = new SigningLinks({
   SIGNING_TOKEN_SECRET: 's'.repeat(32),
@@ -304,6 +307,48 @@ describe('correctRecipient (FR-03-053)', () => {
     expect((await db.select().from(envelopes).where(eq(envelopes.id, draft.id)))[0].status).toBe(
       'sent',
     );
+  });
+
+  it("BR-04-13: whoever gets the new link starts over; the other signer's work stays", async () => {
+    const { draft, people } = await readyDraft([{ name: 'Ana' }, { name: 'Beto' }]);
+    await lifecycle.send(member(), draft.id, 'correct-key-progress');
+    const scope = { organizationId: org.organizationId, envelopeId: draft.id };
+    for (const p of people) {
+      await db
+        .insert(consents)
+        .values({ ...scope, recipientId: p.id, textVersion: 'v1', acceptedAt: new Date() });
+      const [adopted] = await db
+        .insert(adoptedSignatures)
+        .values({
+          ...scope,
+          recipientId: p.id,
+          kind: 'signature',
+          method: 'draw',
+          storageKey: `firma-${p.id}`,
+        })
+        .returning();
+      await db
+        .update(fields)
+        .set({ adoptedSignatureId: adopted.id, filledAt: new Date() })
+        .where(eq(fields.recipientId, p.id));
+    }
+    const workOf = async (id: string) => ({
+      consents: (await db.select().from(consents).where(eq(consents.recipientId, id))).length,
+      adopted: (
+        await db.select().from(adoptedSignatures).where(eq(adoptedSignatures.recipientId, id))
+      ).length,
+      filled: (await db.select().from(fields).where(eq(fields.recipientId, id))).filter(
+        (f) => f.filledAt || f.adoptedSignatureId,
+      ).length,
+    });
+    const before = await workOf(people[0].id);
+    expect(before.filled).toBeGreaterThan(0);
+    deleted.length = 0;
+
+    await lifecycle.correctRecipient(member(), people[1].id, { name: 'Carla' });
+    expect(await workOf(people[1].id)).toEqual({ consents: 0, adopted: 0, filled: 0 });
+    expect(deleted).toEqual([`firma-${people[1].id}`]);
+    expect(await workOf(people[0].id)).toEqual(before);
   });
 
   it('AC-03-09: a signed recipient cannot be corrected', async () => {

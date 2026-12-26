@@ -1,0 +1,1 @@
+ALTER TABLE "remembered_signatures" ADD COLUMN "signer_name" text DEFAULT '' NOT NULL;
