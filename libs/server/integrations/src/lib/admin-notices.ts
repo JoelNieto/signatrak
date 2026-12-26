@@ -14,6 +14,7 @@ import {
   EMAIL_TRANSPORT,
   renderEmail,
   type EmailTransport,
+  type RenderedEmail,
 } from '@signatrak/server/notifications';
 import { translate, type MessageKey } from '@signatrak/shared/i18n';
 
@@ -30,6 +31,33 @@ export interface AdminNotice {
   kind: AdminNoticeKind;
   /** The webhook's URL or the key's name. */
   subject: string;
+}
+
+/** The email an Owner or Admin gets, in HTML and text (FR-07-010). */
+export function renderAdminNotice(
+  notice: Pick<AdminNotice, 'kind' | 'subject'>,
+  adminName: string,
+  webOrigin: string,
+): RenderedEmail {
+  const key = EMAIL_KEY[notice.kind];
+  const params = {
+    nombre: adminName,
+    sujeto: notice.subject,
+    enlace: `${webOrigin}/organizacion/desarrolladores`,
+  };
+  const subject = translate(`email.integrations.${key}.subject` as MessageKey, params);
+  const text = translate(`email.integrations.${key}.body` as MessageKey, params);
+  const { html } = renderEmail(
+    {
+      subject,
+      preheader: subject,
+      paragraphs: text.split(/\n{2,}/),
+      footer: [translate('email.account.footer')],
+      linkify: true,
+    },
+    { colour: EMAIL_COLOURS.brand, logo: null },
+  );
+  return { subject, html, text };
 }
 
 /**
@@ -89,25 +117,10 @@ export class AdminNotices {
     admins: { name: string; email: string }[],
   ): Promise<void> {
     if (!this.email) return;
-    const key = EMAIL_KEY[notice.kind];
-    const link = `${this.env.WEB_ORIGIN}/organizacion/desarrolladores`;
     for (const admin of admins) {
-      const params = { nombre: admin.name, sujeto: notice.subject, enlace: link };
-      const subject = translate(`email.integrations.${key}.subject` as MessageKey, params);
-      const body = translate(`email.integrations.${key}.body` as MessageKey, params);
-      const paragraphs = body.split(/\n{2,}/);
-      const rendered = renderEmail(
-        {
-          subject,
-          preheader: subject,
-          paragraphs,
-          footer: [translate('email.account.footer')],
-          linkify: true,
-        },
-        { colour: EMAIL_COLOURS.brand, logo: null },
-      );
+      const email = renderAdminNotice(notice, admin.name, this.env.WEB_ORIGIN);
       try {
-        await this.email.send({ to: admin.email, subject, text: body, html: rendered.html });
+        await this.email.send({ to: admin.email, ...email });
       } catch (error) {
         this.logger.error(
           `Admin notice ${notice.kind} for ${notice.organizationId} failed: ${String(error)}`,

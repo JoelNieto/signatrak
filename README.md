@@ -65,6 +65,7 @@ pnpm dev
 
 - Web app: http://localhost:4200 (proxies `/graphql` and `/v1` to the APIs)
 - GraphQL: http://localhost:3000/graphql
+- Email preview: http://localhost:4200/dev/correos (every email with sample data, HTML and text)
 - REST docs (OpenAPI): http://localhost:3001/docs
 - SeaweedFS file browser: http://localhost:8888/buckets/ · Mailpit: http://localhost:8025
 

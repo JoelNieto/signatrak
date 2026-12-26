@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { refuseCrossSiteWrites, SERVER_ENV, type ServerEnv } from '@signatrak/server/core';
 import { NotificationWorker } from '@signatrak/server/notifications';
 import { AppModule } from './app/app.module';
+import { serveEmailPreview } from './app/dev/email-preview';
 
 async function bootstrap() {
   try {
@@ -32,6 +33,8 @@ async function bootstrap() {
   app.enableCors({ origin: env.WEB_ORIGIN, credentials: true });
   // FR-01-016: cookie-carrying requests that change state must come from the web app.
   app.use(refuseCrossSiteWrites(env.WEB_ORIGIN));
+  // FR-07-016: every email with sample data, for development only.
+  if (env.NODE_ENV !== 'production') serveEmailPreview(app, env);
   const port = Number(process.env['GRAPHQL_PORT'] ?? 3000);
   await app.listen(port);
 

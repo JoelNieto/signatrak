@@ -16,4 +16,5 @@ export * from './lib/webhook-http';
 export * from './lib/webhooks.service';
 export * from './lib/webhook-sender';
 export * from './lib/admin-notices';
+export * from './lib/admin-notice-samples';
 export * from './lib/key-sender-watch';
