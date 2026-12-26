@@ -4,6 +4,7 @@ import { fromDrizzle, PgBoss, type Job } from 'pg-boss';
 import { SERVER_ENV, type ServerEnv } from '@signatrak/server/core';
 import type { Transaction } from '@signatrak/server/db';
 import { LIMITS } from '@signatrak/shared/domain';
+import { describeQueueError } from './queue-error';
 
 export const NOTIFICATIONS_QUEUE = 'notifications';
 /** FR-07-003: where a notification lands after its last retry. */
@@ -26,7 +27,10 @@ export class NotificationQueue implements OnApplicationShutdown {
 
   constructor(@Inject(SERVER_ENV) env: Pick<ServerEnv, 'DATABASE_URL'>) {
     this.boss = new PgBoss({ connectionString: env.DATABASE_URL, schema: 'pgboss', max: 4 });
-    this.boss.on('error', (error) => this.logger.error(`pg-boss: ${String(error)}`));
+    this.boss.on('error', (error) => {
+      const { message, stack } = describeQueueError(error);
+      this.logger.error(`pg-boss: ${message}`, stack);
+    });
   }
 
   /** Installs or migrates the pgboss schema and the two queues. Safe to call again. */
