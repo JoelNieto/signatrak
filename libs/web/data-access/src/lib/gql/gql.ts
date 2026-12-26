@@ -17,6 +17,9 @@ type Documents = {
     "\n  mutation UpdateProfile($input: UpdateProfileInput!) {\n    updateProfile(input: $input) {\n      id\n      name\n      email\n      twoFactorEnabled\n      twoFactorRequired\n      activeOrganizationId\n      organizations {\n        id\n        name\n        role\n      }\n      notificationPreferences {\n        recipientSigned\n        envelopeCompleted\n        expiringSoon\n      }\n      smsAvailable\n    }\n  }\n": typeof types.UpdateProfileDocument,
     "\n  mutation UpdateNotificationPreferences($input: NotificationPreferencesInput!) {\n    updateNotificationPreferences(input: $input) {\n      id\n      notificationPreferences {\n        recipientSigned\n        envelopeCompleted\n        expiringSoon\n      }\n    }\n  }\n": typeof types.UpdateNotificationPreferencesDocument,
     "\n  query SecurityEvents {\n    securityEvents {\n      id\n      type\n      ip\n      userAgent\n      occurredAt\n    }\n  }\n": typeof types.SecurityEventsDocument,
+    "\n  query SavedSignatures {\n    savedSignatures {\n      signature {\n        method\n        imageUrl\n      }\n      initials {\n        method\n        imageUrl\n      }\n    }\n  }\n": typeof types.SavedSignaturesDocument,
+    "\n  mutation SaveSignature($input: SaveSignatureInput!) {\n    saveSignature(input: $input) {\n      signature {\n        method\n        imageUrl\n      }\n      initials {\n        method\n        imageUrl\n      }\n    }\n  }\n": typeof types.SaveSignatureDocument,
+    "\n  mutation DeleteSignature($kind: SignatureKind!) {\n    deleteSignature(kind: $kind) {\n      signature {\n        method\n        imageUrl\n      }\n      initials {\n        method\n        imageUrl\n      }\n    }\n  }\n": typeof types.DeleteSignatureDocument,
     "\n  query ApiKeys {\n    apiKeys {\n      id\n      name\n      mode\n      prefix\n      scopes\n      sendAs {\n        userId\n        name\n        active\n      }\n      createdBy {\n        userId\n        name\n      }\n      createdAt\n      lastUsedAt\n      revokedAt\n    }\n  }\n": typeof types.ApiKeysDocument,
     "\n  query IntegrationEvents {\n    integrationEvents {\n      id\n      type\n      actorName\n      ip\n      subject\n      occurredAt\n    }\n  }\n": typeof types.IntegrationEventsDocument,
     "\n  mutation CreateApiKey($input: CreateApiKeyInput!) {\n    createApiKey(input: $input) {\n      secret\n      key {\n        id\n        prefix\n      }\n    }\n  }\n": typeof types.CreateApiKeyDocument,
@@ -101,6 +104,9 @@ const documents: Documents = {
     "\n  mutation UpdateProfile($input: UpdateProfileInput!) {\n    updateProfile(input: $input) {\n      id\n      name\n      email\n      twoFactorEnabled\n      twoFactorRequired\n      activeOrganizationId\n      organizations {\n        id\n        name\n        role\n      }\n      notificationPreferences {\n        recipientSigned\n        envelopeCompleted\n        expiringSoon\n      }\n      smsAvailable\n    }\n  }\n": types.UpdateProfileDocument,
     "\n  mutation UpdateNotificationPreferences($input: NotificationPreferencesInput!) {\n    updateNotificationPreferences(input: $input) {\n      id\n      notificationPreferences {\n        recipientSigned\n        envelopeCompleted\n        expiringSoon\n      }\n    }\n  }\n": types.UpdateNotificationPreferencesDocument,
     "\n  query SecurityEvents {\n    securityEvents {\n      id\n      type\n      ip\n      userAgent\n      occurredAt\n    }\n  }\n": types.SecurityEventsDocument,
+    "\n  query SavedSignatures {\n    savedSignatures {\n      signature {\n        method\n        imageUrl\n      }\n      initials {\n        method\n        imageUrl\n      }\n    }\n  }\n": types.SavedSignaturesDocument,
+    "\n  mutation SaveSignature($input: SaveSignatureInput!) {\n    saveSignature(input: $input) {\n      signature {\n        method\n        imageUrl\n      }\n      initials {\n        method\n        imageUrl\n      }\n    }\n  }\n": types.SaveSignatureDocument,
+    "\n  mutation DeleteSignature($kind: SignatureKind!) {\n    deleteSignature(kind: $kind) {\n      signature {\n        method\n        imageUrl\n      }\n      initials {\n        method\n        imageUrl\n      }\n    }\n  }\n": types.DeleteSignatureDocument,
     "\n  query ApiKeys {\n    apiKeys {\n      id\n      name\n      mode\n      prefix\n      scopes\n      sendAs {\n        userId\n        name\n        active\n      }\n      createdBy {\n        userId\n        name\n      }\n      createdAt\n      lastUsedAt\n      revokedAt\n    }\n  }\n": types.ApiKeysDocument,
     "\n  query IntegrationEvents {\n    integrationEvents {\n      id\n      type\n      actorName\n      ip\n      subject\n      occurredAt\n    }\n  }\n": types.IntegrationEventsDocument,
     "\n  mutation CreateApiKey($input: CreateApiKeyInput!) {\n    createApiKey(input: $input) {\n      secret\n      key {\n        id\n        prefix\n      }\n    }\n  }\n": types.CreateApiKeyDocument,
@@ -208,6 +214,18 @@ export function graphql(source: "\n  mutation UpdateNotificationPreferences($inp
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query SecurityEvents {\n    securityEvents {\n      id\n      type\n      ip\n      userAgent\n      occurredAt\n    }\n  }\n"): (typeof documents)["\n  query SecurityEvents {\n    securityEvents {\n      id\n      type\n      ip\n      userAgent\n      occurredAt\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query SavedSignatures {\n    savedSignatures {\n      signature {\n        method\n        imageUrl\n      }\n      initials {\n        method\n        imageUrl\n      }\n    }\n  }\n"): (typeof documents)["\n  query SavedSignatures {\n    savedSignatures {\n      signature {\n        method\n        imageUrl\n      }\n      initials {\n        method\n        imageUrl\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation SaveSignature($input: SaveSignatureInput!) {\n    saveSignature(input: $input) {\n      signature {\n        method\n        imageUrl\n      }\n      initials {\n        method\n        imageUrl\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation SaveSignature($input: SaveSignatureInput!) {\n    saveSignature(input: $input) {\n      signature {\n        method\n        imageUrl\n      }\n      initials {\n        method\n        imageUrl\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteSignature($kind: SignatureKind!) {\n    deleteSignature(kind: $kind) {\n      signature {\n        method\n        imageUrl\n      }\n      initials {\n        method\n        imageUrl\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation DeleteSignature($kind: SignatureKind!) {\n    deleteSignature(kind: $kind) {\n      signature {\n        method\n        imageUrl\n      }\n      initials {\n        method\n        imageUrl\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

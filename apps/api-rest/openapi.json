@@ -489,6 +489,82 @@
         ]
       }
     },
+    "/v1/signing/{token}/signatures/{kind}/saved": {
+      "post": {
+        "operationId": "SigningController_adoptSavedSignature_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdoptedSignatureDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing saved for this signer"
+          },
+          "409": {
+            "description": "consentRequired"
+          }
+        },
+        "tags": [
+          "signing"
+        ]
+      },
+      "delete": {
+        "operationId": "SigningController_forgetSignature_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "sessionRequired"
+          }
+        },
+        "tags": [
+          "signing"
+        ]
+      }
+    },
     "/v1/signing/{token}/fields/{fieldId}": {
       "put": {
         "operationId": "SigningController_fillField_v1",
@@ -4004,6 +4080,45 @@
           "initials"
         ]
       },
+      "SavedSignatureDto": {
+        "type": "object",
+        "properties": {
+          "imageUrl": {
+            "type": "string",
+            "description": "Short-lived URL of the PNG"
+          }
+        },
+        "required": [
+          "imageUrl"
+        ]
+      },
+      "SavedSignaturesDto": {
+        "type": "object",
+        "properties": {
+          "signature": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SavedSignatureDto"
+              }
+            ]
+          },
+          "initials": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SavedSignatureDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "signature",
+          "initials"
+        ]
+      },
       "SignerProgressDto": {
         "type": "object",
         "properties": {
@@ -4106,6 +4221,18 @@
           "signatures": {
             "$ref": "#/components/schemas/AdoptedSignaturesDto"
           },
+          "savedSignatures": {
+            "description": "FR-04-033: from the member’s profile, or remembered for the email the signer verified",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SavedSignaturesDto"
+              }
+            ]
+          },
+          "canRemember": {
+            "type": "boolean",
+            "description": "Verified by email: \"remember\" works when adopting a signature"
+          },
           "progress": {
             "$ref": "#/components/schemas/SignerProgressDto"
           },
@@ -4125,6 +4252,8 @@
           "completedFields",
           "senderValues",
           "signatures",
+          "savedSignatures",
+          "canRemember",
           "progress",
           "preview"
         ]
@@ -4156,6 +4285,10 @@
           "typedText": {
             "type": "string",
             "description": "Typed signatures: the text as typed"
+          },
+          "remember": {
+            "type": "boolean",
+            "description": "Remember it for this signer’s email; ignored unless canRemember"
           }
         },
         "required": [

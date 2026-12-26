@@ -53,6 +53,8 @@ export const signerSessions = pgTable(
       .references(() => recipients.id, { onDelete: 'cascade' }),
     tokenVersion: integer('token_version').notNull(),
     method: signerSessionMethod('method').notNull().default('code'),
+    /** Where the code went; null for a member's login and for sessions from before this column. */
+    channel: verificationMethod('channel'),
     /** SHA-256 of the session cookie's secret; the secret itself is never stored. */
     secretHash: text('secret_hash').notNull(),
     verifiedAt: ts('verified_at').notNull().defaultNow(),
@@ -114,4 +116,25 @@ export const adoptedSignatures = pgTable(
     ...timestamps,
   },
   (t) => [index('adopted_signatures_recipient_idx').on(t.recipientId, t.kind)],
+);
+
+/**
+ * The signature and initials remembered for a signer without an account, by the
+ * email they verified (extends FR-04-033). Global like `users`: it belongs to
+ * the person and is only ever returned to them, never to an organization.
+ */
+export const rememberedSignatures = pgTable(
+  'remembered_signatures',
+  {
+    id: id(),
+    /** Normalized (lower case). */
+    email: text('email').notNull(),
+    kind: signatureKind('kind').notNull(),
+    method: signatureMethod('method').notNull(),
+    font: text('font'),
+    typedText: text('typed_text'),
+    storageKey: text('storage_key').notNull(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('remembered_signatures_email_kind_uq').on(t.email, t.kind)],
 );

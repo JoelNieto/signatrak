@@ -7,9 +7,10 @@ import { NameSection } from './name-section';
 import { NotificationsSection } from './notifications-section';
 import { PasswordSection } from './password-section';
 import { SessionsSection } from './sessions-section';
+import { SignatureSection } from './signature-section';
 import { TwoFactorSection } from './two-factor-section';
 
-/** Mi perfil (FRD-01 "Screens"): name, password, second factor, sessions, activity, emails (FR-07-052). */
+/** Mi perfil (FRD-01 "Screens"): name, saved signature (FR-01-051), password, second factor, sessions, activity, emails (FR-07-052). */
 @Component({
   selector: 'st-profile-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -20,6 +21,7 @@ import { TwoFactorSection } from './two-factor-section';
     PasswordSection,
     RouterLink,
     SessionsSection,
+    SignatureSection,
     TranslatePipe,
     TwoFactorSection,
   ],
@@ -44,6 +46,7 @@ import { TwoFactorSection } from './two-factor-section';
         </nav>
         <div class="flex min-w-0 max-w-3xl flex-1 flex-col gap-5">
           <st-name-section id="datos" class="scroll-mt-6" />
+          <st-signature-section id="firma" class="scroll-mt-6" />
           <st-password-section id="contrasena" class="scroll-mt-6" />
           <st-two-factor-section id="seguridad" class="scroll-mt-6" />
           <st-notifications-section id="avisos" class="scroll-mt-6" />
@@ -57,6 +60,7 @@ import { TwoFactorSection } from './two-factor-section';
 export class ProfilePage {
   protected readonly sections: { id: string; label: MessageKey }[] = [
     { id: 'datos', label: 'profile.name.title' },
+    { id: 'firma', label: 'profile.signature.title' },
     { id: 'contrasena', label: 'profile.password.title' },
     { id: 'seguridad', label: 'profile.mfa.title' },
     { id: 'avisos', label: 'profile.notifications.title' },

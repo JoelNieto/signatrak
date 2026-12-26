@@ -16,6 +16,7 @@ import {
   signerProgress,
   signingLinkProblem,
   validateFieldValue,
+  checkSignatureInput,
   validateSignatureImage,
   type SignerField,
   type SigningLinkInput,
@@ -162,6 +163,24 @@ describe('adopted signature (FR-04-031, BR-04-08)', () => {
     big.set(png);
     expect(validateSignatureImage(big)).toBe('signatureTooLarge');
     expect(validateSignatureImage(png)).toBeNull();
+  });
+
+  it('FR-04-030, FR-01-051: a typed signature needs one of the fonts and 1 to 100 characters', () => {
+    const image = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+    const typed = { method: 'type' as const, image, font: 'caveat', typedText: ' Ana ' };
+    expect(checkSignatureInput(typed)).toEqual({ issue: null, font: 'caveat', typedText: 'Ana' });
+    expect(checkSignatureInput({ ...typed, font: 'arial' }).issue).toBe('invalidSignatureFont');
+    expect(checkSignatureInput({ ...typed, typedText: ' ' }).issue).toBe('invalidTypedSignature');
+    expect(checkSignatureInput({ ...typed, typedText: 'a'.repeat(101) }).issue).toBe(
+      'invalidTypedSignature',
+    );
+    // Drawn and uploaded signatures keep no text or font.
+    expect(checkSignatureInput({ ...typed, method: 'draw' })).toEqual({
+      issue: null,
+      font: null,
+      typedText: null,
+    });
+    expect(checkSignatureInput({ ...typed, image: new Uint8Array() }).issue).toBe('signatureEmpty');
   });
 });
 

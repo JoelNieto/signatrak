@@ -13,6 +13,19 @@ import { sql } from 'drizzle-orm';
 import { id, timestamps, ts } from './columns';
 import { memberRole } from './enums';
 
+/** FR-01-051: one saved image, as made in the signature pad (FR-04-030). */
+export interface SavedSignature {
+  method: 'draw' | 'type' | 'upload';
+  font: string | null;
+  typedText: string | null;
+  storageKey: string;
+}
+
+export interface SavedSignatures {
+  signature?: SavedSignature;
+  initials?: SavedSignature;
+}
+
 /**
  * FRD-01. Users are global; access to data is always through a membership.
  * Better Auth's user model (FRD-01 Decisions): the password lives in `accounts`,
@@ -34,8 +47,8 @@ export const users = pgTable(
     lockedUntil: ts('locked_until'),
     /** FR-01-040: the organization a new session opens in. */
     lastOrganizationId: uuid('last_organization_id'),
-    /** Saved signature: { method, image | text + font } as adopted in the SigningPad. */
-    savedSignature: jsonb('saved_signature'),
+    /** FR-01-051: the member's saved signature and initials; the PNGs live in object storage. */
+    savedSignature: jsonb('saved_signature').$type<SavedSignatures>(),
     /** FR-07-052: member emails turned off; missing keys count as on. */
     notificationPreferences: jsonb('notification_preferences')
       .$type<Record<string, boolean>>()

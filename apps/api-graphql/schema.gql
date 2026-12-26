@@ -378,6 +378,7 @@ type Mutation {
 
   """Returns how many fields were deleted; sender fields too"""
   deleteFields(envelopeId: ID!, ids: [ID!]!): Int!
+  deleteSignature(kind: SignatureKind!): SavedSignatures!
 
   """FR-05-043"""
   deleteTemplate(id: ID!): Boolean!
@@ -419,6 +420,7 @@ type Mutation {
 
   """FR-05-002; returns the new template"""
   saveEnvelopeAsTemplate(envelopeId: ID!, input: CreateTemplateInput!): ID!
+  saveSignature(input: SaveSignatureInput!): SavedSignatures!
 
   """FR-03-058, FR-06-050"""
   sealedDownloadUrl(envelopeId: ID!, part: SealedPart!): String!
@@ -525,6 +527,7 @@ type Query {
   organization: Organization!
   pageImageUrl(documentId: ID!, page: Int!): String!
   recipientSuggestions(query: String!): [RecipientSuggestion!]!
+  savedSignatures: SavedSignatures!
   securityEvents: [SecurityEvent!]!
   template(id: ID!): TemplateDetail!
   templatePageImageUrl(documentId: ID!, page: Int!): String!
@@ -605,6 +608,29 @@ input RoleFillInput {
   key: String!
   name: String
   phone: String
+}
+
+input SaveSignatureInput {
+  """Typed signatures"""
+  font: String
+
+  """PNG or JPG, base64, at most 2 MB decoded (BR-04-08)"""
+  image: String!
+  kind: SignatureKind!
+  method: SignatureMethod!
+
+  """Typed signatures: the text as typed"""
+  typedText: String
+}
+
+type SavedSignature {
+  imageUrl: String!
+  method: SignatureMethod!
+}
+
+type SavedSignatures {
+  initials: SavedSignature
+  signature: SavedSignature
 }
 
 enum SealedPart {
@@ -744,6 +770,17 @@ enum SenderFieldType {
 input SenderValueInput {
   key: String!
   value: String
+}
+
+enum SignatureKind {
+  initials
+  signature
+}
+
+enum SignatureMethod {
+  draw
+  type
+  upload
 }
 
 type Subscription {

@@ -19,6 +19,7 @@ import {
   ApiCreatedResponse,
   ApiFoundResponse,
   ApiGoneResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiCookieAuth,
@@ -189,7 +190,38 @@ export class SigningController {
       image: Buffer.from(body.image, 'base64'),
       font: body.font,
       typedText: body.typedText,
+      remember: body.remember,
     });
+  }
+
+  /** FR-04-033: adopt the one saved in the member's profile or remembered for the email. */
+  @Post('signatures/:kind/saved')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @ApiOkResponse({ type: AdoptedSignatureDto })
+  @ApiNotFoundResponse({ description: 'Nothing saved for this signer' })
+  @ApiConflictResponse({ description: 'consentRequired' })
+  adoptSavedSignature(
+    @Param('token') token: string,
+    @Param('kind') kind: string,
+    @Req() req: HttpRequestLike,
+  ): Promise<AdoptedSignatureDto> {
+    if (!SIGNATURE_KINDS.includes(kind as SignatureKind)) throw new BadRequestException();
+    return this.documents.adoptSaved(signerRequest(req, token), kind as SignatureKind);
+  }
+
+  /** Forget the signature or initials remembered for the signer's email. */
+  @Delete('signatures/:kind/saved')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  @ApiUnauthorizedResponse({ description: 'sessionRequired' })
+  async forgetSignature(
+    @Param('token') token: string,
+    @Param('kind') kind: string,
+    @Req() req: HttpRequestLike,
+  ): Promise<void> {
+    if (!SIGNATURE_KINDS.includes(kind as SignatureKind)) throw new BadRequestException();
+    await this.documents.forgetSaved(signerRequest(req, token), kind as SignatureKind);
   }
 
   /** FR-04-032, FR-04-034: fill or sign one of the signer's own fields. */

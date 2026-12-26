@@ -66,6 +66,11 @@ export interface AdoptedSignature {
   imageUrl: string;
 }
 
+/** FR-04-033: an image saved in the member's profile or remembered for the signer's email. */
+export interface SavedSignature {
+  imageUrl: string;
+}
+
 /**
  * FR-05-056: a value the sender filled, printed on the page as text. Not a
  * field: it cannot be selected or changed and does not count toward progress.
@@ -127,6 +132,10 @@ export interface SignerEnvelope {
   /** Older servers may leave it out. */
   completedFields?: CompletedField[];
   signatures: { signature: AdoptedSignature | null; initials: AdoptedSignature | null };
+  /** FR-04-033. Older servers may leave it out. */
+  savedSignatures?: { signature: SavedSignature | null; initials: SavedSignature | null };
+  /** The signer verified by email, so a signature can be remembered for it. */
+  canRemember?: boolean;
   progress: SignerProgress;
   preview: { name: string; dateSigned: string };
 }
@@ -230,9 +239,24 @@ export class SigningApi {
 
   adoptSignature(
     kind: SignatureKind,
-    body: { method: SignatureMethod; image: string; font?: string; typedText?: string },
+    body: {
+      method: SignatureMethod;
+      image: string;
+      font?: string;
+      typedText?: string;
+      remember?: boolean;
+    },
   ): Promise<AdoptedSignature> {
     return this.call(this.http.put<AdoptedSignature>(`${this.base}/signatures/${kind}`, body));
+  }
+
+  /** FR-04-033. */
+  adoptSaved(kind: SignatureKind): Promise<AdoptedSignature> {
+    return this.call(this.http.post<AdoptedSignature>(`${this.base}/signatures/${kind}/saved`, {}));
+  }
+
+  forgetSaved(kind: SignatureKind): Promise<void> {
+    return this.call(this.http.delete<void>(`${this.base}/signatures/${kind}/saved`));
   }
 
   fillField(fieldId: string, value?: string): Promise<FieldChange> {

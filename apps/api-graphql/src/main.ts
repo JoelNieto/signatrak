@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { refuseCrossSiteWrites, SERVER_ENV, type ServerEnv } from '@signatrak/server/core';
 import { NotificationWorker } from '@signatrak/server/notifications';
 import { AppModule } from './app/app.module';
@@ -11,7 +12,9 @@ async function bootstrap() {
     // No .env file: rely on the real environment.
   }
 
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
+  // Saved signature images arrive as base64 (FR-01-051): up to 2 MB decoded (BR-04-08).
+  app.useBodyParser('json', { limit: '3mb' });
   app.enableShutdownHooks();
 
   // `node main.js --emit-schema` writes schema.gql (for codegen) and exits.
