@@ -17,6 +17,7 @@ import {
 } from '@signatrak/server/db';
 import {
   inAppKindOf,
+  normalizeEmail,
   notificationPreferencesOf,
   preferenceFor,
   wantsEmail,
@@ -86,6 +87,19 @@ export class QueuedNotifier extends Notifier {
         : [],
     );
 
+    const emails = (n: EnvelopeNotification): boolean => {
+      const audience = audienceOf(n);
+      const preferences = preferencesOf.get(ownerOf.get(n.envelopeId)?.senderId ?? '');
+      return (
+        !inAppKindOf(n.kind, audience) || !preferences || wantsEmail(preferences, n.kind, audience)
+      );
+    };
+    // BR-07-08: a sender who is also a recipient gets the sender version only. If they
+    // turned that one off, the recipient's still goes out: it is their copy (BR-07-02).
+    const toSenders = new Set(
+      list.filter((n) => audienceOf(n) === 'sender' && emails(n)).map(eventAndAddress),
+    );
+
     const rows = [];
     const bell = [];
     for (const n of list) {
@@ -103,8 +117,8 @@ export class QueuedNotifier extends Notifier {
           params: bellParamsOf(n),
         });
       }
-      const preferences = preferencesOf.get(owner.senderId);
-      if (inAppKind && preferences && !wantsEmail(preferences, n.kind, audience)) continue;
+      if (!emails(n)) continue;
+      if (audience !== null && audience !== 'sender' && toSenders.has(eventAndAddress(n))) continue;
       const id = randomUUID();
       rows.push({
         id,
@@ -148,4 +162,9 @@ export class QueuedNotifier extends Notifier {
 
 function audienceOf(n: EnvelopeNotification): string | null {
   return 'audience' in n ? n.audience : null;
+}
+
+/** The same event for the same person, whichever version of the email it is. */
+function eventAndAddress(n: EnvelopeNotification): string {
+  return `${n.envelopeId}:${n.kind}:${normalizeEmail(n.to.email)}`;
 }

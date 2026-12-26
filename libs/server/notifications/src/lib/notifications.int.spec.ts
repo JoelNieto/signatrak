@@ -384,6 +384,77 @@ describe('NotificationDispatcher (FR-07-002)', () => {
   });
 });
 
+describe('one email per event (BR-07-08)', () => {
+  /** The sender is also a recipient, with their email typed in another case, next to Luis. */
+  const enqueueFor = async (kind: 'envelope_completed' | 'expiring_soon') => {
+    const { envelope, signer } = await sentEnvelope();
+    const base = { envelopeId: envelope.id, envelopeTitle: envelope.title };
+    const sender = { name: t.owner.name, email: t.owner.email };
+    const others = [{ ...sender, email: t.owner.email.toUpperCase() }, signer].map((p) => ({
+      name: p.name,
+      email: p.email,
+    }));
+    const list: EnvelopeNotification[] =
+      kind === 'envelope_completed'
+        ? [
+            ...others.map((to) => ({ ...base, kind, to, audience: 'recipient' as const })),
+            { ...base, kind, to: sender, audience: 'sender' },
+          ]
+        : [
+            ...others.map((to) => ({
+              ...base,
+              kind,
+              to,
+              expiresAt: envelope.expiresAt,
+              audience: 'signer' as const,
+            })),
+            { ...base, kind, to: sender, expiresAt: envelope.expiresAt, audience: 'sender' },
+          ];
+    await db.transaction((tx) => notifier.enqueue(tx, list));
+    return (await rowsFor(envelope.id)).map((r) => [r.toAddress.toLowerCase(), r.audience]).sort();
+  };
+  const owner = () => t.owner.email.toLowerCase();
+
+  it('AC-07-16: a sender who is also a Copia recipient gets one completed email', async () => {
+    expect(await enqueueFor('envelope_completed')).toEqual(
+      [
+        ['luis@cliente.pa', 'recipient'],
+        [owner(), 'sender'],
+      ].sort(),
+    );
+  });
+
+  it('a sender who is also a signer gets one expiring-soon email', async () => {
+    expect(await enqueueFor('expiring_soon')).toEqual(
+      [
+        ['luis@cliente.pa', 'signer'],
+        [owner(), 'sender'],
+      ].sort(),
+    );
+  });
+
+  it('BR-07-02: with the sender version turned off, their copy as a recipient still goes out', async () => {
+    const setCompleted = (envelopeCompleted: boolean) =>
+      db
+        .update(users)
+        .set({
+          notificationPreferences: { recipientSigned: true, envelopeCompleted, expiringSoon: true },
+        })
+        .where(eq(users.id, t.owner.id));
+    await setCompleted(false);
+    try {
+      expect(await enqueueFor('envelope_completed')).toEqual(
+        [
+          ['luis@cliente.pa', 'recipient'],
+          [owner(), 'recipient'],
+        ].sort(),
+      );
+    } finally {
+      await setCompleted(true);
+    }
+  });
+});
+
 async function trail(envelopeId: string, type: string) {
   return db
     .select()
