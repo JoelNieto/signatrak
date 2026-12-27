@@ -61,7 +61,8 @@
               "maximumError": "8kb"
             }
           ],
-          "outputHashing": "all"
+          "outputHashing": "all",
+          "statsJson": true
         },
         "development": {
           "optimization": false,
@@ -74,6 +75,19 @@
             }
           ]
         }
+      }
+    },
+    "signing-bundle": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "inputs": [
+        "{workspaceRoot}/tools/check-signing-bundle.mjs",
+        { "dependentTasksOutputFiles": "**/*" }
+      ],
+      "cache": true,
+      "options": {
+        "command": "node tools/check-signing-bundle.mjs dist/apps/web",
+        "cwd": "{workspaceRoot}"
       }
     },
     "serve": {

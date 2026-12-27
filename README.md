@@ -83,6 +83,7 @@ tests); production ignores them.
 | Lint, typecheck, test, build everything          | `pnpm nx run-many -t lint typecheck test build`                               |
 | Only what changed                                | `pnpm nx affected -t lint typecheck test build`                               |
 | E2E (Playwright)                                 | `pnpm e2e`                                                                    |
+| Check what signers download (FR-04-052)          | `pnpm nx run web:signing-bundle`                                              |
 | Change the DB schema                             | edit `libs/server/db/src/lib/schema`, then `pnpm db:generate --name=<change>` |
 | Regenerate GraphQL schema, web types and OpenAPI | `pnpm codegen`                                                                |
 

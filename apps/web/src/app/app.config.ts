@@ -7,9 +7,7 @@ import {
   withInMemoryScrolling,
   withViewTransitions,
 } from '@angular/router';
-import { provideDataAccess } from '@signatrak/web/data-access';
-import { onShellViewTransition, SignaTrakTitleStrategy } from '@signatrak/web/feature-shell';
-import { environment } from '../environments/environment';
+import { onShellViewTransition, SignaTrakTitleStrategy } from '@signatrak/web/ui';
 import { appRoutes } from './app.routes';
 
 export const appConfig: ApplicationConfig = {
@@ -29,6 +27,5 @@ export const appConfig: ApplicationConfig = {
     // Audit finding A1: every page names itself in the browser tab.
     { provide: TitleStrategy, useClass: SignaTrakTitleStrategy },
     provideHttpClient(withFetch()),
-    provideDataAccess(environment),
   ],
 };
