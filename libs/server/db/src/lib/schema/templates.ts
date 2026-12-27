@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { FieldStyle } from '@signatrak/shared/domain';
 import { id, timestamps, ts } from './columns';
 import { organizations, users } from './accounts';
 import { fieldType, recipientType, verificationMethod } from './enums';
@@ -134,6 +135,8 @@ export const templateFields = pgTable(
     label: text('label'),
     placeholder: text('placeholder'),
     maxLength: integer('max_length'),
+    /** FRD-09: how its text prints; null is the default style (BR-09-08). */
+    style: jsonb('style').$type<FieldStyle>(),
     ...timestamps,
   },
   (t) => [

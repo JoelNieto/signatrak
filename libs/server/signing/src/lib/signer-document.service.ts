@@ -38,6 +38,7 @@ import {
   isUuid,
   signerProgress,
   validateFieldValue,
+  type FieldStyle,
   type FieldType,
   type SenderFieldType,
   type SignatureInput,
@@ -67,6 +68,8 @@ export interface SignerFieldView {
   label: string | null;
   placeholder: string | null;
   maxLength: number | null;
+  /** FRD-09: how its value looks; null is the default style. */
+  style: FieldStyle | null;
   /** Lista: what the signer picks from (FR-04-034). */
   options: string[] | null;
   value: string | null;
@@ -90,6 +93,7 @@ export interface SenderValueView {
   /** As sealing prints it (FR-05-057): dd/mm/aaaa, es-PA separators. */
   text: string;
   multiline: boolean;
+  style: FieldStyle | null;
 }
 
 /**
@@ -107,6 +111,7 @@ export interface CompletedFieldView {
   /** text: Texto, Lista, Nombre, Fecha de firma; check: a ticked Casilla; image: Firma, Iniciales. */
   kind: 'text' | 'check' | 'image';
   text: string | null;
+  style: FieldStyle | null;
   /** Short-lived URL of the signature PNG (XR-06). */
   imageUrl: string | null;
   /** Shown as `sign.otherSigner`. */
@@ -290,6 +295,7 @@ export class SignerDocumentService {
                   f.value,
                 ),
                 multiline: f.multiline,
+                style: f.style,
               },
             ],
       ),
@@ -703,6 +709,7 @@ export class SignerDocumentService {
         y: f.y,
         width: f.width,
         height: f.height,
+        style: f.style,
         signerName,
       };
       if (f.type === 'signature' || f.type === 'initials') {
@@ -799,6 +806,7 @@ function fieldView(f: FieldRow): SignerFieldView {
     label: f.label,
     placeholder: f.placeholder,
     maxLength: f.maxLength,
+    style: f.style,
     options: f.options,
     value: f.value,
     filled: f.filledAt !== null,

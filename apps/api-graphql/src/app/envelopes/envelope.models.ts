@@ -1,5 +1,8 @@
 import { Field, Float, ID, InputType, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
 import {
+  FIELD_ALIGNS,
+  FIELD_COLOURS,
+  FIELD_FONTS,
   ENVELOPE_STATUSES,
   FIELD_TYPES,
   RECIPIENT_DELIVERY_STATUSES,
@@ -13,6 +16,9 @@ import {
   type RecipientType,
   type SenderFieldType,
   type VerificationMethod,
+  type FieldAlign,
+  type FieldColour,
+  type FieldFont,
 } from '@signatrak/shared/domain';
 import { QUICK_FILTERS, SEALED_PARTS, type QuickFilter } from '@signatrak/server/envelopes';
 import { SENDER_ACTIONS } from '@signatrak/shared/domain';
@@ -33,6 +39,9 @@ export const RecipientTypeEnum = asEnum(RECIPIENT_TYPES);
 export const VerificationMethodEnum = asEnum(VERIFICATION_METHODS);
 export const FieldTypeEnum = asEnum(FIELD_TYPES);
 export const SenderFieldTypeEnum = asEnum(SENDER_FIELD_TYPES);
+export const FieldColourEnum = asEnum(FIELD_COLOURS);
+export const FieldFontEnum = asEnum(FIELD_FONTS);
+export const FieldAlignEnum = asEnum(FIELD_ALIGNS);
 export const QuickFilterEnum = asEnum(QUICK_FILTERS);
 export const SenderActionEnum = asEnum(SENDER_ACTIONS);
 export const SealingStatusEnum = asEnum(['notApplicable', 'sealing', 'sealed', 'failed'] as const);
@@ -51,6 +60,9 @@ registerEnumType(SenderFieldTypeEnum, {
   name: 'SenderFieldType',
   description: 'FR-05-050: Texto, Fecha, Número or Lista',
 });
+registerEnumType(FieldColourEnum, { name: 'FieldColour', description: 'BR-09-01' });
+registerEnumType(FieldFontEnum, { name: 'FieldFont' });
+registerEnumType(FieldAlignEnum, { name: 'FieldAlign' });
 registerEnumType(QuickFilterEnum, { name: 'EnvelopeQuickFilter' });
 registerEnumType(SenderActionEnum, { name: 'SenderAction' });
 registerEnumType(SealingStatusEnum, { name: 'SealingStatus' });
@@ -97,6 +109,29 @@ export class RecipientModel {
   @Field(() => Date, { nullable: true }) lastReminderAt!: Date | null;
 }
 
+/** FRD-09 */
+@ObjectType('FieldStyle')
+export class FieldStyleModel {
+  @Field(() => FieldColourEnum) colour!: FieldColour;
+  @Field(() => Boolean) bold!: boolean;
+  @Field(() => Boolean) italic!: boolean;
+  @Field(() => Int, { nullable: true, description: 'Points; null: Automático' }) size!:
+    number | null;
+  @Field(() => FieldAlignEnum) align!: FieldAlign;
+  @Field(() => FieldFontEnum) font!: FieldFont;
+}
+
+@InputType()
+export class FieldStyleInput {
+  @Field(() => FieldColourEnum) colour!: FieldColour;
+  @Field(() => Boolean) bold!: boolean;
+  @Field(() => Boolean) italic!: boolean;
+  @Field(() => Int, { nullable: true, description: 'Points; null: Automático' }) size!:
+    number | null;
+  @Field(() => FieldAlignEnum) align!: FieldAlign;
+  @Field(() => FieldFontEnum) font!: FieldFont;
+}
+
 @ObjectType('Field')
 export class FieldModel {
   @Field(() => ID) id!: string;
@@ -112,6 +147,8 @@ export class FieldModel {
   @Field(() => String, { nullable: true }) label!: string | null;
   @Field(() => String, { nullable: true }) placeholder!: string | null;
   @Field(() => Int, { nullable: true }) maxLength!: number | null;
+  @Field(() => FieldStyleModel, { nullable: true, description: 'Null: the default style' })
+  style!: FieldStyleModel | null;
   @Field(() => [String], { nullable: true, description: 'Lista: the options (FR-03-023)' })
   options!: string[] | null;
 }
@@ -134,6 +171,8 @@ export class SenderFieldModel {
   @Field(() => String) label!: string;
   @Field(() => String, { nullable: true }) placeholder!: string | null;
   @Field(() => Int, { nullable: true }) maxLength!: number | null;
+  @Field(() => FieldStyleModel, { nullable: true, description: 'Null: the default style' })
+  style!: FieldStyleModel | null;
   @Field(() => Boolean) multiline!: boolean;
   @Field(() => Float, { nullable: true }) minValue!: number | null;
   @Field(() => Float, { nullable: true }) maxValue!: number | null;
@@ -328,6 +367,8 @@ export class SenderFieldInput {
   @Field(() => Boolean, { nullable: true }) required?: boolean;
   @Field(() => String, { nullable: true }) placeholder?: string | null;
   @Field(() => Int, { nullable: true }) maxLength?: number | null;
+  @Field(() => FieldStyleInput, { nullable: true, description: 'Omit for the default style' })
+  style?: FieldStyleInput | null;
   @Field(() => Boolean, { nullable: true }) multiline?: boolean | null;
   @Field(() => Float, { nullable: true }) minValue?: number | null;
   @Field(() => Float, { nullable: true }) maxValue?: number | null;
@@ -357,6 +398,8 @@ export class FieldInput {
   @Field(() => String, { nullable: true }) label?: string | null;
   @Field(() => String, { nullable: true }) placeholder?: string | null;
   @Field(() => Int, { nullable: true }) maxLength?: number | null;
+  @Field(() => FieldStyleInput, { nullable: true, description: 'Omit for the default style' })
+  style?: FieldStyleInput | null;
   @Field(() => [String], { nullable: true, description: 'Lista: 2 to 20 options (FR-03-023)' })
   options?: string[] | null;
 }

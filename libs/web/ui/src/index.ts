@@ -5,6 +5,7 @@ export * from './lib/input/input';
 export * from './lib/dialog/dialog';
 export * from './lib/signer/signer-colours';
 export * from './lib/icon/icon';
+export * from './lib/field-text/field-text';
 export * from './lib/menu/menu';
 export * from './lib/toast/toast';
 export * from './lib/pagination/pagination';

@@ -7,6 +7,7 @@ export * from './lib/contact';
 export * from './lib/send-validation';
 export * from './lib/sender-actions';
 export * from './lib/fields';
+export * from './lib/field-style';
 export * from './lib/signer-colours';
 export * from './lib/signing';
 export * from './lib/sealing';

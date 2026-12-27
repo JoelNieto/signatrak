@@ -275,11 +275,13 @@ export class SealingService {
                     f.value,
                   ),
                   multiline: f.multiline,
+                  style: f.style,
                 }
               : null;
           }
-          if (f.type === 'checkbox') return f.value === 'true' ? { ...box, kind: 'check' } : null;
-          return f.value ? { ...box, kind: 'text', text: f.value } : null;
+          if (f.type === 'checkbox')
+            return f.value === 'true' ? { ...box, kind: 'check', style: f.style } : null;
+          return f.value ? { ...box, kind: 'text', text: f.value, style: f.style } : null;
         })
         .filter((f): f is FlattenField => f !== null);
       let result = await flattenFields(bytes, toDraw);

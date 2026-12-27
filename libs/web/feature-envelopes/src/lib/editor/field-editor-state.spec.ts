@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_FIELD_STYLE } from '@signatrak/shared/domain';
 import {
   clampToPage,
+  copyStyleToDocument,
   copyToAllPages,
   diffFields,
+  duplicateField,
   FieldHistory,
   placeField,
   SENDER,
@@ -160,5 +163,40 @@ describe('field editor state', () => {
     h.push([{ ...f, label: 'Fecha de inicio' }]);
     h.assignSaved(new Map([[f.key, { id: 'srv-2', senderKey: 'fecha-de-inicio' }]]));
     expect(h.current[0]).toMatchObject({ id: 'srv-2', senderKey: 'fecha-de-inicio' });
+  });
+
+  it('FR-09-008, AC-09-08: copies a style to the document in one undoable action', () => {
+    const at = { x: 300, y: 400 };
+    const text = placeField({ ...base, type: 'text' }, at, LETTER);
+    const source = {
+      ...text,
+      key: 'source',
+      style: { ...DEFAULT_FIELD_STYLE, colour: 'red' as const, bold: true },
+    };
+    const name = placeField({ ...base, type: 'name' }, at, LETTER);
+    const check = placeField({ ...base, type: 'checkbox' }, at, LETTER);
+    const sign = placeField({ ...base, type: 'signature' }, at, LETTER);
+    const elsewhere = placeField({ ...base, documentId: 'd2', type: 'text' }, at, LETTER);
+    const h = new FieldHistory([source, name, check, sign, elsewhere]);
+
+    const { fields, count } = copyStyleToDocument(h.current, source);
+    h.push(fields);
+    expect(count).toBe(3);
+    expect(h.current.map((f) => f.style)).toEqual([
+      source.style,
+      source.style,
+      { ...DEFAULT_FIELD_STYLE, colour: 'red' }, // a Casilla takes only the colour
+      null,
+      null,
+    ]);
+    expect(h.undo().map((f) => f.style)).toEqual([source.style, null, null, null, null]);
+  });
+
+  it('FR-09-007, FR-09-010: a style is saved, and a copy keeps it', () => {
+    const f = { ...placeField({ ...base, type: 'text' }, { x: 300, y: 400 }, LETTER), id: 'f1' };
+    expect(f.style).toBeNull();
+    const styled = { ...f, style: { ...DEFAULT_FIELD_STYLE, italic: true } };
+    expect(diffFields([f], [styled]).upserts).toEqual([styled]);
+    expect(duplicateField(styled, LETTER).style).toEqual(styled.style);
   });
 });

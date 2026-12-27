@@ -98,6 +98,14 @@ const TemplateDetailQuery = graphql(`
         label
         placeholder
         maxLength
+        style {
+          colour
+          bold
+          italic
+          size
+          align
+          font
+        }
         options
       }
       senderFields {
@@ -114,6 +122,14 @@ const TemplateDetailQuery = graphql(`
         required
         placeholder
         maxLength
+        style {
+          colour
+          bold
+          italic
+          size
+          align
+          font
+        }
         multiline
         minValue
         maxValue

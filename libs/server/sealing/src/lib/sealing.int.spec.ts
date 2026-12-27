@@ -26,6 +26,7 @@ import {
   type ServerEnv,
   type StorageService,
 } from '@signatrak/server/core';
+import { DEFAULT_FIELD_STYLE } from '@signatrak/shared/domain';
 import { AuditService } from '@signatrak/server/audit';
 import { createSelfIssuedSeal, openWithPdfJs } from '@signatrak/server/pdf';
 import { SealKeys } from './seal-keys.provider';
@@ -302,6 +303,8 @@ describe('sealing job (FRD-06)', () => {
       width: 200,
       height: 20,
       value,
+      // FRD-09: sealing hands the style to the PDF.
+      style: { ...DEFAULT_FIELD_STYLE, font: 'mono' as const },
     });
     await db
       .insert(fields)
@@ -324,6 +327,8 @@ describe('sealing job (FRD-06)', () => {
     await task.destroy();
     expect(text).toContain('1,200.00');
     expect(text).toContain('15/01/2027');
+    const pdf = new TextDecoder('latin1').decode(objects.get(artifact.sealedPdfStorageKey));
+    expect(pdf).toContain('/Courier');
   });
 
   it('AC-06-10: a second job or run for the same envelope seals nothing again', async () => {

@@ -11,7 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { LIMITS } from '@signatrak/shared/domain';
+import { LIMITS, type FieldStyle } from '@signatrak/shared/domain';
 import { id, timestamps, ts } from './columns';
 import {
   envelopeStatus,
@@ -214,6 +214,8 @@ export const fields = pgTable(
     label: text('label'),
     placeholder: text('placeholder'),
     maxLength: integer('max_length'),
+    /** FRD-09: how its text prints; null is the default style (BR-09-08). */
+    style: jsonb('style').$type<FieldStyle>(),
     /** What the signer filled, or the sender's value for a sender field (FR-05-054). */
     value: text('value'),
     /**

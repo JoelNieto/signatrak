@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, type Observable } from 'rxjs';
+import type { FieldStyle } from '@signatrak/shared/domain';
 
 /*
  * The signer ceremony talks to the token-scoped REST API with HttpClient only
@@ -50,6 +51,8 @@ export interface SignerField {
   label: string | null;
   placeholder: string | null;
   maxLength: number | null;
+  /** FRD-09: how its value looks; empty is the default style. */
+  style?: FieldStyle | null;
   /** Lista: what the signer picks from (FR-04-034). */
   options: string[] | null;
   value: string | null;
@@ -86,6 +89,7 @@ export interface SenderValue {
   /** As the sealed PDF prints it: dd/mm/aaaa, es-PA separators. */
   text: string;
   multiline: boolean;
+  style?: FieldStyle | null;
 }
 
 /**
@@ -101,6 +105,7 @@ export interface CompletedField {
   width: number;
   height: number;
   kind: 'text' | 'check' | 'image';
+  style?: FieldStyle | null;
   text: string | null;
   imageUrl: string | null;
   signerName: string;

@@ -1,6 +1,8 @@
 import { Field, Float, ID, InputType, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
 import type { FieldType, RecipientType, VerificationMethod } from '@signatrak/shared/domain';
 import {
+  FieldStyleInput,
+  FieldStyleModel,
   FieldTypeEnum,
   PageSizeModel,
   RecipientTypeEnum,
@@ -66,6 +68,8 @@ export class TemplateFieldModel {
   @Field(() => String, { nullable: true }) label!: string | null;
   @Field(() => String, { nullable: true }) placeholder!: string | null;
   @Field(() => Int, { nullable: true }) maxLength!: number | null;
+  @Field(() => FieldStyleModel, { nullable: true, description: 'Null: the default style' })
+  style!: FieldStyleModel | null;
   @Field(() => [String], { nullable: true, description: 'Lista: the options (FR-03-023)' })
   options!: string[] | null;
 }
@@ -177,6 +181,8 @@ export class TemplateFieldInput {
   @Field(() => String, { nullable: true }) label?: string | null;
   @Field(() => String, { nullable: true }) placeholder?: string | null;
   @Field(() => Int, { nullable: true }) maxLength?: number | null;
+  @Field(() => FieldStyleInput, { nullable: true, description: 'Omit for the default style' })
+  style?: FieldStyleInput | null;
   @Field(() => [String], { nullable: true, description: 'Lista: 2 to 20 options (FR-03-023)' })
   options?: string[] | null;
 }

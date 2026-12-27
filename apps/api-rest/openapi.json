@@ -3812,6 +3812,56 @@
           "pages"
         ]
       },
+      "FieldStyleDto": {
+        "type": "object",
+        "properties": {
+          "colour": {
+            "type": "string",
+            "enum": [
+              "ink",
+              "black",
+              "blue",
+              "red",
+              "grey"
+            ]
+          },
+          "bold": {
+            "type": "boolean"
+          },
+          "italic": {
+            "type": "boolean"
+          },
+          "size": {
+            "type": "number",
+            "nullable": true,
+            "description": "Points; null: Automático"
+          },
+          "align": {
+            "type": "string",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ]
+          },
+          "font": {
+            "type": "string",
+            "enum": [
+              "sans",
+              "serif",
+              "mono"
+            ]
+          }
+        },
+        "required": [
+          "colour",
+          "bold",
+          "italic",
+          "size",
+          "align",
+          "font"
+        ]
+      },
       "SignerFieldDto": {
         "type": "object",
         "properties": {
@@ -3867,6 +3917,16 @@
             "type": "number",
             "nullable": true
           },
+          "style": {
+            "nullable": true,
+            "description": "Null: the default style",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FieldStyleDto"
+              }
+            ]
+          },
           "options": {
             "nullable": true,
             "description": "Lista: the options to pick from (FR-04-034)",
@@ -3900,6 +3960,7 @@
           "label",
           "placeholder",
           "maxLength",
+          "style",
           "options",
           "value",
           "filled",
@@ -3937,6 +3998,16 @@
               "image"
             ]
           },
+          "style": {
+            "nullable": true,
+            "description": "Null: the default style",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FieldStyleDto"
+              }
+            ]
+          },
           "text": {
             "type": "string",
             "nullable": true
@@ -3959,6 +4030,7 @@
           "width",
           "height",
           "kind",
+          "style",
           "text",
           "imageUrl",
           "signerName"
@@ -3996,6 +4068,16 @@
           },
           "multiline": {
             "type": "boolean"
+          },
+          "style": {
+            "nullable": true,
+            "description": "Null: the default style",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FieldStyleDto"
+              }
+            ]
           }
         },
         "required": [
@@ -4007,7 +4089,8 @@
           "height",
           "label",
           "text",
-          "multiline"
+          "multiline",
+          "style"
         ]
       },
       "AdoptedSignatureDto": {

@@ -20,7 +20,12 @@ import {
   type SealingQueue,
   type StorageService,
 } from '@signatrak/server/core';
-import { signersToNotify, type FieldType, type VerificationMethod } from '@signatrak/shared/domain';
+import {
+  signersToNotify,
+  type FieldStyle,
+  type FieldType,
+  type VerificationMethod,
+} from '@signatrak/shared/domain';
 
 /** Test-only helpers for the signing integration specs. */
 
@@ -60,6 +65,7 @@ export interface SignerSpec {
     y?: number;
     maxLength?: number;
     options?: string[];
+    style?: FieldStyle;
   }[];
 }
 
@@ -165,6 +171,7 @@ export async function sentEnvelope(
           label: f.type === 'text' ? 'Cargo' : null,
           maxLength: f.maxLength ?? null,
           options: f.options ?? null,
+          style: f.style ?? null,
         })
         .returning();
       placed.push(field);

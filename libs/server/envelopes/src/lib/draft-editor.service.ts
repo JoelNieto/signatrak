@@ -35,6 +35,7 @@ import {
   normalizePhone,
   validateFieldPlacement,
   validateSenderValue,
+  type FieldStyle,
   type FieldType,
   type RecipientType,
   type VerificationMethod,
@@ -42,6 +43,7 @@ import {
 import { lockEnvelopeFor, touchEnvelope } from './envelope-access';
 import {
   assertSignerFieldType,
+  checkedStyle,
   inRequestOrder,
   placementValues,
   planSenderFields,
@@ -91,6 +93,8 @@ export interface FieldInput {
   label?: string | null;
   placeholder?: string | null;
   maxLength?: number | null;
+  /** FRD-09; null or absent: the default style. */
+  style?: Partial<FieldStyle> | null;
   /** Lista: 2 to 20 options (FR-03-023). */
   options?: string[] | null;
 }
@@ -478,6 +482,7 @@ export class DraftEditorService {
           label,
           placeholder,
           maxLength,
+          style: checkedStyle(f.type, f.style, index),
           options,
         };
       });
@@ -500,6 +505,7 @@ export class DraftEditorService {
             label: sql`excluded.label`,
             placeholder: sql`excluded.placeholder`,
             maxLength: sql`excluded.max_length`,
+            style: sql`excluded.style`,
             options: sql`excluded.options`,
             updatedAt: sql`now()`,
           },
@@ -566,6 +572,8 @@ export class DraftEditorService {
             y: sql`excluded.y`,
             width: sql`excluded.width`,
             height: sql`excluded.height`,
+            // FRD-09 D6: the style belongs to each placement, not to the key.
+            style: sql`excluded.style`,
             updatedAt: sql`now()`,
           },
           setWhere: and(eq(fields.envelopeId, envelopeId), eq(fields.filledBy, 'sender')),
