@@ -204,6 +204,30 @@ describe('validateForSend with sender fields (FR-05-054, AC-05-14)', () => {
     ]);
   });
 
+  it('BR-09-11: blocks values, names and options with characters that cannot print', () => {
+    const issues = validateForSend({
+      documents: [{ id: 'd1' }],
+      recipients: [{ id: 'r1', name: 'Ana 😀', email: 'ana@correo.com', type: 'signer' }],
+      fields: [{ recipientId: 'r1', type: 'signature' }],
+      expiryDays: 30,
+      senderFields: [
+        { key: 'a', label: 'A', required: false, value: '😀', unprintable: ['😀'], fits: false },
+        { key: 'a', label: 'A', required: false, value: '😀', unprintable: ['😀'] },
+        { key: 'b', label: 'B', required: false, value: 'sí', unprintable: [] },
+      ],
+      unprintable: [
+        { what: 'name', recipientId: 'r1', nombre: 'Ana 😀', characters: ['😀'] },
+        { what: 'option', recipientId: 'r1', campo: 'Jornada', characters: ['李', '王'] },
+        { what: 'option', recipientId: 'r1', campo: 'Turno', characters: [] },
+      ],
+    });
+    expect(issues).toEqual([
+      { code: 'senderValueUnprintable', key: 'a', campo: 'A', caracteres: '😀' },
+      { code: 'nameUnprintable', recipientId: 'r1', nombre: 'Ana 😀', caracteres: '😀' },
+      { code: 'optionUnprintable', recipientId: 'r1', campo: 'Jornada', caracteres: '李 王' },
+    ]);
+  });
+
   it('BR-09-10: blocks a value that does not fit any one of its boxes, once per key', () => {
     const puesto = { key: 'puesto', label: 'Puesto', required: false, value: 'Asistente' };
     const issues = validateForSend({

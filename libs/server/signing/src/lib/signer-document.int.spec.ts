@@ -432,6 +432,16 @@ describe('adopt and fill (FR-04-030..036, BR-04-08, BR-04-09)', () => {
     expect(kept?.value).toBe('Gerente general');
   });
 
+  it('AC-09-14: an emoji in a Texto is refused by name; other alphabets are saved', async () => {
+    const { request, mine } = await ready([
+      { name: 'Maria', fields: [{ type: 'text' }, { type: 'signature' }] },
+    ]);
+    const refused = await reasonOf(service.fillField(request, mine[0].id, { value: 'Jefa 😀' }));
+    expect(refused).toMatchObject({ reason: 'textUnprintable', params: { caracteres: '😀' } });
+    const { field } = await service.fillField(request, mine[0].id, { value: 'Łukasz Иван' });
+    expect(field.value).toBe('Łukasz Иван');
+  });
+
   it('AC-04-16: a Lista takes one of its options, counts toward finishing and keeps it on a bad value', async () => {
     const options = ['Tiempo completo', 'Medio tiempo'];
     const { request, mine } = await ready([

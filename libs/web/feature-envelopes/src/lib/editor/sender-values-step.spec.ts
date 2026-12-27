@@ -157,16 +157,30 @@ describe('SenderValuesStep — Datos del sobre (FR-05-060)', () => {
 
   it('AC-09-12: says which value does not fit its box, beside it', () => {
     const { fixture, el } = render();
-    expect(el.querySelector('[data-does-not-fit]')).toBeNull();
+    expect(el.querySelector('[data-value-problem]')).toBeNull();
     fixture.componentRef.setInput('envelope', {
       ...draft,
       sendIssues: [{ ...draft.sendIssues[0], code: 'senderValueDoesNotFit', key: 'puesto' }],
     });
     fixture.detectChanges();
     expect(
-      [...el.querySelectorAll('[data-does-not-fit]')].map((p) =>
+      [...el.querySelectorAll('[data-value-problem]')].map((p) =>
         p.closest('tr')?.getAttribute('data-sender-value'),
       ),
     ).toEqual(['puesto']);
+  });
+
+  it('AC-09-14: names the characters a value cannot have', () => {
+    const { fixture, el } = render();
+    fixture.componentRef.setInput('envelope', {
+      ...draft,
+      sendIssues: [
+        { ...draft.sendIssues[0], code: 'senderValueUnprintable', key: 'puesto', caracteres: '😀' },
+      ],
+    });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-value-problem]')?.textContent?.trim()).toBe(
+      'El documento no puede mostrar estos caracteres: 😀. Quítalos.',
+    );
   });
 });

@@ -6,6 +6,7 @@ import {
   fieldTextFits,
   layoutFieldText,
   normalizeFieldStyle,
+  printableText,
   type FieldStyle,
 } from './field-style';
 
@@ -126,5 +127,12 @@ describe('text that does not fit (BR-09-04, BR-09-10)', () => {
         }
       }
     }
+  });
+
+  it('BR-09-11: accents join their letter and invisible characters are left out', () => {
+    expect(printableText('Pe\u0301rez\u200b\u200e')).toBe('Pérez');
+    expect(printableText('uno\ndos\ttres')).toBe('uno\ndos\ttres');
+    expect(printableText('a\u2009b\u2028c\u0007')).toBe('a b\nc');
+    expect(printableText('Ñandú “x” – €')).toBe('Ñandú “x” – €');
   });
 });

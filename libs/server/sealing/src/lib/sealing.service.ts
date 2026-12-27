@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, like, lte, or, sql } from 'drizzle-orm';
 import {
   adoptedSignatures,
   completedArtifacts,
@@ -115,6 +115,11 @@ export class SealingService {
           or(
             and(eq(sealingJobs.status, 'pending'), lte(sealingJobs.nextAttemptAt, now)),
             and(eq(sealingJobs.status, 'running'), lte(sealingJobs.updatedAt, stale)),
+            // BR-09-11: envelopes given up on when a character could not print; now it can.
+            and(
+              eq(sealingJobs.status, 'failed'),
+              like(sealingJobs.lastError, 'WinAnsi cannot encode%'),
+            ),
           ),
         )
         .orderBy(asc(sealingJobs.nextAttemptAt))

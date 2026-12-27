@@ -273,6 +273,23 @@ describe('remind (FR-03-052)', () => {
 });
 
 describe('correctRecipient (FR-03-053)', () => {
+  it('BR-09-11: a corrected name must print in the signer’s Nombre fields', async () => {
+    const { draft, people } = await readyDraft([{ name: 'Beto' }, { name: 'Carla' }]);
+    const [first] = await db.select().from(fields).where(eq(fields.envelopeId, draft.id));
+    const { id: _id, ...copy } = first;
+    await db.insert(fields).values({ ...copy, recipientId: people[0].id, type: 'name' });
+    await lifecycle.send(member(), draft.id, 'correct-key-0');
+
+    await expect(
+      lifecycle.correctRecipient(member(), people[0].id, { name: 'Beto 😀' }),
+    ).rejects.toMatchObject({ reason: 'nameUnprintable', params: { caracteres: '😀' } });
+    const fixed = await lifecycle.correctRecipient(member(), people[0].id, { name: 'Łukasz' });
+    expect(fixed.name).toBe('Łukasz');
+    // Carla has no Nombre field, so her name is not printed on the pages.
+    const other = await lifecycle.correctRecipient(member(), people[1].id, { name: 'Carla 李' });
+    expect(other.name).toBe('Carla 李');
+  });
+
   it('AC-03-08: revokes the old link, sends a new one and audits both values', async () => {
     const { draft, people } = await readyDraft([{ name: 'Beto' }]);
     await lifecycle.send(member(), draft.id, 'correct-key-1');

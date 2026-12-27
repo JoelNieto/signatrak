@@ -16,6 +16,7 @@ import {
   translate,
   type MessageKey,
 } from '@signatrak/shared/i18n';
+import { TextFonts } from './text-fonts';
 import { formatVerificationCode } from '@signatrak/shared/domain';
 
 /** Everything the certificate of completion shows (FR-06-030..033). */
@@ -99,11 +100,10 @@ export async function renderCertificate(data: CertificateData): Promise<Certific
   doc.setCreationDate(data.envelope.completedAt);
   doc.setModificationDate(data.envelope.completedAt);
 
-  const w = new Writer(doc, {
-    regular: await doc.embedFont(StandardFonts.Helvetica),
-    bold: await doc.embedFont(StandardFonts.HelveticaBold),
-    mono: await doc.embedFont(StandardFonts.Courier),
-  });
+  const fonts = new TextFonts(doc);
+  const everything = textsOf(data);
+  for (const name of Object.values(FONT)) await fonts.load(name, everything);
+  const w = new Writer(doc, fonts);
   w.newPage();
   w.logo(data.logoSvg);
   w.heading(translate('certificate.title'), 20);
@@ -227,7 +227,19 @@ export async function joinForSealing(
   return out.save({ useObjectStreams: false });
 }
 
-type FontName = 'regular' | 'bold' | 'mono';
+const FONT = {
+  regular: StandardFonts.Helvetica,
+  bold: StandardFonts.HelveticaBold,
+  mono: StandardFonts.Courier,
+} as const;
+type FontName = keyof typeof FONT;
+
+/** Every text the certificate may print, to know which fonts it needs (BR-09-11). */
+function textsOf(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (!value || typeof value !== 'object' || value instanceof Uint8Array) return '';
+  return Object.values(value).map(textsOf).join('');
+}
 
 /** A small top-to-bottom layout helper with page breaks. */
 class Writer {
@@ -238,7 +250,7 @@ class Writer {
 
   constructor(
     private readonly doc: PDFDocument,
-    private readonly fonts: Record<FontName, PDFFont>,
+    private readonly fonts: TextFonts,
   ) {}
 
   newPage(): void {
@@ -284,11 +296,12 @@ class Writer {
 
   heading(text: string, size: number): void {
     this.y -= size;
-    this.page.drawText(this.safe(text, 'bold'), {
+    const { font, text: printed } = this.fonts.pick(FONT.bold, text);
+    this.page.drawText(printed, {
       x: PAGE.margin,
       y: this.y,
       size,
-      font: this.fonts.bold,
+      font,
       color: COLOR.ink,
     });
     this.y -= 10;
@@ -304,11 +317,12 @@ class Writer {
       borderColor: COLOR.danger,
       borderWidth: 1,
     });
-    this.page.drawText(this.safe(text, 'bold'), {
+    const { font, text: printed } = this.fonts.pick(FONT.bold, text);
+    this.page.drawText(printed, {
       x: PAGE.margin + 8,
       y: this.y - 14,
       size,
-      font: this.fonts.bold,
+      font,
       color: COLOR.danger,
     });
     this.y -= 30;
@@ -317,11 +331,12 @@ class Writer {
   section(title: string): void {
     this.keepTogether(60);
     this.y -= 14;
-    this.page.drawText(this.safe(title, 'bold'), {
+    const { font, text: printed } = this.fonts.pick(FONT.bold, title);
+    this.page.drawText(printed, {
       x: PAGE.margin,
       y: this.y,
       size: 12,
-      font: this.fonts.bold,
+      font,
       color: COLOR.brand,
     });
     this.y -= 6;
@@ -338,15 +353,16 @@ class Writer {
     text: string,
     options: { font?: FontName; size?: number; color?: Color; width?: number } = {},
   ): void {
-    const font = options.font ?? 'regular';
     const size = options.size ?? 9.5;
-    for (const line of this.wrap(text, font, size, options.width ?? this.contentWidth)) {
+    const width = options.width ?? this.contentWidth;
+    const { font, lines } = this.wrap(text, options.font ?? 'regular', size, width);
+    for (const line of lines) {
       this.keepTogether(size + 4);
       this.page.drawText(line, {
         x: PAGE.margin,
         y: this.y - size,
         size,
-        font: this.fonts[font],
+        font,
         color: options.color ?? COLOR.ink,
       });
       this.y -= size + 3.5;
@@ -359,15 +375,17 @@ class Writer {
     options: { mono?: boolean; size?: number; valueFont?: FontName } = {},
   ): void {
     const labelWidth = 150;
-    const font: FontName = options.valueFont ?? (options.mono ? 'mono' : 'regular');
+    const name: FontName = options.valueFont ?? (options.mono ? 'mono' : 'regular');
     const size = options.size ?? (options.mono ? 8.5 : 9.5);
-    const lines = this.wrap(value, font, size, this.contentWidth - labelWidth);
+    const wrapped = this.wrap(value, name, size, this.contentWidth - labelWidth);
+    const lines = wrapped.lines;
     this.keepTogether(lines.length * (size + 3.5) + 2);
-    this.page.drawText(this.safe(label, 'regular'), {
+    const { font, text: printed } = this.fonts.pick(FONT.regular, label);
+    this.page.drawText(printed, {
       x: PAGE.margin,
       y: this.y - 9.5,
       size: 9,
-      font: this.fonts.regular,
+      font,
       color: COLOR.muted,
     });
     for (const line of lines) {
@@ -375,7 +393,7 @@ class Writer {
         x: PAGE.margin + labelWidth,
         y: this.y - size,
         size,
-        font: this.fonts[font],
+        font: wrapped.font,
         color: COLOR.ink,
       });
       this.y -= size + 3.5;
@@ -386,13 +404,15 @@ class Writer {
   event(when: string, what: string): void {
     const size = 8;
     const whenWidth = 210;
-    const lines = this.wrap(what, 'regular', size, this.contentWidth - whenWidth);
+    const wrapped = this.wrap(what, 'regular', size, this.contentWidth - whenWidth);
+    const lines = wrapped.lines;
     this.keepTogether(lines.length * (size + 3) + 2);
-    this.page.drawText(this.safe(when, 'regular'), {
+    const { font, text: printed } = this.fonts.pick(FONT.regular, when);
+    this.page.drawText(printed, {
       x: PAGE.margin,
       y: this.y - size,
       size,
-      font: this.fonts.regular,
+      font,
       color: COLOR.muted,
     });
     for (const line of lines) {
@@ -400,7 +420,7 @@ class Writer {
         x: PAGE.margin + whenWidth,
         y: this.y - size,
         size,
-        font: this.fonts.regular,
+        font: wrapped.font,
         color: COLOR.ink,
       });
       this.y -= size + 3;
@@ -412,11 +432,12 @@ class Writer {
     const image: PDFImage = await this.doc.embedPng(png);
     const scale = Math.min(maxWidth / image.width, maxHeight / image.height);
     this.keepTogether(maxHeight + 6);
-    this.page.drawText(this.safe(label, 'regular'), {
+    const { font, text: printed } = this.fonts.pick(FONT.regular, label);
+    this.page.drawText(printed, {
       x: PAGE.margin,
       y: this.y - 9.5,
       size: 9,
-      font: this.fonts.regular,
+      font,
       color: COLOR.muted,
     });
     this.page.drawImage(image, {
@@ -451,11 +472,12 @@ class Writer {
       thickness: 1.5,
       color: COLOR.seal,
     });
-    this.page.drawText(this.safe(text, 'bold'), {
+    const { font, text: printed } = this.fonts.pick(FONT.bold, text);
+    this.page.drawText(printed, {
       x: PAGE.margin + r * 2 + 6,
       y: this.y - r - 3.5,
       size: 10,
-      font: this.fonts.bold,
+      font,
       color: COLOR.sealText,
     });
     this.y -= r * 2 + 6;
@@ -482,21 +504,21 @@ class Writer {
 
   footers(text: (n: number, total: number) => string, testSeal: boolean): void {
     this.pages.forEach((page, i) => {
-      const line = this.safe(text(i + 1, this.pages.length), 'regular');
-      page.drawText(line, {
+      const line = this.fonts.pick(FONT.regular, text(i + 1, this.pages.length));
+      page.drawText(line.text, {
         x: PAGE.margin,
         y: PAGE.margin - 20,
         size: 8,
-        font: this.fonts.regular,
+        font: line.font,
         color: COLOR.muted,
       });
       if (testSeal && i > 0) {
-        const banner = this.safe(translate('certificate.testSeal'), 'bold');
-        page.drawText(banner, {
+        const banner = this.fonts.pick(FONT.bold, translate('certificate.testSeal'));
+        page.drawText(banner.text, {
           x: PAGE.margin,
           y: PAGE.height - PAGE.margin + 16,
           size: 9,
-          font: this.fonts.bold,
+          font: banner.font,
           color: COLOR.danger,
         });
       }
@@ -504,11 +526,16 @@ class Writer {
   }
 
   /** Greedy word wrap; long tokens (hashes, user agents) break anywhere. */
-  private wrap(text: string, font: FontName, size: number, width: number): string[] {
-    const f = this.fonts[font];
+  private wrap(
+    text: string,
+    name: FontName,
+    size: number,
+    width: number,
+  ): { font: PDFFont; lines: string[] } {
+    const { font: f, text: printed } = this.fonts.pick(FONT[name], text);
     const lines: string[] = [];
     let current = '';
-    for (const word of this.safe(text, font).split(/\s+/).filter(Boolean)) {
+    for (const word of printed.split(/\s+/).filter(Boolean)) {
       const candidate = current ? `${current} ${word}` : word;
       if (f.widthOfTextAtSize(candidate, size) <= width) {
         current = candidate;
@@ -525,13 +552,7 @@ class Writer {
       current = rest;
     }
     if (current) lines.push(current);
-    return lines.length ? lines : [''];
-  }
-
-  /** The standard fonts are WinAnsi: characters outside it become "?" instead of failing. */
-  private safe(text: string, font: FontName): string {
-    const supported = new Set(this.fonts[font].getCharacterSet());
-    return [...text].map((ch) => (supported.has(ch.codePointAt(0) ?? 0) ? ch : '?')).join('');
+    return { font: f, lines: lines.length ? lines : [''] };
   }
 }
 

@@ -303,6 +303,45 @@ describe('sender values on a draft (FR-05-054, BR-05-09, BR-05-11)', () => {
     expect(await lifecycle.sendIssues(ana(), envelope.id)).toEqual([]);
   });
 
+  it('AC-09-14: values, names and options that cannot print block sending', async () => {
+    const { template, doc, employee: role } = await jobContract();
+    await templatesService.upsertFields(ana(), template.id, [
+      { documentId: doc.id, roleId: role.id, type: 'name', ...box(2, 300) },
+      {
+        documentId: doc.id,
+        roleId: role.id,
+        type: 'dropdown',
+        label: 'Turno',
+        options: ['Día ☀', 'Noche'],
+        ...box(2, 400),
+      },
+    ]);
+    const { envelope } = await use.use(ana(), template.id, {
+      fills: [{ ...employee[0], name: 'Carlos 李' }],
+      fields: [
+        { key: 'puesto', value: 'Jefe 😀' },
+        { key: 'fecha-de-inicio', value: '2027-01-15' },
+      ],
+    });
+    expect(await lifecycle.sendIssues(ana(), envelope.id)).toEqual([
+      { code: 'senderValueUnprintable', key: 'puesto', campo: 'Puesto', caracteres: '😀' },
+      expect.objectContaining({ code: 'nameUnprintable', nombre: 'Carlos 李', caracteres: '李' }),
+      expect.objectContaining({ code: 'optionUnprintable', campo: 'Turno', caracteres: '☀' }),
+    ]);
+  });
+
+  it('BR-09-11: a name that is printed nowhere on the pages does not block sending', async () => {
+    const { template } = await jobContract(); // no Nombre field
+    const { envelope } = await use.use(ana(), template.id, {
+      fills: [{ ...employee[0], name: 'Carlos 李' }],
+      fields: [
+        { key: 'puesto', value: 'Jefe' },
+        { key: 'fecha-de-inicio', value: '2027-01-15' },
+      ],
+    });
+    expect(await lifecycle.sendIssues(ana(), envelope.id)).toEqual([]);
+  });
+
   it('AC-05-14: an empty required value blocks sending; filling it unblocks', async () => {
     const { template } = await jobContract();
     const { envelope } = await use.use(ana(), template.id, {

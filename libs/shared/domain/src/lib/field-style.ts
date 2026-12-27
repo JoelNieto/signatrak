@@ -89,6 +89,18 @@ export function normalizeFieldStyle(
   return { ok: true, style };
 }
 
+/**
+ * BR-09-11: a text as it goes on the page: accents joined to their letter,
+ * and invisible characters (joiners, direction marks) left out.
+ */
+export function printableText(text: string): string {
+  return text
+    .normalize('NFC')
+    .replace(/[\u2028\u2029]/g, '\n')
+    .replace(/[\u1680\u2000-\u200a\u202f\u205f\u3000]/g, ' ')
+    .replace(/(?![\n\r\t])[\p{Cc}\p{Cf}]/gu, '');
+}
+
 /* ───────────── Layout: one rule for the PDF and the screen (FR-09-020) ───────────── */
 
 /** Space left and right of the text, in points. */

@@ -2,7 +2,7 @@
 
 Dec 26, 2026 · Joel Nieto
 
-> Exported from the claude.ai doc on 2026-12-27 (doc revision 19). The doc (https://claude.ai/artifact/NR3NfWNNHwXEtu3VwhN2cu) is where it is edited; re-export here when it changes. Approved 2026-12-26.
+> Exported from the claude.ai doc on 2026-12-27 (doc revision 20). The doc (https://claude.ai/artifact/NR3NfWNNHwXEtu3VwhN2cu) is where it is edited; re-export here when it changes. Approved 2026-12-26.
 
 ## Summary and scope
 
@@ -92,6 +92,7 @@ Joel approved all eight decisions as recommended on 26/12/2026.
 | BR-09-08 | A field with no stored style uses the default. Existing fields need no data change. |
 | BR-09-09 | Only those who can edit the draft or template can change its styles; another organization gets not found (XR-03, XR-04). |
 | BR-09-10 | A new value must print complete at 6 pt or more. A signer’s longer Texto answer is refused when they save it. A sender value that does not fit every box it goes to blocks sending, in the app and by API. Values already saved in sent envelopes still print, as small as they need. |
+| BR-09-11 | A text with characters its font lacks (Ł, Я, ≥) prints whole in Liberation Sans, whatever font was chosen. Characters that font also lacks (emoji, Chinese, Vietnamese) are refused by name: in a signer’s answer when they save it, and before sending in sender values, Lista options and the names Nombre prints. In envelopes already sent they show as □, so sealing never stops on a character. |
 
 ## Screens and messages
 
@@ -110,6 +111,8 @@ The style group sits in the field’s properties, below its label and required s
 | Reset | Restablecer estilo |
 | Hint under a fixed size | Si el texto no cabe, se reduce para que se lea completo. |
 | Signer’s answer too long | Su respuesta no cabe en el espacio del documento. Escríbala más corta. |
+| Signer’s answer cannot print | El documento no puede mostrar estos caracteres: {caracteres}. Quítelos para continuar. |
+| Sender value cannot print | El documento no puede mostrar estos caracteres: {caracteres}. Quítalos. |
 | Sender value too long | No cabe en su espacio del documento. Acorta el texto o agranda el campo en Campos. |
 | Refused by the server | Ese estilo no está disponible para este campo. |
 
@@ -147,6 +150,9 @@ Envelope fields and template fields each gain one optional `style` value. Empty 
 | AC-09-10 | a request with a colour outside the palette, or bold on a Firma | the server receives it | it is refused and nothing is saved |
 | AC-09-11 | a Texto too narrow for an answer at 6 pt | the signer saves the answer | they are asked to shorten it, and the field keeps its earlier value |
 | AC-09-12 | a sender value too long for one of its boxes at 6 pt | the sender opens Datos del sobre or tries to send | the value is pointed out, and the envelope cannot be sent until it fits |
+| AC-09-13 | a value with letters from another European alphabet | the envelope is completed | the sealed PDF and the certificate print them |
+| AC-09-14 | a value, name or option with an emoji | it is saved by the signer, or the sender tries to send | it is refused, naming the character |
+| AC-09-15 | an envelope whose sealing had failed on a character | the sealing job runs again | it is sealed, with □ in that place |
 
 ## Open questions
 

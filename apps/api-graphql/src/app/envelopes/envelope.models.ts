@@ -256,8 +256,13 @@ export class SendIssueModel {
   @Field(() => Int, { nullable: true }) max?: number;
   @Field(() => String, { nullable: true, description: 'Issues about a sender field: its key' })
   key?: string;
-  @Field(() => String, { nullable: true, description: 'Issues about a sender field: its label' })
+  @Field(() => String, { nullable: true, description: 'Issues about a field: its label' })
   campo?: string;
+  @Field(() => String, {
+    nullable: true,
+    description: 'Issues about text that cannot print: the characters',
+  })
+  caracteres?: string;
 }
 
 @ObjectType('AuditEvent', { description: 'One entry of the envelope audit trail (XR-05)' })

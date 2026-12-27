@@ -149,11 +149,13 @@ describe('renderCertificate', () => {
     expect(await textOf(cert.bytes)).not.toContain('Sello de prueba');
   });
 
-  it('replaces characters the standard fonts cannot draw instead of failing', async () => {
+  it('BR-09-11: names in other alphabets print; what no font has shows as □', async () => {
     const data = await certificateFixture();
     data.signers[0].name = 'Ana 李 Pérez';
+    data.envelope.senderName = 'Łukasz Žižek';
     const text = await textOf((await renderCertificate(data)).bytes);
-    expect(text).toContain('Ana ? Pérez');
+    expect(text).toContain('Ana □ Pérez');
+    expect(text).toContain('Łukasz Žižek');
   });
 });
 

@@ -21,7 +21,14 @@ export interface DraftForSend {
     value: string | null;
     /** BR-09-10: false when the value is too long for this placement's box. */
     fits?: boolean;
+    /** BR-09-11: characters of the value that cannot print. */
+    unprintable?: readonly string[];
   }[];
+  /** BR-09-11: names in a Nombre field, and Lista options, with characters that cannot print. */
+  unprintable?: readonly (
+    | { what: 'name'; recipientId: string; nombre: string; characters: readonly string[] }
+    | { what: 'option'; recipientId: string; campo: string; characters: readonly string[] }
+  )[];
 }
 
 /** Issue codes map to i18n keys under `send.*`. */
@@ -39,6 +46,10 @@ export type SendIssue =
   | { code: 'senderFieldMissing'; key: string; campo: string }
   /** BR-09-10: a sender value does not fit one of its boxes at a readable size. */
   | { code: 'senderValueDoesNotFit'; key: string; campo: string }
+  /** BR-09-11: characters that cannot print, listed in `caracteres`. */
+  | { code: 'senderValueUnprintable'; key: string; campo: string; caracteres: string }
+  | { code: 'nameUnprintable'; recipientId: string; nombre: string; caracteres: string }
+  | { code: 'optionUnprintable'; recipientId: string; campo: string; caracteres: string }
   /** A document is still being processed (FR-03-003); added by the server. */
   | { code: 'documentsProcessing' };
 
@@ -103,10 +114,40 @@ export function validateForSend(draft: DraftForSend): SendIssue[] {
     issues.push({ code: 'senderFieldMissing', key: f.key, campo: f.label ?? f.key });
   }
   for (const f of draft.senderFields ?? []) {
+    if (!f.unprintable?.length || reported.has(f.key)) continue;
+    reported.add(f.key);
+    issues.push({
+      code: 'senderValueUnprintable',
+      key: f.key,
+      campo: f.label ?? f.key,
+      caracteres: listCharacters(f.unprintable),
+    });
+  }
+  for (const f of draft.senderFields ?? []) {
     if (f.fits !== false || reported.has(f.key)) continue;
     reported.add(f.key);
     issues.push({ code: 'senderValueDoesNotFit', key: f.key, campo: f.label ?? f.key });
   }
 
+  const seenTexts = new Set<string>();
+  for (const { characters, ...u } of draft.unprintable ?? []) {
+    const id = u.what === 'name' ? u.recipientId : `${u.recipientId}:${u.campo}`;
+    if (characters.length === 0 || seenTexts.has(id)) continue;
+    seenTexts.add(id);
+    const caracteres = listCharacters(characters);
+    if (u.what === 'name') {
+      const { recipientId, nombre } = u;
+      issues.push({ code: 'nameUnprintable', recipientId, nombre, caracteres });
+    } else {
+      const { recipientId, campo } = u;
+      issues.push({ code: 'optionUnprintable', recipientId, campo, caracteres });
+    }
+  }
+
   return issues;
+}
+
+/** BR-09-11: "😀 李", up to five, for the message. */
+export function listCharacters(characters: readonly string[]): string {
+  return characters.slice(0, 5).join(' ');
 }

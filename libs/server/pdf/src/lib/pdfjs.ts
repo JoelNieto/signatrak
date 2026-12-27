@@ -18,7 +18,7 @@ let fontsDir: string | undefined;
  * embedding them. Resolved from the entry script, not with `require.resolve`,
  * which webpack rewrites into a module id in the API bundles.
  */
-function standardFontDataUrl(): string {
+export function standardFontDataUrl(): string {
   if (!fontsDir) {
     const from = process.argv[1] ?? join(process.cwd(), 'index.js');
     const pkg = createRequire(from).resolve('pdfjs-dist/package.json');
