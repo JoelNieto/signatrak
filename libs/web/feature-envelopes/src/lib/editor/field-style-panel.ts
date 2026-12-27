@@ -10,13 +10,13 @@ import {
   type FieldStyle,
   type FieldType,
 } from '@signatrak/shared/domain';
-import { ButtonDirective, InputDirective, TranslatePipe } from '@signatrak/web/ui';
+import { ButtonDirective, IconComponent, InputDirective, TranslatePipe } from '@signatrak/web/ui';
 
 /** "Estilo del texto" in a field's properties (FR-09-001..009). */
 @Component({
   selector: 'st-field-style-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonDirective, InputDirective, TranslatePipe],
+  imports: [ButtonDirective, IconComponent, InputDirective, TranslatePipe],
   host: { class: 'contents' },
   template: `
     @if (styling() !== 'none') {
@@ -27,65 +27,22 @@ import { ButtonDirective, InputDirective, TranslatePipe } from '@signatrak/web/u
       >
         <h3 id="field-style-heading" class="text-label">{{ 'fields.style.title' | t }}</h3>
 
-        <fieldset class="flex flex-col gap-2">
-          <legend class="mb-2 text-body-sm text-ink-muted">{{ 'fields.style.colour' | t }}</legend>
-          <div class="flex flex-wrap gap-2">
-            @for (c of colours; track c) {
-              <label
-                class="relative flex h-9 cursor-pointer items-center gap-2 rounded-sm border px-2 text-body-sm has-focus-visible:outline-2 has-focus-visible:outline-focus"
-                [class]="
-                  look().colour === c
-                    ? 'border-brand bg-brand-subtle text-brand'
-                    : 'border-line-control hover:bg-surface-raised'
-                "
-              >
-                <input
-                  type="radio"
-                  class="sr-only"
-                  name="field-style-colour"
-                  [value]="c"
-                  [checked]="look().colour === c"
-                  (change)="change({ colour: c })"
-                />
-                <span
-                  class="size-4 rounded-pill"
-                  [style.background-color]="css(c)"
-                  aria-hidden="true"
-                ></span>
-                {{ $any('fields.style.colour.' + c) | t }}
-              </label>
-            }
-          </div>
-        </fieldset>
-
         @if (styling() === 'text') {
-          <div class="flex flex-wrap gap-2">
-            <button
-              stButton
-              [variant]="look().bold ? 'primary' : 'secondary'"
-              size="sm"
-              type="button"
-              class="font-bold"
-              [attr.aria-pressed]="look().bold"
-              (click)="change({ bold: !look().bold })"
-              data-style-bold
-            >
-              {{ 'fields.style.bold' | t }}
-            </button>
-            <button
-              stButton
-              [variant]="look().italic ? 'primary' : 'secondary'"
-              size="sm"
-              type="button"
-              class="italic"
-              [attr.aria-pressed]="look().italic"
-              (click)="change({ italic: !look().italic })"
-              data-style-italic
-            >
-              {{ 'fields.style.italic' | t }}
-            </button>
-          </div>
           <div class="grid grid-cols-2 gap-2">
+            <label class="flex flex-col gap-1 text-label">
+              {{ 'fields.style.font' | t }}
+              <select
+                stInput
+                (change)="change({ font: $any($event.target).value })"
+                data-style-font
+              >
+                @for (f of fonts; track f) {
+                  <option [value]="f" [selected]="look().font === f">
+                    {{ $any('fields.style.font.' + f) | t }}
+                  </option>
+                }
+              </select>
+            </label>
             <label class="flex flex-col gap-1 text-label">
               {{ 'fields.style.size' | t }}
               <select
@@ -101,38 +58,69 @@ import { ButtonDirective, InputDirective, TranslatePipe } from '@signatrak/web/u
                 }
               </select>
             </label>
-            <label class="flex flex-col gap-1 text-label">
-              {{ 'fields.style.font' | t }}
-              <select
-                stInput
-                (change)="change({ font: $any($event.target).value })"
-                data-style-font
-              >
-                @for (f of fonts; track f) {
-                  <option [value]="f" [selected]="look().font === f">
-                    {{ $any('fields.style.font.' + f) | t }}
-                  </option>
-                }
-              </select>
-            </label>
           </div>
           @if (look().size !== null) {
             <p class="text-caption text-ink-muted">{{ 'fields.style.sizeHint' | t }}</p>
           }
-          <label class="flex flex-col gap-1 text-label">
-            {{ 'fields.style.align' | t }}
+        }
+
+        <label class="flex flex-col gap-1 text-label">
+          {{ 'fields.style.colour' | t }}
+          <span class="relative">
+            <span
+              class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 rounded-pill"
+              [style.background-color]="css(look().colour)"
+              aria-hidden="true"
+              data-style-swatch
+            ></span>
             <select
               stInput
-              (change)="change({ align: $any($event.target).value })"
-              data-style-align
+              class="pl-9!"
+              (change)="change({ colour: $any($event.target).value })"
+              data-style-colour
             >
-              @for (a of aligns; track a) {
-                <option [value]="a" [selected]="look().align === a">
-                  {{ $any('fields.style.align.' + a) | t }}
+              @for (c of colours; track c) {
+                <option [value]="c" [selected]="look().colour === c">
+                  {{ $any('fields.style.colour.' + c) | t }}
                 </option>
               }
             </select>
-          </label>
+          </span>
+        </label>
+
+        @if (styling() === 'text') {
+          <div class="flex flex-wrap gap-3">
+            <div [class]="groupClass" role="group" [attr.aria-label]="'fields.style.emphasis' | t">
+              @for (e of emphases; track e) {
+                <button
+                  type="button"
+                  [class]="toggleClass"
+                  [attr.aria-pressed]="look()[e]"
+                  [attr.aria-label]="$any('fields.style.' + e) | t"
+                  [title]="$any('fields.style.' + e) | t"
+                  (click)="toggle(e)"
+                  [attr.data-style-toggle]="e"
+                >
+                  <st-icon [name]="e" />
+                </button>
+              }
+            </div>
+            <div [class]="groupClass" role="group" [attr.aria-label]="'fields.style.align' | t">
+              @for (a of aligns; track a) {
+                <button
+                  type="button"
+                  [class]="toggleClass"
+                  [attr.aria-pressed]="look().align === a"
+                  [attr.aria-label]="$any('fields.style.align.' + a) | t"
+                  [title]="$any('fields.style.align.' + a) | t"
+                  (click)="change({ align: a })"
+                  [attr.data-style-align]="a"
+                >
+                  <st-icon [name]="$any('align-' + a)" />
+                </button>
+              }
+            </div>
+          </div>
         }
 
         <div class="flex flex-wrap gap-2">
@@ -179,6 +167,11 @@ export class FieldStylePanel {
   readonly styleChange = output<Partial<FieldStyle> | null>();
   readonly applyToAll = output<void>();
 
+  protected readonly emphases = ['bold', 'italic'] as const;
+  protected readonly groupClass =
+    'flex divide-x divide-line-control rounded-sm border border-line-control';
+  protected readonly toggleClass =
+    'flex h-11 w-10 cursor-pointer items-center justify-center first:rounded-l-sm last:rounded-r-sm focus-ring hover:bg-surface-raised aria-pressed:bg-brand aria-pressed:text-on-brand';
   protected readonly colours = FIELD_COLOURS;
   protected readonly sizes = FIELD_TEXT_SIZES;
   protected readonly fonts = FIELD_FONTS;
@@ -186,6 +179,10 @@ export class FieldStylePanel {
   protected readonly css = fieldColourCss;
   protected readonly look = computed(() => this.fieldStyle() ?? DEFAULT_FIELD_STYLE);
   protected readonly styling = computed(() => fieldStyling(this.type()));
+
+  protected toggle(emphasis: 'bold' | 'italic'): void {
+    this.change({ [emphasis]: !this.look()[emphasis] });
+  }
 
   protected change(part: Partial<FieldStyle>): void {
     this.styleChange.emit(part);

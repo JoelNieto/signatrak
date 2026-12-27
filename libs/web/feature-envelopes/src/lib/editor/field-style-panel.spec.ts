@@ -1,6 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_FIELD_STYLE, type FieldStyle, type FieldType } from '@signatrak/shared/domain';
+import {
+  DEFAULT_FIELD_STYLE,
+  fieldColourCss,
+  type FieldStyle,
+  type FieldType,
+} from '@signatrak/shared/domain';
 import { FieldStylePanel } from './field-style-panel';
 
 function render(type: FieldType, fieldStyle: FieldStyle | null = null) {
@@ -21,19 +26,46 @@ describe('FieldStylePanel (FR-09-001..009)', () => {
 
   it('a Casilla offers only the colour', () => {
     const { root, changes } = render('checkbox');
-    expect(root.querySelectorAll('input[type=radio]')).toHaveLength(5);
-    expect(root.querySelector('[data-style-bold], select, [data-style-apply-all]')).toBeNull();
-    root.querySelector<HTMLInputElement>('input[value=red]')?.click();
+    const colour = root.querySelector('[data-style-colour]') as HTMLSelectElement;
+    expect([...colour.options].map((o) => o.text.trim())).toEqual([
+      'Tinta',
+      'Negro',
+      'Azul',
+      'Rojo',
+      'Gris',
+    ]);
+    expect(root.querySelectorAll('select')).toHaveLength(1);
+    expect(root.querySelector('[aria-pressed], [data-style-apply-all]')).toBeNull();
+    colour.value = 'red';
+    colour.dispatchEvent(new Event('change'));
     expect(changes).toEqual([{ colour: 'red' }]);
   });
 
   it('shows the current style and sends only what changed', () => {
     const style = { ...DEFAULT_FIELD_STYLE, colour: 'blue' as const, size: 14 };
     const { root, changes } = render('text', style);
-    expect(root.querySelector<HTMLInputElement>('input[value=blue]')?.checked).toBe(true);
+    expect(root.querySelector<HTMLSelectElement>('[data-style-colour]')?.value).toBe('blue');
+    expect(root.querySelector<HTMLElement>('[data-style-swatch]')?.style.backgroundColor).toBe(
+      fieldColourCss('blue'),
+    );
     expect(root.querySelector<HTMLSelectElement>('[data-style-size]')?.value).toBe('14');
-    root.querySelector<HTMLButtonElement>('[data-style-bold]')?.click();
-    expect(changes).toEqual([{ bold: true }]);
+    root.querySelector<HTMLButtonElement>('[data-style-toggle=bold]')?.click();
+    root.querySelector<HTMLButtonElement>('[data-style-align=right]')?.click();
+    expect(changes).toEqual([{ bold: true }, { align: 'right' }]);
+  });
+
+  it('every icon button has a name and says whether it is on', () => {
+    const { root } = render('text', { ...DEFAULT_FIELD_STYLE, italic: true, align: 'center' });
+    const buttons = [...root.querySelectorAll('[aria-pressed]')];
+    expect(
+      buttons.map((b) => [b.getAttribute('aria-label'), b.getAttribute('aria-pressed')]),
+    ).toEqual([
+      ['Negrita', 'false'],
+      ['Cursiva', 'true'],
+      ['Alinear a la izquierda', 'false'],
+      ['Centrar', 'true'],
+      ['Alinear a la derecha', 'false'],
+    ]);
   });
 
   it('Automático and "Restablecer estilo" go back to the default', () => {

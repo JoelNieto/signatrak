@@ -118,10 +118,10 @@ test('the sender styles a field, sees it on the page and undoes it (FR-09-001..0
 
   await page.getByRole('button', { name: /^Cargo/ }).click();
   const panel = page.locator('[data-field-style]');
-  await panel.getByText('Azul', { exact: true }).click();
+  await panel.getByLabel('Color').selectOption('Azul');
   await panel.getByRole('button', { name: 'Negrita' }).click();
   await panel.getByLabel('Tamaño').selectOption('14');
-  await panel.getByLabel('Alineación').selectOption('center');
+  await panel.getByRole('button', { name: 'Centrar' }).click();
 
   const shown = page.locator('st-field-text').first();
   await expect(shown).toHaveCSS('color', BLUE);

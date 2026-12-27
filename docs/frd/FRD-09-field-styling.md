@@ -2,7 +2,7 @@
 
 Dec 26, 2026 · Joel Nieto
 
-> Exported from the claude.ai doc on 2026-12-26 (doc revision 12). The doc (https://claude.ai/artifact/NR3NfWNNHwXEtu3VwhN2cu) is where it is edited; re-export here when it changes. Approved 2026-12-26.
+> Exported from the claude.ai doc on 2026-12-26 (doc revision 17). The doc (https://claude.ai/artifact/NR3NfWNNHwXEtu3VwhN2cu) is where it is edited; re-export here when it changes. Approved 2026-12-26.
 
 ## Summary and scope
 
@@ -52,10 +52,10 @@ Joel approved all eight decisions as recommended on 26/12/2026.
 | ID | Requirement | Priority |
 | --- | --- | --- |
 | FR-09-001 | Selecting a field in Campos shows an “Estilo del texto” group in its properties, with only the options its type allows. Firma and Iniciales do not show it. | Must |
-| FR-09-002 | Color offers the palette in BR-09-01 as swatches, each with its name. | Must |
-| FR-09-003 | Negrita and Cursiva are independent toggles and can be combined. | Must |
+| FR-09-002 | Color is a list of the palette in BR-09-01 by name, with a swatch of the chosen colour. | Must |
+| FR-09-003 | Negrita and Cursiva are independent icon toggles and can be combined. | Must |
 | FR-09-004 | Tamaño offers Automático and 8, 9, 10, 11, 12, 14, 16, 18, 20 and 24 pt. | Must |
-| FR-09-005 | Alineación offers izquierda, centro and derecha. In a multi-line Texto it applies to every line. | Must |
+| FR-09-005 | Alineación offers izquierda, centro and derecha as icon buttons. In a multi-line Texto it applies to every line. | Must |
 | FR-09-006 | Fuente offers Sans, Serif and Mono. | Should |
 | FR-09-007 | Every change shows on the page at once, is saved like any other field change, and counts in undo and redo (FR-03-022). | Must |
 | FR-09-008 | “Aplicar a todos los campos de texto” copies the style to every text field in the same document, as one undoable action. Casillas take only the colour. | Should |
@@ -100,9 +100,9 @@ The style group sits in the field’s properties, below its label and required s
 | --- | --- |
 | Group heading | Estilo del texto |
 | Colour | Color: Tinta, Negro, Azul, Rojo, Gris |
-| Bold, italic | Negrita, Cursiva |
+| Bold, italic | Icons named Negrita, Cursiva |
 | Size | Tamaño: Automático, 8 pt … 24 pt |
-| Alignment | Alineación: Izquierda, Centro, Derecha |
+| Alignment | Icons named Alinear a la izquierda, Centrar, Alinear a la derecha |
 | Font | Fuente: Sans, Serif, Mono |
 | Copy to others | Aplicar a todos los campos de texto |
 | After copying | Estilo aplicado a {n} campos. |
