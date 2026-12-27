@@ -12,8 +12,11 @@ import type {
   SenderValueInput,
   UpdateEnvelopeInput,
 } from '../gql/graphql';
+import { DATA_ACCESS_CONFIG } from '../config';
+import { RestError } from '../errors';
 import { GraphqlClient } from '../graphql-client';
 import { queryKeys } from '../query-keys';
+import { SessionState } from '../session-state';
 
 /** Everything the editor and the detail page show (FR-03-033, FR-03-050). */
 const EnvelopeWorkspaceQuery = graphql(`
@@ -346,6 +349,8 @@ export class EnvelopeWorkspaceQueries {
 export class EnvelopeCommands {
   private readonly client = inject(GraphqlClient);
   private readonly queryClient = inject(QueryClient);
+  private readonly config = inject(DATA_ACCESS_CONFIG);
+  private readonly session = inject(SessionState);
 
   private async run<TResult, TVariables extends Variables>(
     envelopeId: string | null,
@@ -451,6 +456,21 @@ export class EnvelopeCommands {
       part,
     });
     return sealedDownloadUrl;
+  }
+
+  /** FR-06-006: the audit trail as a CSV file, with the name the server gives it. */
+  async auditCsv(envelopeId: string): Promise<{ fileName: string; file: Blob }> {
+    const res = await fetch(
+      `${this.config.restUrl}/envelopes/${encodeURIComponent(envelopeId)}/audit.csv`,
+      { credentials: 'include' },
+    );
+    if (res.status === 401) this.session.expired(); // AC-01-11
+    if (!res.ok) throw new RestError(res.status, await res.json().catch(() => ({})));
+    const name = /filename\*=UTF-8''([^;]+)/.exec(res.headers.get('content-disposition') ?? '');
+    return {
+      fileName: name ? decodeURIComponent(name[1]) : 'auditoria.csv',
+      file: await res.blob(),
+    };
   }
 
   async duplicate(id: string): Promise<string> {

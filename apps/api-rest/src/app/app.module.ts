@@ -15,6 +15,7 @@ import { TemplateDocumentsController } from './templates/template-documents.cont
 import { FlatPreviewController } from './previews/flat-preview.controller';
 import { MemberSigningController, SigningController } from './signing/signing.controller';
 import { ResendWebhookController } from './webhooks/resend-webhook.controller';
+import { AuditExportController } from './audit/audit-export.controller';
 import { SealedFilesController } from './sealed/sealed-files.controller';
 import { VerifyController } from './verify/verify.controller';
 import { SessionController } from './session/session.controller';
@@ -47,6 +48,7 @@ import { PublicWebhooksController } from './public/webhooks.controller';
     DocumentsController,
     TemplateDocumentsController,
     FlatPreviewController,
+    AuditExportController,
     SigningController,
     MemberSigningController,
     VerifyController,

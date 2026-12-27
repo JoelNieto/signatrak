@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   EnvelopeLiveUpdates,
   GraphqlClient,
@@ -331,5 +331,52 @@ describe('EnvelopeDetailPage', () => {
     expect(root.textContent).toContain('Sellando…');
     const labels = [...root.querySelectorAll('button')].map((b) => b.textContent?.trim());
     expect(labels).not.toContain('Descargar documento');
+  });
+
+  describe('Exportar CSV (FR-06-006)', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function clickExport(response: Response) {
+      const fetchMock = vi.fn().mockResolvedValue(response);
+      vi.stubGlobal('fetch', fetchMock);
+      const fixture = await render();
+      const page = fixture.componentInstance as unknown as { saveFile(n: string, f: Blob): void };
+      const save = vi.spyOn(page, 'saveFile').mockImplementation(() => undefined);
+      const root = fixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLButtonElement>('[data-export-audit]')?.click();
+      return { fixture, root, save, fetchMock };
+    }
+
+    it('saves the file under the name the server gives it', async () => {
+      const name = encodeURIComponent('Contrato (auditoría).csv');
+      const { save, fetchMock } = await clickExport(
+        new Response('N.º', {
+          headers: { 'content-disposition': `attachment; filename*=UTF-8''${name}` },
+        }),
+      );
+      await vi.waitFor(() =>
+        expect(save).toHaveBeenCalledWith('Contrato (auditoría).csv', expect.anything()),
+      );
+      expect(fetchMock).toHaveBeenCalledWith('http://test/v1/envelopes/e1/audit.csv', {
+        credentials: 'include',
+      });
+    });
+
+    it('says so when the export fails, and saves nothing', async () => {
+      const { fixture, root, save } = await clickExport(new Response('{}', { status: 403 }));
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.querySelector('[role="alert"]')).not.toBeNull();
+      });
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it('is not offered to someone who cannot see the trail (XR-04)', async () => {
+      request.mockReset().mockResolvedValue({
+        envelope: { ...envelope, auditTrail: [], auditChainValid: null },
+      });
+      const root = (await render()).nativeElement as HTMLElement;
+      expect(root.querySelector('[data-export-audit]')).toBeNull();
+    });
   });
 });

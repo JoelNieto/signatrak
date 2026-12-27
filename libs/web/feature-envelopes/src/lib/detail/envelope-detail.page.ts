@@ -313,7 +313,21 @@ type DialogKind = 'void' | 'extend' | 'correct' | 'delete' | 'template' | null;
 
         @if (env.auditTrail.length > 0) {
           <section class="flex flex-col gap-3" aria-labelledby="audit-heading">
-            <h2 id="audit-heading" class="text-heading-md">{{ 'detail.audit' | t }}</h2>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="audit-heading" class="text-heading-md">{{ 'detail.audit' | t }}</h2>
+              <!-- FR-06-006 -->
+              <button
+                stButton
+                variant="secondary"
+                type="button"
+                [loading]="busy()"
+                (click)="exportAudit()"
+                data-export-audit
+              >
+                <st-icon name="download" />
+                {{ 'audit.exportCsv' | t }}
+              </button>
+            </div>
             @if (env.auditChainValid === true) {
               <p class="text-body-sm text-ink-muted">{{ 'audit.chainOk' | t }}</p>
             } @else if (env.auditChainValid === false) {
@@ -717,6 +731,24 @@ export class EnvelopeDetailPage {
       const url = await this.commands.sealedDownloadUrl(this.id(), part);
       this.openUrl(url);
     });
+  }
+
+  /** FR-06-006 */
+  protected async exportAudit(): Promise<void> {
+    await this.run(async () => {
+      const { fileName, file } = await this.commands.auditCsv(this.id());
+      this.saveFile(fileName, file);
+    });
+  }
+
+  /** Separate so tests can observe the download without leaving jsdom. */
+  protected saveFile(fileName: string, file: Blob): void {
+    const url = URL.createObjectURL(file);
+    const link = this.document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   /** Separate so tests can observe navigation without leaving jsdom. */
