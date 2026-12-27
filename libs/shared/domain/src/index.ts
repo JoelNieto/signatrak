@@ -4,6 +4,7 @@ export * from './lib/envelope-status';
 export * from './lib/routing';
 export * from './lib/expiry';
 export * from './lib/contact';
+export * from './lib/csv';
 export * from './lib/send-validation';
 export * from './lib/sender-actions';
 export * from './lib/fields';

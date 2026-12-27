@@ -9,6 +9,7 @@ export * from './lib/documents.service';
 export * from './lib/envelope-jobs.service';
 export * from './lib/notifications';
 export * from './lib/sealed-files.service';
+export * from './lib/audit-export.service';
 export * from './lib/templates/template-access';
 export * from './lib/templates/templates.service';
 export * from './lib/templates/template-use.service';

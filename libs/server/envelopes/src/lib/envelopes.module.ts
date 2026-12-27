@@ -6,6 +6,7 @@ import { EnvelopesService } from './envelopes.service';
 import { EnvelopeLifecycleService } from './envelope-lifecycle.service';
 import { DocumentsService } from './documents.service';
 import { EnvelopeJobsService } from './envelope-jobs.service';
+import { AuditExportService } from './audit-export.service';
 import { SealedFilesService } from './sealed-files.service';
 import { FlatPreviewService } from './flat-preview.service';
 import { TemplatesService } from './templates/templates.service';
@@ -21,6 +22,7 @@ import { PublicEnvelopesService } from './public-envelopes.service';
     DocumentsService,
     EnvelopeJobsService,
     SealedFilesService,
+    AuditExportService,
     FlatPreviewService,
     TemplatesService,
     TemplateUseService,
@@ -39,6 +41,7 @@ import { PublicEnvelopesService } from './public-envelopes.service';
     DocumentsService,
     EnvelopeJobsService,
     SealedFilesService,
+    AuditExportService,
     FlatPreviewService,
     TemplatesService,
     TemplateUseService,

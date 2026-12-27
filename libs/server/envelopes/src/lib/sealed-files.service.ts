@@ -40,7 +40,8 @@ export interface DownloadRequestInfo {
   userAgent?: string | null;
 }
 
-function baseName(title: string): string {
+/** The envelope's title without what file systems refuse. */
+export function baseName(title: string): string {
   return title.replace(/[\\/:*?"<>|]/g, '').trim() || 'sobre';
 }
 
