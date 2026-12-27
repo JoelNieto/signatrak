@@ -42,6 +42,7 @@ const ISSUE_STEP: Record<string, Step> = {
   messageTooLong: 'revisar',
   // FR-05-060: sender values are filled in Datos del sobre.
   senderFieldMissing: 'datos',
+  senderValueDoesNotFit: 'datos',
 };
 
 /** Where a link from the review goes: a step, and in Campos a page and a signer. */
@@ -404,7 +405,7 @@ export class ReviewStep {
   protected fix(issue: Workspace['sendIssues'][number], step: Step): void {
     if (issue.code === 'missingSignature' && issue.recipientId) {
       this.goTo.emit({ step, pagina: 'ultima', firmante: issue.recipientId });
-    } else if (issue.code === 'senderFieldMissing' && issue.key) {
+    } else if (ISSUE_STEP[issue.code] === 'datos' && issue.key) {
       // AC-05-14: the link goes to the value itself.
       this.goTo.emit({ step, dato: issue.key });
     } else {

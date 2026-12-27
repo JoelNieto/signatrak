@@ -203,6 +203,23 @@ describe('validateForSend with sender fields (FR-05-054, AC-05-14)', () => {
       { code: 'senderFieldMissing', key: 'fecha-de-inicio', campo: 'Fecha de inicio' },
     ]);
   });
+
+  it('BR-09-10: blocks a value that does not fit any one of its boxes, once per key', () => {
+    const puesto = { key: 'puesto', label: 'Puesto', required: false, value: 'Asistente' };
+    const issues = validateForSend({
+      documents: [{ id: 'd1' }],
+      recipients: [{ id: 'r1', name: 'Ana', email: 'ana@correo.com', type: 'signer' }],
+      fields: [{ recipientId: 'r1', type: 'signature' }],
+      expiryDays: 30,
+      senderFields: [
+        { ...puesto, fits: true },
+        { ...puesto, fits: false },
+        { ...puesto, fits: false },
+        { ...puesto, key: 'otro', label: null, fits: true },
+      ],
+    });
+    expect(issues).toEqual([{ code: 'senderValueDoesNotFit', key: 'puesto', campo: 'Puesto' }]);
+  });
 });
 
 describe('normalizeDropdownOptions (FR-03-023, FR-05-051)', () => {

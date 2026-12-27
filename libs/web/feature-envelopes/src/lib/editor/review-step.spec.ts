@@ -139,4 +139,23 @@ describe('ReviewStep — Datos del sobre (FR-05-054)', () => {
       ?.click();
     expect(goTo).toHaveBeenCalledWith({ step: 'datos', dato: 'fecha-de-inicio' });
   });
+
+  it('AC-09-12: a value that does not fit blocks sending and links to it', () => {
+    const { fixture, el } = render();
+    const goTo = vi.fn();
+    fixture.componentInstance.goTo.subscribe(goTo);
+    fixture.componentRef.setInput('envelope', {
+      ...draft,
+      sendIssues: [
+        { ...draft.sendIssues[0], code: 'senderValueDoesNotFit', key: 'puesto', campo: 'Puesto' },
+      ],
+    });
+    fixture.detectChanges();
+    const issues = el.querySelector('[role="alert"]') as HTMLElement;
+    expect(issues.textContent).toContain('"Puesto" no cabe en su espacio del documento.');
+    [...issues.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Corregir'))
+      ?.click();
+    expect(goTo).toHaveBeenCalledWith({ step: 'datos', dato: 'puesto' });
+  });
 });

@@ -216,6 +216,26 @@ describe('DocumentStep (FR-04-021..044)', () => {
     expect(emitted.at(-1)?.progress.completed).toBe(1);
   });
 
+  it('AC-09-11: an answer that does not fit keeps the dialog open and says why', async () => {
+    fieldButton('f-text').click();
+    fixture.detectChanges();
+    const input = root().querySelector<HTMLInputElement>('input[name=value]');
+    if (!input) throw new Error('no text input');
+    input.value = 'Una respuesta demasiado larga';
+    input.closest('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    http
+      .expectOne(`${BASE}/fields/f-text`)
+      .flush(
+        { reason: 'textDoesNotFit', params: {} },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
+    await settle();
+    expect(root().querySelector('[data-text-error]')?.textContent?.trim()).toBe(
+      'Su respuesta no cabe en el espacio del documento. Escríbala más corta.',
+    );
+    expect(input.value).toBe('Una respuesta demasiado larga');
+  });
+
   it('FR-04-034, AC-04-16: a Lista opens its options and saves the one picked', async () => {
     const lista = field({
       id: 'f-list',

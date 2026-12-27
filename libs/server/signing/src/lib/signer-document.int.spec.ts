@@ -419,6 +419,19 @@ describe('adopt and fill (FR-04-030..036, BR-04-08, BR-04-09)', () => {
     );
   });
 
+  it('AC-09-11: a Texto answer that would print below 6 pt is refused and nothing changes', async () => {
+    const { request, mine } = await ready([
+      { name: 'Maria', fields: [{ type: 'text' }, { type: 'signature' }] },
+    ]);
+    await service.fillField(request, mine[0].id, { value: 'Gerente general' });
+    expect(
+      (await reasonOf(service.fillField(request, mine[0].id, { value: 'Gerente '.repeat(20) })))
+        .reason,
+    ).toBe('textDoesNotFit');
+    const kept = (await service.envelope(request)).fields.find((f) => f.id === mine[0].id);
+    expect(kept?.value).toBe('Gerente general');
+  });
+
   it('AC-04-16: a Lista takes one of its options, counts toward finishing and keeps it on a bad value', async () => {
     const options = ['Tiempo completo', 'Medio tiempo'];
     const { request, mine } = await ready([
