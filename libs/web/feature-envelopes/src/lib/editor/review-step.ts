@@ -43,6 +43,9 @@ const ISSUE_STEP: Record<string, Step> = {
   // FR-05-060: sender values are filled in Datos del sobre.
   senderFieldMissing: 'datos',
   senderValueDoesNotFit: 'datos',
+  senderValueUnprintable: 'datos',
+  nameUnprintable: 'destinatarios',
+  optionUnprintable: 'campos',
 };
 
 /** Where a link from the review goes: a step, and in Campos a page and a signer. */
@@ -432,7 +435,7 @@ export class ReviewStep {
 
   protected issueText(issue: Workspace['sendIssues'][number]): string {
     const params: MessageParams = {};
-    for (const k of ['nombre', 'email', 'min', 'max', 'campo'] as const) {
+    for (const k of ['nombre', 'email', 'min', 'max', 'campo', 'caracteres'] as const) {
       const v = issue[k];
       if (v !== null && v !== undefined) params[k] = v;
     }

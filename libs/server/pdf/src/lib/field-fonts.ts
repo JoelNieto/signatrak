@@ -1,10 +1,11 @@
-import { PDFDocument, StandardFonts, type PDFFont } from 'pdf-lib';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
 import {
   DEFAULT_FIELD_STYLE,
   fieldTextFits,
   type FieldFont,
   type FieldStyle,
 } from '@signatrak/shared/domain';
+import { TextFonts } from './text-fonts';
 
 /** FRD-09 D2: regular, bold, italic, bold italic. */
 const FONTS: Record<
@@ -43,28 +44,38 @@ export interface FieldTextToCheck {
   style?: FieldStyle | null;
 }
 
-/**
- * BR-09-10: whether each text prints complete at 6 pt or more, measured with
- * the fonts the sealed PDF uses.
- */
-export async function fieldTextsFit(items: readonly FieldTextToCheck[]): Promise<boolean[]> {
+export interface FieldTextCheck {
+  /** BR-09-10: it prints complete at 6 pt or more. */
+  fits: boolean;
+  /** BR-09-11: the characters no font of ours can print. */
+  unprintable: string[];
+}
+
+/** BR-09-10, BR-09-11: how each text would print, with the fonts the sealed PDF uses. */
+export async function checkFieldTexts(
+  items: readonly FieldTextToCheck[],
+): Promise<FieldTextCheck[]> {
   if (items.length === 0) return [];
-  const doc = await PDFDocument.create();
-  const fonts = new Map<StandardFonts, { font: PDFFont; known: Set<number> }>();
-  return items.map((item) => {
+  const fonts = new TextFonts(await PDFDocument.create());
+  const checks: FieldTextCheck[] = [];
+  for (const item of items) {
     const name = fieldFontName(item.style ?? DEFAULT_FIELD_STYLE);
-    let entry = fonts.get(name);
-    if (!entry) {
-      const font = doc.embedStandardFont(name);
-      entry = { font, known: new Set(font.getCharacterSet()) };
-      fonts.set(name, entry);
-    }
-    const { font, known } = entry;
-    // pdf-lib refuses to measure a character the font lacks; an average one stands in.
-    const measurable = (text: string) =>
-      Array.from(text, (c) => (known.has(c.codePointAt(0) ?? 0) ? c : 'n')).join('');
-    return fieldTextFits(item.text, item, { multiline: item.multiline }, (text, size) =>
-      font.widthOfTextAtSize(measurable(text), size),
-    );
-  });
+    await fonts.load(name, item.text);
+    const { font, text } = fonts.pick(name, item.text);
+    checks.push({
+      fits: fieldTextFits(text, item, { multiline: item.multiline }, (t, size) =>
+        font.widthOfTextAtSize(t, size),
+      ),
+      unprintable: fonts.unprintable(name, item.text),
+    });
+  }
+  return checks;
+}
+
+/** BR-09-11: the characters of each text that would not print. */
+export async function unprintableIn(texts: readonly string[]): Promise<string[][]> {
+  if (texts.length === 0) return [];
+  const fonts = new TextFonts(await PDFDocument.create());
+  await fonts.load(StandardFonts.Helvetica, texts.join(''));
+  return texts.map((text) => fonts.unprintable(StandardFonts.Helvetica, text));
 }

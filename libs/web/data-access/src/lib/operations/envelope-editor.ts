@@ -52,6 +52,7 @@ const EnvelopeWorkspaceQuery = graphql(`
         max
         key
         campo
+        caracteres
       }
       documents {
         id

@@ -22,6 +22,7 @@ import {
 } from '@signatrak/shared/domain';
 import { fieldFontName } from './field-fonts';
 import { openWithPdfJs } from './pdfjs';
+import { TextFonts } from './text-fonts';
 
 /** A completed field to draw on the page (FR-06-011). Position as stored (FR-03-025). */
 export interface FlattenField {
@@ -79,18 +80,10 @@ export async function flattenFields(
 ): Promise<FlattenedPdf> {
   const toPdf = await displayToPdfMatrices(pdfBytes);
   const doc = await PDFDocument.load(pdfBytes, { updateMetadata: false });
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const pages = doc.getPages();
   // Each font used is added to the file once.
-  const fonts = new Map<string, PDFFont>([[StandardFonts.Helvetica, font]]);
-  const fontFor = async (style: FieldStyle): Promise<PDFFont> => {
-    const name = fieldFontName(style);
-    const known = fonts.get(name);
-    if (known) return known;
-    const added = await doc.embedFont(name);
-    fonts.set(name, added);
-    return added;
-  };
+  const fonts = new TextFonts(doc);
+  const { font } = fonts.get(StandardFonts.Helvetica);
+  const pages = doc.getPages();
 
   for (const field of fields) {
     const page = pages[field.page - 1];
@@ -109,7 +102,10 @@ export async function flattenFields(
       await drawImage(doc, page, box, field.png);
     } else if (field.kind === 'text' && field.text) {
       const style = field.style ?? DEFAULT_FIELD_STYLE;
-      drawText(page, await fontFor(style), box, field.text, style, field.multiline ?? false);
+      const name = fieldFontName(style);
+      await fonts.load(name, field.text);
+      const { font, text } = fonts.pick(name, field.text);
+      drawText(page, font, box, text, style, field.multiline ?? false);
     } else if (field.kind === 'check') {
       drawCheck(page, box, field.style ?? DEFAULT_FIELD_STYLE);
     }

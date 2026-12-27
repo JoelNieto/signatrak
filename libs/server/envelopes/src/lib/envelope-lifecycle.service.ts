@@ -32,7 +32,7 @@ import {
   type Actor,
   type EnvelopeNotification,
 } from '@signatrak/server/core';
-import { fieldTextsFit } from '@signatrak/server/pdf';
+import { checkFieldTexts, unprintableIn } from '@signatrak/server/pdf';
 import { AuditService } from '@signatrak/server/audit';
 import {
   canCorrectRecipient,
@@ -48,8 +48,11 @@ import {
   activeSigners,
   validateExpiryExtension,
   validateForSend,
+  listCharacters,
+  type DraftForSend,
   type SendIssue,
 } from '@signatrak/shared/domain';
+import { translate } from '@signatrak/shared/i18n';
 import { rulesOf } from './sender-fields';
 import { auditActorFor, lockEnvelopeFor } from './envelope-access';
 import { signingRequest } from './notifications';
@@ -291,6 +294,22 @@ export class EnvelopeLifecycleService implements RoutingTurns {
       if (!name) throw new RuleViolation('recipientNameRequired');
       if (name.length > LIMITS.maxNameLength) {
         throw new RuleViolation('recipientNameTooLong', { max: LIMITS.maxNameLength });
+      }
+      if (name !== current.name) {
+        // BR-09-11: the new name must print in this signer's Nombre fields.
+        const placed = await tx
+          .select()
+          .from(fields)
+          .where(and(eq(fields.envelopeId, envelope.id), eq(fields.recipientId, recipientId)));
+        const [bad] = await this.unprintableTexts(
+          [{ ...current, name }],
+          signerFieldsOf(placed).filter((f) => f.type === 'name'),
+        );
+        if (bad?.characters.length) {
+          throw new RuleViolation('nameUnprintable', {
+            caracteres: listCharacters(bad.characters),
+          });
+        }
       }
       const email = input.email !== undefined ? normalizeEmail(input.email) : current.email;
       if (!email) throw new RuleViolation('invalidEmail', { email: input.email });
@@ -667,8 +686,8 @@ export class EnvelopeLifecycleService implements RoutingTurns {
         a.y - b.y ||
         a.x - b.x,
     );
-    // BR-09-10: measured as it will print, in every box the value goes to.
-    const fits = await fieldTextsFit(
+    // BR-09-10, BR-09-11: checked as it will print, in every box the value goes to.
+    const checks = await checkFieldTexts(
       senderPlaced.map((f) => ({
         text: f.value ? formatSenderValue(rulesOf(f), f.value) : '',
         width: f.width,
@@ -677,13 +696,15 @@ export class EnvelopeLifecycleService implements RoutingTurns {
         style: f.style,
       })),
     );
+    const signerPlaced = signerFieldsOf(placed);
     const issues: SendIssue[] = validateForSend({
       documents: docs,
       recipients: people,
-      fields: signerFieldsOf(placed),
+      fields: signerPlaced,
+      unprintable: await this.unprintableTexts(people, signerPlaced),
       expiryDays: envelope.expiryDays,
       message: envelope.message,
-      senderFields: senderPlaced.map((f, i) => ({ ...f, fits: fits[i] })),
+      senderFields: senderPlaced.map((f, i) => ({ ...f, ...checks[i] })),
     });
     if (docs.some((d) => !d.pages || !d.contentHash)) issues.push({ code: 'documentsProcessing' });
     // One entry per key: placements of a key share the value (FR-05-052).
@@ -693,6 +714,33 @@ export class EnvelopeLifecycleService implements RoutingTurns {
       ).values(),
     ];
     return { issues, docs, senderValues };
+  }
+
+  /** BR-09-11: what prints from the envelope itself: names in Nombre, and Lista options. */
+  private async unprintableTexts(
+    people: readonly RecipientRow[],
+    placed: readonly SignerFieldRow[],
+  ): Promise<NonNullable<DraftForSend['unprintable']>> {
+    const found = [
+      ...people
+        .filter((p) => placed.some((f) => f.recipientId === p.id && f.type === 'name'))
+        .map((p) => ({
+          text: p.name,
+          of: { what: 'name', recipientId: p.id, nombre: p.name } as const,
+        })),
+      ...placed
+        .filter((f) => f.type === 'dropdown')
+        .map((f) => ({
+          text: (f.options ?? []).join('\n'),
+          of: {
+            what: 'option',
+            recipientId: f.recipientId,
+            campo: f.label ?? translate('field.type.dropdown'),
+          } as const,
+        })),
+    ];
+    const characters = await unprintableIn(found.map((t) => t.text));
+    return found.map((t, i) => ({ ...t.of, characters: characters[i] }));
   }
 
   private async updateDerivedStatus(

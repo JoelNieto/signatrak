@@ -55,9 +55,9 @@ import type { Workspace } from './workspace';
                     [inputId]="inputId(k.key)"
                     (committed)="setValue(k.key, $event)"
                   />
-                  @if (tooLong().has(k.key)) {
-                    <p class="px-2 py-1 text-body-sm text-danger" role="alert" data-does-not-fit>
-                      {{ 'senderValue.doesNotFit' | t }}
+                  @if (problems().get(k.key); as problem) {
+                    <p class="px-2 py-1 text-body-sm text-danger" role="alert" data-value-problem>
+                      {{ problem }}
                     </p>
                   }
                 </td>
@@ -85,15 +85,18 @@ export class SenderValuesStep {
   protected readonly keys = computed(() =>
     senderKeysInOrder(this.envelope().senderFields, this.envelope().documents),
   );
-  /** BR-09-10: the keys whose value does not fit one of its boxes, as the server measured it. */
-  protected readonly tooLong = computed(
-    () =>
-      new Set(
-        this.envelope()
-          .sendIssues.filter((i) => i.code === 'senderValueDoesNotFit')
-          .map((i) => i.key),
-      ),
-  );
+  /** BR-09-10, BR-09-11: why a key's value cannot go on the page, as the server checked it. */
+  protected readonly problems = computed(() => {
+    const byKey = new Map<string, string>();
+    for (const i of this.envelope().sendIssues) {
+      if (!i.key) continue;
+      if (i.code === 'senderValueDoesNotFit') byKey.set(i.key, translate('senderValue.doesNotFit'));
+      if (i.code === 'senderValueUnprintable') {
+        byKey.set(i.key, translate('senderValue.unprintable', { caracteres: i.caracteres ?? '' }));
+      }
+    }
+    return byKey;
+  });
   protected readonly inputId = senderValueInputId;
   protected readonly pageList = pageList;
 

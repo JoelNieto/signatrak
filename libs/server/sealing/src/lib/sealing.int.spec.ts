@@ -331,6 +331,49 @@ describe('sealing job (FRD-06)', () => {
     expect(pdf).toContain('/Courier');
   });
 
+  it('AC-09-15: an envelope that had failed on a character is sealed now, showing □ for it', async () => {
+    const { envelope, docs } = await completedEnvelope();
+    await db.insert(fields).values({
+      organizationId: org.organizationId,
+      envelopeId: envelope.id,
+      documentId: docs[0].id,
+      filledBy: 'sender',
+      recipientId: null,
+      key: 'nota',
+      label: 'Nota',
+      type: 'text',
+      page: 1,
+      x: 50,
+      y: 400,
+      width: 200,
+      height: 20,
+      value: 'Łukasz 😀',
+    });
+    const job = await jobOf(envelope.id);
+    const stopped = { status: 'failed' as const, nextAttemptAt: new Date(0) };
+    const setJob = (lastError: string) =>
+      db
+        .update(sealingJobs)
+        .set({ ...stopped, lastError })
+        .where(eq(sealingJobs.id, job.id));
+    await setJob('document_changed: Contrato');
+    expect((await runFor(envelope.id)).status).toBe('failed');
+
+    await setJob('WinAnsi cannot encode "😀" (0x1f600)');
+    expect((await runFor(envelope.id)).status).toBe('done');
+    const [artifact] = await db
+      .select()
+      .from(completedArtifacts)
+      .where(eq(completedArtifacts.envelopeId, envelope.id));
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const task = getDocument({
+      data: new Uint8Array(objects.get(artifact.sealedPdfStorageKey) as Uint8Array),
+    });
+    const { items } = await (await (await task.promise).getPage(1)).getTextContent();
+    await task.destroy();
+    expect(items.map((i) => ('str' in i ? i.str : '')).join('')).toContain('Łukasz □');
+  });
+
   it('AC-06-10: a second job or run for the same envelope seals nothing again', async () => {
     const { envelope } = await completedEnvelope();
     await queue.enqueue({ organizationId: org.organizationId, envelopeId: envelope.id });
