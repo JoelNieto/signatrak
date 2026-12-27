@@ -282,6 +282,27 @@ describe('using a template with sender fields (FR-05-053, FR-05-059)', () => {
 });
 
 describe('sender values on a draft (FR-05-054, BR-05-09, BR-05-11)', () => {
+  it('AC-09-12: a value too long for one of its boxes blocks sending until it is shorter', async () => {
+    const { template } = await jobContract();
+    const { envelope } = await use.use(ana(), template.id, {
+      fills: employee,
+      fields: [
+        { key: 'puesto', value: 'Asistente '.repeat(30) },
+        { key: 'fecha-de-inicio', value: '2027-01-15' },
+      ],
+    });
+    const issue = { code: 'senderValueDoesNotFit', key: 'puesto', campo: 'Puesto' };
+    expect(await lifecycle.sendIssues(ana(), envelope.id)).toEqual([issue]);
+    await expect(lifecycle.send(ana(), envelope.id, randomUUID())).rejects.toMatchObject({
+      reason: 'cannotSend',
+      params: { issues: [issue] },
+    });
+    await editor.setSenderFieldValues(ana(), envelope.id, [
+      { key: 'puesto', value: 'Asistente contable' },
+    ]);
+    expect(await lifecycle.sendIssues(ana(), envelope.id)).toEqual([]);
+  });
+
   it('AC-05-14: an empty required value blocks sending; filling it unblocks', async () => {
     const { template } = await jobContract();
     const { envelope } = await use.use(ana(), template.id, {

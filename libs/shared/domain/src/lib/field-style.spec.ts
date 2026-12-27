@@ -3,6 +3,7 @@ import {
   DEFAULT_FIELD_STYLE,
   FIELD_COLOUR_RGB,
   FIELD_COLOURS,
+  fieldTextFits,
   layoutFieldText,
   normalizeFieldStyle,
   type FieldStyle,
@@ -85,5 +86,45 @@ describe('layoutFieldText (FR-09-020)', () => {
       widthOf,
     );
     expect(widthOf('x'.repeat(20), size)).toBeLessThanOrEqual(100);
+  });
+});
+
+describe('text that does not fit (BR-09-04, BR-09-10)', () => {
+  const widthOf = (text: string, size: number) => text.length * size * 0.5;
+
+  it('BR-09-04: several lines keep shrinking below 6 pt instead of losing any', () => {
+    const text = Array.from({ length: 30 }, (_, i) => `línea ${i + 1}`).join('\n');
+    const box = { width: 200, height: 40 };
+    const { size, lines } = layoutFieldText(text, box, { multiline: true }, widthOf);
+    expect(lines).toHaveLength(30);
+    expect(30 * size * 1.2).toBeLessThanOrEqual(38);
+  });
+
+  it('BR-09-10: one line fits while it prints at 6 pt or more', () => {
+    const box = { width: 64, height: 20 }; // 60 pt of room: 20 characters at 6 pt
+    expect(fieldTextFits('x'.repeat(20), box, {}, widthOf)).toBe(true);
+    expect(fieldTextFits('x'.repeat(21), box, {}, widthOf)).toBe(false);
+    expect(fieldTextFits('', box, {}, widthOf)).toBe(true);
+  });
+
+  it('BR-09-10: several lines must fit in height, and each word in width', () => {
+    const box = { width: 64, height: 24 }; // three lines of 7.2 pt
+    const fits = (text: string) => fieldTextFits(text, box, { multiline: true }, widthOf);
+    expect(fits('uno\ndos\ntres')).toBe(true);
+    expect(fits('uno\ndos\ntres\ncuatro')).toBe(false);
+    expect(fits('x'.repeat(21))).toBe(false);
+  });
+
+  it('BR-09-10: what fits is never laid out below 6 pt', () => {
+    const box = { width: 104, height: 46 };
+    for (let n = 1; n < 60; n++) {
+      const text = 'palabra '.repeat(n).trim();
+      for (const size of [null, 8, 11, 24]) {
+        const laid = layoutFieldText(text, box, { size, multiline: true }, widthOf);
+        if (fieldTextFits(text, box, { multiline: true }, widthOf)) {
+          expect(laid.size).toBeGreaterThanOrEqual(6);
+        }
+      }
+    }
   });
 });

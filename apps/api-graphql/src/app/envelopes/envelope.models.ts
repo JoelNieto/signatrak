@@ -254,9 +254,9 @@ export class SendIssueModel {
   @Field(() => String, { nullable: true }) email?: string;
   @Field(() => Int, { nullable: true }) min?: number;
   @Field(() => Int, { nullable: true }) max?: number;
-  @Field(() => String, { nullable: true, description: 'senderFieldMissing: the sender field key' })
+  @Field(() => String, { nullable: true, description: 'Issues about a sender field: its key' })
   key?: string;
-  @Field(() => String, { nullable: true, description: 'senderFieldMissing: its label' })
+  @Field(() => String, { nullable: true, description: 'Issues about a sender field: its label' })
   campo?: string;
 }
 

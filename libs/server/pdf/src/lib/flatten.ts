@@ -18,9 +18,9 @@ import {
   layoutFieldText,
   wrapFieldText,
   type FieldAlign,
-  type FieldFont,
   type FieldStyle,
 } from '@signatrak/shared/domain';
+import { fieldFontName } from './field-fonts';
 import { openWithPdfJs } from './pdfjs';
 
 /** A completed field to draw on the page (FR-06-011). Position as stored (FR-03-025). */
@@ -59,28 +59,6 @@ export interface FlattenedPdf {
 
 type Matrix = [number, number, number, number, number, number];
 
-/** FRD-09 D2: regular, bold, italic, bold italic. */
-const FONTS: Record<FieldFont, readonly [string, string, string, string]> = {
-  sans: [
-    StandardFonts.Helvetica,
-    StandardFonts.HelveticaBold,
-    StandardFonts.HelveticaOblique,
-    StandardFonts.HelveticaBoldOblique,
-  ],
-  serif: [
-    StandardFonts.TimesRoman,
-    StandardFonts.TimesRomanBold,
-    StandardFonts.TimesRomanItalic,
-    StandardFonts.TimesRomanBoldItalic,
-  ],
-  mono: [
-    StandardFonts.Courier,
-    StandardFonts.CourierBold,
-    StandardFonts.CourierOblique,
-    StandardFonts.CourierBoldOblique,
-  ],
-};
-
 interface Box {
   x: number;
   y: number;
@@ -106,7 +84,7 @@ export async function flattenFields(
   // Each font used is added to the file once.
   const fonts = new Map<string, PDFFont>([[StandardFonts.Helvetica, font]]);
   const fontFor = async (style: FieldStyle): Promise<PDFFont> => {
-    const name = FONTS[style.font][(style.bold ? 1 : 0) + (style.italic ? 2 : 0)];
+    const name = fieldFontName(style);
     const known = fonts.get(name);
     if (known) return known;
     const added = await doc.embedFont(name);
@@ -196,7 +174,6 @@ function drawText(
     ? box.y + box.height - FIELD_TEXT_PADDING - height
     : box.y + (box.height - height) / 2;
   for (const line of lines) {
-    if (multiline && y < box.y) break;
     const x = alignedX(box, font.widthOfTextAtSize(line, size), style.align);
     page.drawText(line, { x, y, size, font, color });
     y -= size * FIELD_LINE_SPACING;

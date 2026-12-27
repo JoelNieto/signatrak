@@ -27,7 +27,7 @@ import {
   StorageService,
 } from '@signatrak/server/core';
 import { AuditService } from '@signatrak/server/audit';
-import { renderPdfPage, signatureImageToPng } from '@signatrak/server/pdf';
+import { fieldTextsFit, renderPdfPage, signatureImageToPng } from '@signatrak/server/pdf';
 import {
   checkSignatureInput,
   CONSENT_TEXT_VERSION,
@@ -473,6 +473,11 @@ export class SignerDocumentService {
         const issue = validateFieldValue(field, value);
         if (issue) {
           throw new RuleViolation(issue, { max: field.maxLength ?? undefined });
+        }
+        // BR-09-10: only for Texto; a Lista's options and Nombre are not the signer's to shorten.
+        if (field.type === 'text') {
+          const [fits] = await fieldTextsFit([{ ...field, text: value }]);
+          if (!fits) throw new RuleViolation('textDoesNotFit');
         }
         [updated] = await tx
           .update(fields)

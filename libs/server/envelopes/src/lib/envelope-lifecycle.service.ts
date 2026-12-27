@@ -32,12 +32,14 @@ import {
   type Actor,
   type EnvelopeNotification,
 } from '@signatrak/server/core';
+import { fieldTextsFit } from '@signatrak/server/pdf';
 import { AuditService } from '@signatrak/server/audit';
 import {
   canCorrectRecipient,
   computeExpiresAt,
   deriveEnvelopeStatus,
   endOfPanamaDay,
+  formatSenderValue,
   isUuid,
   LIMITS,
   normalizeEmail,
@@ -48,6 +50,7 @@ import {
   validateForSend,
   type SendIssue,
 } from '@signatrak/shared/domain';
+import { rulesOf } from './sender-fields';
 import { auditActorFor, lockEnvelopeFor } from './envelope-access';
 import { signingRequest } from './notifications';
 
@@ -664,13 +667,23 @@ export class EnvelopeLifecycleService implements RoutingTurns {
         a.y - b.y ||
         a.x - b.x,
     );
+    // BR-09-10: measured as it will print, in every box the value goes to.
+    const fits = await fieldTextsFit(
+      senderPlaced.map((f) => ({
+        text: f.value ? formatSenderValue(rulesOf(f), f.value) : '',
+        width: f.width,
+        height: f.height,
+        multiline: f.multiline,
+        style: f.style,
+      })),
+    );
     const issues: SendIssue[] = validateForSend({
       documents: docs,
       recipients: people,
       fields: signerFieldsOf(placed),
       expiryDays: envelope.expiryDays,
       message: envelope.message,
-      senderFields: senderPlaced,
+      senderFields: senderPlaced.map((f, i) => ({ ...f, fits: fits[i] })),
     });
     if (docs.some((d) => !d.pages || !d.contentHash)) issues.push({ code: 'documentsProcessing' });
     // One entry per key: placements of a key share the value (FR-05-052).

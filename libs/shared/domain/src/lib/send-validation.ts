@@ -19,6 +19,8 @@ export interface DraftForSend {
     label: string | null;
     required: boolean;
     value: string | null;
+    /** BR-09-10: false when the value is too long for this placement's box. */
+    fits?: boolean;
   }[];
 }
 
@@ -35,6 +37,8 @@ export type SendIssue =
   | { code: 'messageTooLong'; max: number }
   /** FR-05-054: a required sender value is still empty. */
   | { code: 'senderFieldMissing'; key: string; campo: string }
+  /** BR-09-10: a sender value does not fit one of its boxes at a readable size. */
+  | { code: 'senderValueDoesNotFit'; key: string; campo: string }
   /** A document is still being processed (FR-03-003); added by the server. */
   | { code: 'documentsProcessing' };
 
@@ -97,6 +101,11 @@ export function validateForSend(draft: DraftForSend): SendIssue[] {
     if (!f.required || (f.value ?? '').trim() !== '' || reported.has(f.key)) continue;
     reported.add(f.key);
     issues.push({ code: 'senderFieldMissing', key: f.key, campo: f.label ?? f.key });
+  }
+  for (const f of draft.senderFields ?? []) {
+    if (f.fits !== false || reported.has(f.key)) continue;
+    reported.add(f.key);
+    issues.push({ code: 'senderValueDoesNotFit', key: f.key, campo: f.label ?? f.key });
   }
 
   return issues;

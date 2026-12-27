@@ -95,7 +95,8 @@ export function normalizeFieldStyle(
 export const FIELD_TEXT_PADDING = 2;
 export const FIELD_LINE_SPACING = 1.2;
 const AUTO_TEXT_SIZE = 11;
-const MIN_TEXT_SIZE = 4;
+/** BR-09-10: the smallest size a new value may need, in points. */
+export const MIN_READABLE_TEXT_SIZE = 6;
 
 /** The width of a text at a size, in the font the caller draws with. */
 export type TextWidth = (text: string, size: number) => number;
@@ -108,7 +109,9 @@ export interface FieldTextLayout {
 
 /**
  * BR-09-03, BR-09-04: the size and lines a value prints with. A single line
- * shrinks to its box; several lines wrap first, then shrink down to 4 pt.
+ * shrinks to its box; several lines wrap first, then shrink until all of them
+ * fit, so nothing of a signed value is ever left out. New values are kept at a
+ * readable size before they get here (BR-09-10).
  */
 export function layoutFieldText(
   text: string,
@@ -136,11 +139,30 @@ export function layoutFieldText(
     lines.length * size * FIELD_LINE_SPACING > box.height - FIELD_TEXT_PADDING ||
     // A word wider than the box. Automático leaves it, so older fields print the same (AC-09-02).
     (fixed !== null && lines.some((l) => widthOf(l, size) > room));
-  while (size > MIN_TEXT_SIZE && overflows()) {
-    size -= 0.5;
+  while (size > 0.1 && overflows()) {
+    size = size > 1 ? size - 0.5 : size * 0.9;
     lines = wrapFieldText(text, size, room, widthOf);
   }
   return { size, lines };
+}
+
+/** BR-09-10: whether a value prints complete, inside its box, at 6 pt or more. */
+export function fieldTextFits(
+  text: string,
+  box: { width: number; height: number },
+  options: { multiline?: boolean },
+  widthOf: TextWidth,
+): boolean {
+  const room = Math.max(1, box.width - FIELD_TEXT_PADDING * 2);
+  const size = MIN_READABLE_TEXT_SIZE;
+  const lines = options.multiline
+    ? wrapFieldText(text, size, room, widthOf)
+    : [text.replace(/\s+/g, ' ').trim()];
+  if (lines.some((line) => widthOf(line, size) > room)) return false;
+  return (
+    !options.multiline ||
+    lines.length * size * FIELD_LINE_SPACING <= box.height - FIELD_TEXT_PADDING
+  );
 }
 
 /** Wraps at word boundaries and keeps line breaks. */

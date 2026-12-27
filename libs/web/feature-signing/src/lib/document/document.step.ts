@@ -355,7 +355,8 @@ const TYPE_LABEL: Record<SignerField['type'], MessageKey> = {
             [style.transform]="'scaleX(' + done() + ')'"
           ></span>
         </span>
-        @if (error(); as e) {
+        <!-- The text dialog shows its own. -->
+        @if (dialog()?.kind !== 'text' && error(); as e) {
           <p class="text-body-sm text-danger" role="alert">{{ e.key | t: e.params }}</p>
         }
       </div>
@@ -424,6 +425,11 @@ const TYPE_LABEL: Record<SignerField['type'], MessageKey> = {
               }}</span>
             }
           </label>
+          @if (error(); as e) {
+            <p class="text-body-sm text-danger" role="alert" data-text-error>
+              {{ e.key | t: e.params }}
+            </p>
+          }
           <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             @if (field.filled) {
               <button stButton variant="quiet" size="lg" type="button" (click)="clear(field)">
@@ -772,6 +778,7 @@ export class DocumentStep {
   }
 
   protected closeDialog(): void {
+    if (this.dialog()?.kind === 'text') this.error.set(null);
     this.dialog.set(null);
   }
 
@@ -828,6 +835,7 @@ export class DocumentStep {
 
   private async change(fieldId: string, call: () => Promise<FieldChange>): Promise<boolean> {
     this.busyField.set(fieldId);
+    this.error.set(null);
     try {
       const { field, progress } = await call();
       const env = this.envelope();

@@ -154,4 +154,19 @@ describe('SenderValuesStep — Datos del sobre (FR-05-060)', () => {
     await fixture.whenStable();
     await vi.waitFor(() => expect(document.activeElement?.id).toBe('dato-fecha-de-inicio'));
   });
+
+  it('AC-09-12: says which value does not fit its box, beside it', () => {
+    const { fixture, el } = render();
+    expect(el.querySelector('[data-does-not-fit]')).toBeNull();
+    fixture.componentRef.setInput('envelope', {
+      ...draft,
+      sendIssues: [{ ...draft.sendIssues[0], code: 'senderValueDoesNotFit', key: 'puesto' }],
+    });
+    fixture.detectChanges();
+    expect(
+      [...el.querySelectorAll('[data-does-not-fit]')].map((p) =>
+        p.closest('tr')?.getAttribute('data-sender-value'),
+      ),
+    ).toEqual(['puesto']);
+  });
 });

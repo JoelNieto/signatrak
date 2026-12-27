@@ -2,7 +2,7 @@
 
 Dec 26, 2026 · Joel Nieto
 
-> Exported from the claude.ai doc on 2026-12-26 (doc revision 17). The doc (https://claude.ai/artifact/NR3NfWNNHwXEtu3VwhN2cu) is where it is edited; re-export here when it changes. Approved 2026-12-26.
+> Exported from the claude.ai doc on 2026-12-27 (doc revision 19). The doc (https://claude.ai/artifact/NR3NfWNNHwXEtu3VwhN2cu) is where it is edited; re-export here when it changes. Approved 2026-12-26.
 
 ## Summary and scope
 
@@ -85,12 +85,13 @@ Joel approved all eight decisions as recommended on 26/12/2026.
 | BR-09-01 | The palette is Tinta (the current ink), Negro, Azul, Rojo and Gris. Each has a contrast of at least 4.5:1 on white. Seal gold is not offered: it is kept for certification. |
 | BR-09-02 | The style is stored by name (`blue`), not as a colour code. The printed shade of a name does not change once released. |
 | BR-09-03 | Automático prints at up to 11 pt. A single-line value is also at most 70% of the box height, as in the sealed PDF today. The signing page adopts this rule; it currently allows up to 14 pt. |
-| BR-09-04 | A single-line value that is wider or taller than its box shrinks until it fits. A multi-line value wraps first, then shrinks, down to 4 pt as today. |
+| BR-09-04 | A single-line value that is wider or taller than its box shrinks until it fits. A multi-line value wraps first, then shrinks until every line fits. No line is ever left out. |
 | BR-09-05 | A style never changes a value, whether it is required, or its limits. |
 | BR-09-06 | Styles are fixed once the envelope is sent, like the fields themselves (BR-03-07). |
 | BR-09-07 | The server refuses a style the field’s type does not allow, or a value outside the lists above. |
 | BR-09-08 | A field with no stored style uses the default. Existing fields need no data change. |
 | BR-09-09 | Only those who can edit the draft or template can change its styles; another organization gets not found (XR-03, XR-04). |
+| BR-09-10 | A new value must print complete at 6 pt or more. A signer’s longer Texto answer is refused when they save it. A sender value that does not fit every box it goes to blocks sending, in the app and by API. Values already saved in sent envelopes still print, as small as they need. |
 
 ## Screens and messages
 
@@ -108,6 +109,8 @@ The style group sits in the field’s properties, below its label and required s
 | After copying | Estilo aplicado a {n} campos. |
 | Reset | Restablecer estilo |
 | Hint under a fixed size | Si el texto no cabe, se reduce para que se lea completo. |
+| Signer’s answer too long | Su respuesta no cabe en el espacio del documento. Escríbala más corta. |
+| Sender value too long | No cabe en su espacio del documento. Acorta el texto o agranda el campo en Campos. |
 | Refused by the server | Ese estilo no está disponible para este campo. |
 
 ## Data and API
@@ -142,9 +145,11 @@ Envelope fields and template fields each gain one optional `style` value. Empty 
 | AC-09-08 | a style copied to all text fields | the sender presses undo once | every field returns to its earlier style |
 | AC-09-09 | a sent envelope | someone tries to change a style | the change is refused |
 | AC-09-10 | a request with a colour outside the palette, or bold on a Firma | the server receives it | it is refused and nothing is saved |
+| AC-09-11 | a Texto too narrow for an answer at 6 pt | the signer saves the answer | they are asked to shorten it, and the field keeps its earlier value |
+| AC-09-12 | a sender value too long for one of its boxes at 6 pt | the sender opens Datos del sobre or tries to send | the value is pointed out, and the envelope cannot be sent until it fits |
 
 ## Open questions
 
 - [ ] **Rojo:** should red be offered for contract values? The preview and test marks («Vista previa: sin validez», «PRUEBA») already print in red.
-- [ ] **Smallest readable size:** a long multi-line value can shrink to 4 pt, and lines that still don’t fit are not printed today. Should the app warn the sender or signer before that happens?
+- [x] **Smallest readable size:** 6 pt, answered 2026-12-27 (BR-09-10).
 - [ ] **Organization default:** do notaries and law firms need one house style for all new fields? It is out of scope here.

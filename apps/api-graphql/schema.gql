@@ -714,12 +714,12 @@ type SecurityEvent {
 
 """Something that blocks sending (FR-03-040); code maps to send.<code>"""
 type SendIssue {
-  """senderFieldMissing: its label"""
+  """Issues about a sender field: its label"""
   campo: String
   code: String!
   email: String
 
-  """senderFieldMissing: the sender field key"""
+  """Issues about a sender field: its key"""
   key: String
   max: Int
   min: Int

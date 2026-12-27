@@ -55,6 +55,11 @@ import type { Workspace } from './workspace';
                     [inputId]="inputId(k.key)"
                     (committed)="setValue(k.key, $event)"
                   />
+                  @if (tooLong().has(k.key)) {
+                    <p class="px-2 py-1 text-body-sm text-danger" role="alert" data-does-not-fit>
+                      {{ 'senderValue.doesNotFit' | t }}
+                    </p>
+                  }
                 </td>
                 <td class="px-3 py-3 text-ink-muted tabular-nums">{{ pageList(k.pages) }}</td>
               </tr>
@@ -79,6 +84,15 @@ export class SenderValuesStep {
 
   protected readonly keys = computed(() =>
     senderKeysInOrder(this.envelope().senderFields, this.envelope().documents),
+  );
+  /** BR-09-10: the keys whose value does not fit one of its boxes, as the server measured it. */
+  protected readonly tooLong = computed(
+    () =>
+      new Set(
+        this.envelope()
+          .sendIssues.filter((i) => i.code === 'senderValueDoesNotFit')
+          .map((i) => i.key),
+      ),
   );
   protected readonly inputId = senderValueInputId;
   protected readonly pageList = pageList;
