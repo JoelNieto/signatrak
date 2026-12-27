@@ -10,6 +10,17 @@ import {
   type PDFFont,
   type PDFPage,
 } from 'pdf-lib';
+import {
+  DEFAULT_FIELD_STYLE,
+  FIELD_COLOUR_RGB,
+  FIELD_LINE_SPACING,
+  FIELD_TEXT_PADDING,
+  layoutFieldText,
+  wrapFieldText,
+  type FieldAlign,
+  type FieldFont,
+  type FieldStyle,
+} from '@signatrak/shared/domain';
 import { openWithPdfJs } from './pdfjs';
 
 /** A completed field to draw on the page (FR-06-011). Position as stored (FR-03-025). */
@@ -28,6 +39,8 @@ export interface FlattenField {
   text?: string;
   /** `text`: keep line breaks and wrap to the box (a multi-line sender Texto). */
   multiline?: boolean;
+  /** FRD-09: `text` and `check` (its colour); null or absent is the default style. */
+  style?: FieldStyle | null;
 }
 
 /** FR-03-028, BR-03-14: the extras a preview draws on top of the printed fields. */
@@ -46,9 +59,34 @@ export interface FlattenedPdf {
 
 type Matrix = [number, number, number, number, number, number];
 
-const INK = rgb(0.08, 0.1, 0.16);
-const TEXT_PADDING = 2;
-const MAX_TEXT_SIZE = 11;
+/** FRD-09 D2: regular, bold, italic, bold italic. */
+const FONTS: Record<FieldFont, readonly [string, string, string, string]> = {
+  sans: [
+    StandardFonts.Helvetica,
+    StandardFonts.HelveticaBold,
+    StandardFonts.HelveticaOblique,
+    StandardFonts.HelveticaBoldOblique,
+  ],
+  serif: [
+    StandardFonts.TimesRoman,
+    StandardFonts.TimesRomanBold,
+    StandardFonts.TimesRomanItalic,
+    StandardFonts.TimesRomanBoldItalic,
+  ],
+  mono: [
+    StandardFonts.Courier,
+    StandardFonts.CourierBold,
+    StandardFonts.CourierOblique,
+    StandardFonts.CourierBoldOblique,
+  ],
+};
+
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 /**
  * FR-06-011: draws each completed field into the page content and removes form
@@ -65,6 +103,16 @@ export async function flattenFields(
   const doc = await PDFDocument.load(pdfBytes, { updateMetadata: false });
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const pages = doc.getPages();
+  // Each font used is added to the file once.
+  const fonts = new Map<string, PDFFont>([[StandardFonts.Helvetica, font]]);
+  const fontFor = async (style: FieldStyle): Promise<PDFFont> => {
+    const name = FONTS[style.font][(style.bold ? 1 : 0) + (style.italic ? 2 : 0)];
+    const known = fonts.get(name);
+    if (known) return known;
+    const added = await doc.embedFont(name);
+    fonts.set(name, added);
+    return added;
+  };
 
   for (const field of fields) {
     const page = pages[field.page - 1];
@@ -82,10 +130,10 @@ export async function flattenFields(
     if (field.kind === 'image' && field.png) {
       await drawImage(doc, page, box, field.png);
     } else if (field.kind === 'text' && field.text) {
-      if (field.multiline) drawLines(page, font, box, field.text);
-      else drawText(page, font, box, field.text);
+      const style = field.style ?? DEFAULT_FIELD_STYLE;
+      drawText(page, await fontFor(style), box, field.text, style, field.multiline ?? false);
     } else if (field.kind === 'check') {
-      drawCheck(page, box);
+      drawCheck(page, box, field.style ?? DEFAULT_FIELD_STYLE);
     }
     if (options.outlines) drawOutline(page, box);
     page.pushOperators(popGraphicsState());
@@ -127,76 +175,47 @@ async function drawImage(
   });
 }
 
+/**
+ * FR-09-020: one line centred in the box's height, or several from its top, with
+ * the size, lines and alignment the editor and the signing page also show.
+ */
 function drawText(
   page: PDFPage,
   font: PDFFont,
-  box: { x: number; y: number; width: number; height: number },
+  box: Box,
   text: string,
+  style: FieldStyle,
+  multiline: boolean,
 ): void {
-  const line = text.replace(/\s+/g, ' ').trim();
-  const room = Math.max(1, box.width - TEXT_PADDING * 2);
-  let size = Math.min(MAX_TEXT_SIZE, box.height * 0.7);
-  const width = font.widthOfTextAtSize(line, size);
-  if (width > room) size = (size * room) / width;
+  const { size, lines } = layoutFieldText(text, box, { size: style.size, multiline }, (t, s) =>
+    font.widthOfTextAtSize(t, s),
+  );
+  const color = rgb(...FIELD_COLOUR_RGB[style.colour]);
   const height = font.heightAtSize(size, { descender: false });
-  page.drawText(line, {
-    x: box.x + TEXT_PADDING,
-    y: box.y + (box.height - height) / 2,
-    size,
-    font,
-    color: INK,
-  });
+  let y = multiline
+    ? box.y + box.height - FIELD_TEXT_PADDING - height
+    : box.y + (box.height - height) / 2;
+  for (const line of lines) {
+    if (multiline && y < box.y) break;
+    const x = alignedX(box, font.widthOfTextAtSize(line, size), style.align);
+    page.drawText(line, { x, y, size, font, color });
+    y -= size * FIELD_LINE_SPACING;
+  }
 }
 
-const MIN_TEXT_SIZE = 4;
-const LINE_SPACING = 1.2;
-
-/**
- * Multi-line text, wrapped at word boundaries and shrunk until every line fits
- * the box. Lines run top-down from the box's top edge.
- */
-function drawLines(
-  page: PDFPage,
-  font: PDFFont,
-  box: { x: number; y: number; width: number; height: number },
-  text: string,
-): void {
-  const room = Math.max(1, box.width - TEXT_PADDING * 2);
-  let size = MAX_TEXT_SIZE;
-  let lines = wrapText(font, text, size, room);
-  while (size > MIN_TEXT_SIZE && lines.length * size * LINE_SPACING > box.height - TEXT_PADDING) {
-    size -= 0.5;
-    lines = wrapText(font, text, size, room);
-  }
-  const lineHeight = size * LINE_SPACING;
-  let y = box.y + box.height - TEXT_PADDING - font.heightAtSize(size, { descender: false });
-  for (const line of lines) {
-    if (y < box.y) break;
-    page.drawText(line, { x: box.x + TEXT_PADDING, y, size, font, color: INK });
-    y -= lineHeight;
-  }
+function alignedX(box: Box, width: number, align: FieldAlign): number {
+  if (align === 'center') return box.x + (box.width - width) / 2;
+  if (align === 'right') return box.x + box.width - FIELD_TEXT_PADDING - width;
+  return box.x + FIELD_TEXT_PADDING;
 }
 
 export function wrapText(font: PDFFont, text: string, size: number, room: number): string[] {
-  const lines: string[] = [];
-  for (const paragraph of text.split(/\r?\n/)) {
-    let line = '';
-    for (const word of paragraph.split(/[ \t]+/).filter(Boolean)) {
-      const next = line ? `${line} ${word}` : word;
-      if (line && font.widthOfTextAtSize(next, size) > room) {
-        lines.push(line);
-        line = word;
-      } else {
-        line = next;
-      }
-    }
-    lines.push(line);
-  }
-  return lines;
+  return wrapFieldText(text, size, room, (t, s) => font.widthOfTextAtSize(t, s));
 }
 
 /** A tick drawn as two strokes, since the standard fonts have no check mark. */
-function drawCheck(page: PDFPage, box: { x: number; y: number; width: number; height: number }) {
+function drawCheck(page: PDFPage, box: Box, style: FieldStyle) {
+  const color = rgb(...FIELD_COLOUR_RGB[style.colour]);
   const s = Math.min(box.width, box.height);
   const x = box.x + (box.width - s) / 2;
   const y = box.y + (box.height - s) / 2;
@@ -205,13 +224,13 @@ function drawCheck(page: PDFPage, box: { x: number; y: number; width: number; he
     start: { x: x + s * 0.18, y: y + s * 0.52 },
     end: { x: x + s * 0.42, y: y + s * 0.25 },
     thickness,
-    color: INK,
+    color,
   });
   page.drawLine({
     start: { x: x + s * 0.42, y: y + s * 0.25 },
     end: { x: x + s * 0.84, y: y + s * 0.8 },
     thickness,
-    color: INK,
+    color,
   });
 }
 

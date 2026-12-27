@@ -208,6 +208,7 @@ export class TemplateUseService {
               label: f.label,
               placeholder: f.placeholder,
               maxLength: f.maxLength,
+              style: f.style,
               options: f.options,
             })),
           );
@@ -232,6 +233,7 @@ export class TemplateUseService {
               label: f.label,
               placeholder: f.placeholder,
               maxLength: f.maxLength,
+              style: f.style,
               multiline: f.multiline,
               minValue: f.minValue,
               maxValue: f.maxValue,

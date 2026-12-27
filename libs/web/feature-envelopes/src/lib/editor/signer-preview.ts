@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
 import { formatSigningDate } from '@signatrak/shared/domain';
 import { translate } from '@signatrak/shared/i18n';
-import { signerTone, TranslatePipe } from '@signatrak/web/ui';
+import { FieldText, signerTone, TranslatePipe } from '@signatrak/web/ui';
 import type { EditorModel } from './editor-backend';
 import type { EditorField } from './field-editor-state';
 import { flattenPages, type NavPage } from './page-navigation';
@@ -21,6 +21,7 @@ export type PreviewField = Pick<
   | 'required'
   | 'label'
   | 'placeholder'
+  | 'style'
 >;
 
 /**
@@ -32,7 +33,7 @@ export type PreviewField = Pick<
 @Component({
   selector: 'st-signer-preview',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageImage, TranslatePipe],
+  imports: [FieldText, PageImage, TranslatePipe],
   host: { class: 'flex flex-col gap-4' },
   template: `
     <!-- Whose eyes: one pill per signer, in their colour. -->
@@ -112,8 +113,20 @@ export type PreviewField = Pick<
                   [style.width.%]="(f.width / p.size.width) * 100"
                   [style.height.%]="(f.height / p.size.height) * 100"
                   data-preview-field
-                  >{{ fieldText(f, s.name) }}</span
                 >
+                  @if (f.type === 'name' || f.type === 'date_signed') {
+                    <!-- FR-09-022: filled by the system, in its own style. -->
+                    <st-field-text
+                      [text]="fieldText(f, s.name)"
+                      [fieldStyle]="f.style"
+                      [width]="f.width"
+                      [height]="f.height"
+                      [pageWidth]="p.size.width"
+                    />
+                  } @else {
+                    {{ fieldText(f, s.name) }}
+                  }
+                </span>
               }
             </div>
           </section>

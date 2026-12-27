@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
+import { DEFAULT_FIELD_STYLE, type FieldStyle } from '@signatrak/shared/domain';
 import { and, asc, eq } from 'drizzle-orm';
 import { auditEvents, fields, type Database } from '@signatrak/server/db';
 import { connectTestDatabase, createTenant, type Tenant } from '@signatrak/server/db/testing';
@@ -460,5 +461,92 @@ describe('signer Lista (FR-03-020, FR-03-023)', () => {
       },
     ]);
     expect(text.options).toBeNull();
+  });
+});
+
+describe('field styles (FRD-09)', () => {
+  const blue = { ...DEFAULT_FIELD_STYLE, colour: 'blue' as const, bold: true };
+
+  it('AC-09-06, AC-09-07, FR-09-031: each placement keeps its style in every copy', async () => {
+    const { template, doc, employee: role, all } = await jobContract();
+    await templatesService.upsertFields(ana(), template.id, [
+      { documentId: doc.id, roleId: role.id, type: 'name', style: { size: 14 }, ...box(2, 300) },
+    ]);
+    // "Puesto" is on pages 1 and 3; only page 3 is styled.
+    await templatesService.upsertSenderFields(ana(), template.id, [
+      {
+        id: all[0].id,
+        documentId: doc.id,
+        type: 'text',
+        label: 'Puesto',
+        style: blue,
+        ...box(3, 100),
+      },
+    ]);
+    const stylesOf = (rows: { key: string | null; type: string; page: number; style: unknown }[]) =>
+      rows
+        .filter((r) => r.key === 'puesto' || r.type === 'name')
+        .sort((a, b) => a.page - b.page)
+        .map((r) => r.style);
+    const expected = [null, { ...DEFAULT_FIELD_STYLE, size: 14 }, blue];
+    const templateStyles = async (id: string) => {
+      const t = await templatesService.get(ana(), id);
+      return stylesOf([...t.fields, ...t.senderFields]);
+    };
+    const envelopeStyles = async (id: string) =>
+      stylesOf(await db.select().from(fields).where(eq(fields.envelopeId, id)));
+
+    expect(await templateStyles(template.id)).toEqual(expected);
+    const copied = await templatesService.duplicate(ana(), template.id);
+    expect(await templateStyles(copied.id)).toEqual(expected);
+
+    const { envelope } = await use.use(ana(), template.id, { fills: employee });
+    expect(await envelopeStyles(envelope.id)).toEqual(expected);
+    const again = await lifecycle.duplicate(ana(), envelope.id);
+    expect(await envelopeStyles(again.id)).toEqual(expected);
+    const saved = await templatesService.saveFromEnvelope(ana(), envelope.id, {
+      name: `Con estilo ${randomUUID().slice(0, 6)}`,
+    });
+    expect(await templateStyles(saved.id)).toEqual(expected);
+  });
+
+  it('AC-09-10: a style the type does not allow is refused and nothing is saved', async () => {
+    const { template, doc, employee: role } = await jobContract();
+    const before = (await templatesService.get(ana(), template.id)).fields.length;
+    await expect(
+      templatesService.upsertFields(ana(), template.id, [
+        { documentId: doc.id, roleId: role.id, type: 'name', ...box(2, 300) },
+        {
+          documentId: doc.id,
+          roleId: role.id,
+          type: 'signature',
+          style: { bold: true },
+          ...box(2, 400),
+          height: 40,
+        },
+      ]),
+    ).rejects.toMatchObject({ reason: 'invalidFieldStyle', params: { index: 1 } });
+    expect((await templatesService.get(ana(), template.id)).fields).toHaveLength(before);
+  });
+
+  it('FR-09-007, FR-09-009: a draft field takes a style and goes back to the default', async () => {
+    const { template } = await jobContract();
+    const { envelope } = await use.use(ana(), template.id, { fills: employee });
+    const [row] = await senderRows(envelope.id);
+    const save = async (style: Partial<FieldStyle> | null) => {
+      const [saved] = await editor.upsertSenderFields(ana(), envelope.id, [
+        {
+          id: row.id,
+          documentId: row.documentId,
+          type: 'text',
+          label: 'Puesto',
+          style,
+          ...box(1, 100),
+        },
+      ]);
+      return saved.style;
+    };
+    expect(await save(blue)).toEqual(blue);
+    expect(await save(null)).toBeNull();
   });
 });

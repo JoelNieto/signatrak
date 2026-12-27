@@ -11,7 +11,12 @@ import {
 } from '@signatrak/server/db';
 import { DATABASE, StorageService, type Actor } from '@signatrak/server/core';
 import { flattenFields, sampleSignaturePng, type FlattenField } from '@signatrak/server/pdf';
-import { isUuid, previewSample, type PreviewFieldInput } from '@signatrak/shared/domain';
+import {
+  isUuid,
+  previewSample,
+  type FieldStyle,
+  type PreviewFieldInput,
+} from '@signatrak/shared/domain';
 import { translate } from '@signatrak/shared/i18n';
 import { lockEnvelopeFor } from './envelope-access';
 import { loadTemplate } from './templates/template-access';
@@ -28,6 +33,7 @@ type PlacedField = PreviewFieldInput & {
   y: number;
   width: number;
   height: number;
+  style: FieldStyle | null;
 };
 
 /**
@@ -137,8 +143,14 @@ export class FlatPreviewService {
       const box = { page: f.page, x: f.x, y: f.y, width: f.width, height: f.height };
       const sample = previewSample(f, now);
       if (sample.kind === 'image') return { ...box, kind: 'image', png: images[sample.signature] };
-      if (sample.kind === 'check') return { ...box, kind: 'check' };
-      return { ...box, kind: 'text', text: sample.text, multiline: sample.multiline };
+      if (sample.kind === 'check') return { ...box, kind: 'check', style: f.style };
+      return {
+        ...box,
+        kind: 'text',
+        text: sample.text,
+        multiline: sample.multiline,
+        style: f.style,
+      };
     });
     const result = await flattenFields(bytes, toDraw, {
       outlines: true,

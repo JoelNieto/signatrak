@@ -35,6 +35,7 @@ const field = (recipientId: string, type: PreviewField['type'], page = 1): Previ
   required: true,
   label: null,
   placeholder: null,
+  style: null,
 });
 const fields = [
   field('ana', 'signature', 2),

@@ -8,8 +8,20 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { isValidDeclineReason, LIMITS } from '@signatrak/shared/domain';
-import { ButtonDirective, DialogComponent, InputDirective, TranslatePipe } from '@signatrak/web/ui';
+import {
+  DEFAULT_FIELD_STYLE,
+  fieldColourCss,
+  isValidDeclineReason,
+  LIMITS,
+  type FieldStyle,
+} from '@signatrak/shared/domain';
+import {
+  ButtonDirective,
+  DialogComponent,
+  FieldText,
+  InputDirective,
+  TranslatePipe,
+} from '@signatrak/web/ui';
 import { translate, type MessageKey } from '@signatrak/shared/i18n';
 import {
   SigningApi,
@@ -56,7 +68,14 @@ const TYPE_LABEL: Record<SignerField['type'], MessageKey> = {
 @Component({
   selector: 'st-document-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AdoptSignatureDialog, ButtonDirective, DialogComponent, InputDirective, TranslatePipe],
+  imports: [
+    AdoptSignatureDialog,
+    ButtonDirective,
+    DialogComponent,
+    FieldText,
+    InputDirective,
+    TranslatePipe,
+  ],
   host: { class: 'block' },
   template: `
     @let env = envelope();
@@ -148,14 +167,22 @@ const TYPE_LABEL: Record<SignerField['type'], MessageKey> = {
                   -->
                   @for (v of senderValuesOn(doc.id, n + 1); track $index) {
                     <span
-                      class="pointer-events-none absolute flex overflow-hidden border-l-2 border-ink-muted bg-surface-raised/80 pl-1 text-ink"
-                      [class]="v.multiline ? 'items-start whitespace-pre-line' : 'items-center'"
+                      class="pointer-events-none absolute flex overflow-hidden border-l-2 border-ink-muted bg-surface-raised/80"
                       [style]="box(v, page)"
                       [title]="'sign.senderValue' | t: { campo: v.label }"
                       data-sender-value
-                      ><span class="sr-only">{{ 'sign.senderValue' | t: { campo: v.label } }}:</span
-                      ><span [class.truncate]="!v.multiline">{{ v.text }}</span></span
-                    >
+                      ><span class="sr-only"
+                        >{{ 'sign.senderValue' | t: { campo: v.label } }}:</span
+                      >
+                      <st-field-text
+                        [text]="v.text"
+                        [fieldStyle]="v.style"
+                        [width]="v.width"
+                        [height]="v.height"
+                        [pageWidth]="page.width"
+                        [multiline]="v.multiline"
+                      />
+                    </span>
                   }
                   <!--
                     FR-04-025, BR-04-14: what signers who already finished completed, as it
@@ -175,10 +202,16 @@ const TYPE_LABEL: Record<SignerField['type'], MessageKey> = {
                           <img [src]="c.imageUrl" alt="" class="size-full object-contain" />
                         }
                         @case ('check') {
-                          <span class="text-body">✓</span>
+                          <span class="text-body" [style.color]="tick(c.style)">✓</span>
                         }
                         @default {
-                          <span class="w-full truncate pl-1 text-left">{{ c.text }}</span>
+                          <st-field-text
+                            [text]="c.text ?? ''"
+                            [fieldStyle]="c.style"
+                            [width]="c.width"
+                            [height]="c.height"
+                            [pageWidth]="page.width"
+                          />
                         }
                       }
                     </span>
@@ -187,11 +220,18 @@ const TYPE_LABEL: Record<SignerField['type'], MessageKey> = {
                     @if (f.type === 'name' || f.type === 'date_signed') {
                       <!-- FR-04-034: filled by the system at signing; shown as a preview. -->
                       <span
-                        class="absolute flex items-center overflow-hidden rounded-sm border border-dashed border-line-control bg-surface-sunken/70 px-1 text-ink-muted"
+                        class="absolute flex items-center overflow-hidden rounded-sm border border-dashed border-line-control bg-surface-sunken/70"
                         [style]="box(f, page)"
                         [attr.aria-label]="fieldLabel(f)"
-                        >{{ f.type === 'name' ? env.preview.name : env.preview.dateSigned }}</span
                       >
+                        <st-field-text
+                          [text]="f.type === 'name' ? env.preview.name : env.preview.dateSigned"
+                          [fieldStyle]="f.style"
+                          [width]="f.width"
+                          [height]="f.height"
+                          [pageWidth]="page.width"
+                        />
+                      </span>
                     } @else {
                       <button
                         type="button"
@@ -206,28 +246,52 @@ const TYPE_LABEL: Record<SignerField['type'], MessageKey> = {
                       >
                         @switch (f.type) {
                           @case ('checkbox') {
-                            <span aria-hidden="true" class="text-body">{{
-                              f.value === 'true' ? '✓' : ''
-                            }}</span>
+                            <span
+                              aria-hidden="true"
+                              class="text-body"
+                              [style.color]="tick(f.style)"
+                              >{{ f.value === 'true' ? '✓' : '' }}</span
+                            >
                           }
                           @case ('text') {
-                            <span class="w-full truncate px-1 text-left text-ink">{{
-                              f.value || f.placeholder || ('sign.field.write' | t)
-                            }}</span>
+                            <!-- FR-09-021: the value in its style; the prompt keeps the app's look. -->
+                            @if (f.value) {
+                              <st-field-text
+                                [text]="f.value"
+                                [fieldStyle]="f.style"
+                                [width]="f.width"
+                                [height]="f.height"
+                                [pageWidth]="page.width"
+                              />
+                            } @else {
+                              <span class="w-full truncate px-1 text-left text-ink">{{
+                                f.placeholder || ('sign.field.write' | t)
+                              }}</span>
+                            }
                           }
                           @case ('dropdown') {
-                            <span class="flex w-full items-center gap-1 px-1 text-left text-ink">
-                              <span class="min-w-0 flex-1 truncate">{{
-                                f.value || ('sign.field.choose' | t)
-                              }}</span>
-                              <svg
-                                viewBox="0 0 24 24"
-                                class="size-[1em] shrink-0 fill-none stroke-current stroke-2"
-                                aria-hidden="true"
-                              >
-                                <path d="m6 9 6 6 6-6" />
-                              </svg>
-                            </span>
+                            @if (f.value) {
+                              <st-field-text
+                                [text]="f.value"
+                                [fieldStyle]="f.style"
+                                [width]="f.width"
+                                [height]="f.height"
+                                [pageWidth]="page.width"
+                              />
+                            } @else {
+                              <span class="flex w-full items-center gap-1 px-1 text-left text-ink">
+                                <span class="min-w-0 flex-1 truncate">{{
+                                  'sign.field.choose' | t
+                                }}</span>
+                                <svg
+                                  viewBox="0 0 24 24"
+                                  class="size-[1em] shrink-0 fill-none stroke-current stroke-2"
+                                  aria-hidden="true"
+                                >
+                                  <path d="m6 9 6 6 6-6" />
+                                </svg>
+                              </span>
+                            }
                           }
                           @default {
                             @if (f.filled && imageFor(f); as src) {
@@ -628,6 +692,13 @@ export class DocumentStep {
       'font-size': `${(Math.min(f.height * 0.62, 14) / page.width) * 100}cqw`,
       'line-height': '1',
     };
+  }
+
+  /** The tick's colour, once the sender chose one (FRD-09). */
+  protected tick(style: FieldStyle | null | undefined): string | null {
+    return style && style.colour !== DEFAULT_FIELD_STYLE.colour
+      ? fieldColourCss(style.colour)
+      : null;
   }
 
   protected fieldClass(f: SignerField): string {

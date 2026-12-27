@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { degrees, PDFDocument, PDFName, StandardFonts } from 'pdf-lib';
 import { flattenFields, wrapText, type FlattenField } from './flatten';
+import { DEFAULT_FIELD_STYLE, type FieldStyle } from '@signatrak/shared/domain';
 import { renderPdfPage } from './render-page';
 
 async function solidPng(): Promise<Uint8Array> {
@@ -161,5 +162,95 @@ describe('flattenFields preview options (FR-03-028, BR-03-14)', () => {
     expect(await darkestIn(marked.bytes, top)).toBeLessThan(200);
     const plain = await flattenFields(await blankPage(), []);
     expect(await darkestIn(plain.bytes, top)).toBe(255);
+  });
+});
+
+describe('field styles in the PDF (FRD-09)', () => {
+  const box = { page: 1, x: 100, y: 200, width: 200, height: 40 };
+  const style = (over: Partial<FieldStyle>): FieldStyle => ({ ...DEFAULT_FIELD_STYLE, ...over });
+
+  async function print(field: Partial<FlattenField>): Promise<Uint8Array> {
+    const doc = await PDFDocument.create();
+    doc.addPage([612, 792]);
+    const made = await flattenFields(await doc.save(), [
+      { ...box, kind: 'text', text: 'Gerente', ...field } as FlattenField,
+    ]);
+    return made.bytes;
+  }
+
+  /** The first text drawn: its left edge, its size and the font it names. */
+  async function drawn(bytes: Uint8Array) {
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const task = getDocument({ data: new Uint8Array(bytes) });
+    const page = await (await task.promise).getPage(1);
+    const [item] = (await page.getTextContent()).items as {
+      transform: number[];
+      width: number;
+      str: string;
+    }[];
+    await task.destroy();
+    const fonts = new TextDecoder('latin1').decode(bytes).match(/BaseFont \/([\w-]+)/g) ?? [];
+    return { x: item.transform[4], size: item.transform[0], width: item.width, fonts };
+  }
+
+  /** The most saturated pixel in the field's box. */
+  async function hueOf(bytes: Uint8Array): Promise<number[]> {
+    const page = await renderPdfPage(bytes, 1, 1584);
+    const { loadImage, createCanvas } = await import('@napi-rs/canvas');
+    const image = await loadImage(page.png);
+    const canvas = createCanvas(image.width, image.height);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(200, 400, 400, 80);
+    let best = [0, 0, 0];
+    const spread = (c: number[]) => Math.max(...c) - Math.min(...c);
+    for (let i = 0; i < data.length; i += 4) {
+      const c = [data[i], data[i + 1], data[i + 2]];
+      if (spread(c) > spread(best)) best = c;
+    }
+    return best;
+  }
+
+  it('AC-09-01: prints blue, bold, 14 pt and centred', async () => {
+    const bytes = await print({
+      style: style({ colour: 'blue', bold: true, size: 14, align: 'center' }),
+    });
+    const text = await drawn(bytes);
+    expect(text.size).toBeCloseTo(14);
+    expect(text.x + text.width / 2).toBeCloseTo(200, 0);
+    expect(text.fonts).toContain('BaseFont /Helvetica-Bold');
+    const [r, , b] = await hueOf(bytes);
+    expect(b).toBeGreaterThan(r + 80);
+  });
+
+  it('prints right-aligned, in serif italic', async () => {
+    const text = await drawn(
+      await print({ style: style({ align: 'right', font: 'serif', italic: true }) }),
+    );
+    expect(text.x + text.width).toBeCloseTo(298, 0);
+    expect(text.fonts).toContain('BaseFont /Times-Italic');
+  });
+
+  it('AC-09-03: 24 pt in a narrow box shrinks and stays inside it', async () => {
+    const text = await drawn(
+      await print({
+        text: 'Gerente general de operaciones',
+        width: 60,
+        style: style({ size: 24 }),
+      }),
+    );
+    expect(text.size).toBeLessThan(24);
+    expect(text.x + text.width).toBeLessThanOrEqual(160);
+  });
+
+  it('AC-09-05: a tick prints in its colour', async () => {
+    const [r, , b] = await hueOf(await print({ kind: 'check', style: style({ colour: 'red' }) }));
+    expect(r).toBeGreaterThan(b + 80);
+  });
+
+  it('BR-09-08: no style prints like the default style', async () => {
+    const [none, plain] = [await print({}), await print({ style: DEFAULT_FIELD_STYLE })];
+    expect(await drawn(none)).toEqual(await drawn(plain));
+    expect((await drawn(none)).size).toBeCloseTo(11);
   });
 });

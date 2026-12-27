@@ -224,12 +224,36 @@ type Field {
   placeholder: String
   recipientId: ID!
   required: Boolean!
+
+  """Null: the default style"""
+  style: FieldStyle
   type: FieldType!
   width: Float!
 
   """PDF points from the page origin"""
   x: Float!
   y: Float!
+}
+
+enum FieldAlign {
+  center
+  left
+  right
+}
+
+"""BR-09-01"""
+enum FieldColour {
+  black
+  blue
+  grey
+  ink
+  red
+}
+
+enum FieldFont {
+  mono
+  sans
+  serif
 }
 
 input FieldInput {
@@ -247,10 +271,35 @@ input FieldInput {
   placeholder: String
   recipientId: ID!
   required: Boolean
+
+  """Omit for the default style"""
+  style: FieldStyleInput
   type: FieldType!
   width: Float!
   x: Float!
   y: Float!
+}
+
+type FieldStyle {
+  align: FieldAlign!
+  bold: Boolean!
+  colour: FieldColour!
+  font: FieldFont!
+  italic: Boolean!
+
+  """Points; null: Automático"""
+  size: Int
+}
+
+input FieldStyleInput {
+  align: FieldAlign!
+  bold: Boolean!
+  colour: FieldColour!
+  font: FieldFont!
+  italic: Boolean!
+
+  """Points; null: Automático"""
+  size: Int
 }
 
 enum FieldType {
@@ -718,6 +767,9 @@ type SenderField {
   page: Int!
   placeholder: String
   required: Boolean!
+
+  """Null: the default style"""
+  style: FieldStyle
   type: SenderFieldType!
 
   """
@@ -752,6 +804,9 @@ input SenderFieldInput {
   page: Int!
   placeholder: String
   required: Boolean
+
+  """Omit for the default style"""
+  style: FieldStyleInput
   type: SenderFieldType!
   width: Float!
   x: Float!
@@ -875,6 +930,9 @@ type TemplateField {
   placeholder: String
   required: Boolean!
   roleId: ID!
+
+  """Null: the default style"""
+  style: FieldStyle
   type: FieldType!
   width: Float!
   x: Float!
@@ -896,6 +954,9 @@ input TemplateFieldInput {
   placeholder: String
   required: Boolean
   roleId: ID!
+
+  """Omit for the default style"""
+  style: FieldStyleInput
   type: FieldType!
   width: Float!
   x: Float!

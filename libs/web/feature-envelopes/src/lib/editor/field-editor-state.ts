@@ -2,6 +2,9 @@ import {
   DEFAULT_FIELD_SIZE,
   LIMITS,
   MIN_FIELD_SIZE,
+  DEFAULT_FIELD_STYLE,
+  fieldStyling,
+  type FieldStyle,
   type FieldType,
 } from '@signatrak/shared/domain';
 import { translate } from '@signatrak/shared/i18n';
@@ -51,6 +54,8 @@ export interface EditorField extends SenderSettings {
   label: string | null;
   placeholder: string | null;
   maxLength: number | null;
+  /** FRD-09; null is the default style. Each placement has its own (D6). */
+  style: FieldStyle | null;
 }
 
 export interface PageSize {
@@ -124,6 +129,7 @@ export function placeField(
       id: null,
       ...input,
       ...settings,
+      style: null, // FR-09-010
       x: at.x - size.width / 2,
       y: at.y - size.height / 2,
       width: size.width,
@@ -186,6 +192,27 @@ export function copyToAllPages(field: EditorField, pages: readonly PageSize[]): 
       ),
     ];
   });
+}
+
+/**
+ * FR-09-008: the source's style on every text field of its document; a Casilla
+ * takes only the colour. Also says how many fields took it.
+ */
+export function copyStyleToDocument(
+  fields: readonly EditorField[],
+  source: EditorField,
+): { fields: EditorField[]; count: number } {
+  let count = 0;
+  const next = fields.map((f) => {
+    const styling = fieldStyling(f.type);
+    if (f.documentId !== source.documentId || styling === 'none') return f;
+    count++;
+    if (styling === 'text') return { ...f, style: source.style };
+    const colour = source.style?.colour ?? DEFAULT_FIELD_STYLE.colour;
+    const plain = colour === DEFAULT_FIELD_STYLE.colour;
+    return { ...f, style: plain ? null : { ...DEFAULT_FIELD_STYLE, colour } };
+  });
+  return { fields: next, count };
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -282,6 +309,7 @@ const SAVED_PROPS = [
   'label',
   'placeholder',
   'maxLength',
+  'style',
   'senderKey',
   'multiline',
   'minValue',

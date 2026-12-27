@@ -2,7 +2,7 @@
 
 ## Specifications (FRDs)
 
-The MVP is specified as nine FRDs. Copies of the written ones live in [`frd/`](frd/); each file says which claude.ai doc it was exported from. Edit the doc, then re-export the file here.
+The MVP is specified as ten FRDs. Copies of the written ones live in [`frd/`](frd/); each file says which claude.ai doc it was exported from. Edit the doc, then re-export the file here.
 
 | FRD    | Module                                                                          | Status in repo                                                  |
 | ------ | ------------------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -15,6 +15,7 @@ The MVP is specified as nine FRDs. Copies of the written ones live in [`frd/`](f
 | FRD-06 | [Audit trail, sealing and certificate](frd/FRD-06-audit-sealing-certificate.md) | Done; self-issued test seal until an AATL certificate is bought |
 | FRD-07 | [Notifications and emails](frd/FRD-07-notifications-and-emails.md)              | Done; sending domain DNS and Twilio sender still to set up      |
 | FRD-08 | [Public API and webhooks](frd/FRD-08-public-api.md)                             | Done; usage metering waits on billing                           |
+| FRD-09 | [Field styling](frd/FRD-09-field-styling.md)                                    | Done; open questions listed in the FRD                          |
 
 ## Other
 

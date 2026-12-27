@@ -6,11 +6,13 @@ import {
   isSenderFieldType,
   isUuid,
   LIMITS,
+  normalizeFieldStyle,
   normalizeSenderFieldConfig,
   SENDER_ONLY_FIELD_TYPES,
   senderFieldKeyFor,
   validateFieldPlacement,
   validateSenderValue,
+  type FieldStyle,
   type FieldType,
   type NormalizedSenderFieldConfig,
   type SenderFieldType,
@@ -38,6 +40,8 @@ export interface SenderFieldInput {
   required?: boolean;
   placeholder?: string | null;
   maxLength?: number | null;
+  /** FRD-09 D6: this placement's own; null or absent is the default style. */
+  style?: Partial<FieldStyle> | null;
   multiline?: boolean | null;
   minValue?: number | null;
   maxValue?: number | null;
@@ -63,6 +67,7 @@ export interface SenderFieldPlacement {
   y: number;
   width: number;
   height: number;
+  style: FieldStyle | null;
 }
 
 export interface SenderFieldPlan {
@@ -161,6 +166,7 @@ export function planSenderFields(
       y: f.y,
       width: f.width,
       height: f.height,
+      style: checkedStyle(f.type, f.style, index),
     });
     settings.set(key, { ...normalized.config, placeholder });
   });
@@ -256,6 +262,17 @@ export function readSenderValues<R extends Parameters<typeof rulesOf>[0] & { key
     out.set(key, checked.value);
   }
   return out;
+}
+
+/** BR-09-07: the style to store, or a refusal the editor can show. */
+export function checkedStyle(
+  type: FieldType,
+  style: Partial<FieldStyle> | null | undefined,
+  index: number,
+): FieldStyle | null {
+  const checked = normalizeFieldStyle(type, style);
+  if (!checked.ok) throw new RuleViolation('invalidFieldStyle', { index });
+  return checked.style;
 }
 
 /** FR-05-050: a signer field may not take a type only sender fields have. */

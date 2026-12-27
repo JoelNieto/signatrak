@@ -9,6 +9,7 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
   OnInit,
   output,
   signal,
@@ -18,6 +19,7 @@ import {
 import { describeError } from '@signatrak/web/data-access';
 import {
   ButtonDirective,
+  FieldText,
   IconComponent,
   type IconName,
   InputDirective,
@@ -26,16 +28,21 @@ import {
 } from '@signatrak/web/ui';
 import {
   FIELD_TYPES,
+  fieldColourCss,
+  fieldStyling,
   formatSenderValue,
   LIMITS,
+  normalizeFieldStyle,
   SENDER_FIELD_TYPES,
   SENDER_ONLY_FIELD_TYPES,
+  type FieldStyle,
   type FieldType,
   type SenderFieldType,
 } from '@signatrak/shared/domain';
 import { translate, type MessageKey } from '@signatrak/shared/i18n';
 import {
   clampToPage,
+  copyStyleToDocument,
   copyToAllPages,
   diffFields,
   duplicateField,
@@ -51,6 +58,7 @@ import {
   type PageSize,
 } from './field-editor-state';
 import { checkSenderValue, pageList, SenderValueField, type SenderRules } from './sender-value';
+import { FieldStylePanel } from './field-style-panel';
 import { PageImage } from './page-image';
 import { PageNavigator } from './page-navigator';
 import { clampPageIndex, currentPageIndex, fitWidthZoom, flattenPages } from './page-navigation';
@@ -102,6 +110,8 @@ interface Gesture {
   selector: 'st-fields-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldStylePanel,
+    FieldText,
     ButtonDirective,
     IconComponent,
     InputDirective,
@@ -456,7 +466,7 @@ interface Gesture {
                   <div
                     data-page
                     role="group"
-                    class="relative border border-line bg-surface"
+                    class="@container relative border border-line bg-surface"
                     [class.cursor-crosshair]="!!tool()"
                     [style.width.px]="pageWidthPx(page)"
                     [style.aspect-ratio]="page.width + ' / ' + page.height"
@@ -482,17 +492,38 @@ interface Gesture {
                         (click)="$event.stopPropagation(); selectedKey.set(f.key)"
                         (pointerdown)="startGesture($event, f, 'move', page)"
                       >
-                        <!-- Label (or type) and signer, so a field reads without its colour (FR-03-021). -->
-                        <span class="flex min-w-0 flex-col leading-tight">
-                          <span class="truncate font-medium"
-                            >{{ f.label || typeLabel(f.type) }}{{ f.required ? '' : ' ?' }}</span
+                        @if (printed(f); as text) {
+                          <!-- FR-09-007: as it will print; the signer is the number, the colour and the name read aloud. -->
+                          <st-field-text
+                            [text]="text"
+                            [fieldStyle]="f.style"
+                            [width]="f.width"
+                            [height]="f.height"
+                            [pageWidth]="page.width"
+                            [multiline]="f.multiline"
+                            data-field-text
+                          />
+                        } @else if (f.type === 'checkbox' && f.style) {
+                          <span
+                            class="absolute inset-0 grid place-items-center"
+                            [style.color]="css(f.style.colour)"
+                            aria-hidden="true"
+                            >✓</span
                           >
-                          <span class="truncate">{{ fieldSubtitle(f) }}</span>
-                        </span>
+                        } @else {
+                          <!-- Label (or type) and signer, so a field reads without its colour (FR-03-021). -->
+                          <span class="flex min-w-0 flex-col leading-tight">
+                            <span class="truncate font-medium"
+                              >{{ f.label || typeLabel(f.type) }}{{ f.required ? '' : ' ?' }}</span
+                            >
+                            <span class="truncate">{{ fieldSubtitle(f) }}</span>
+                          </span>
+                        }
                         @if (!isSender(f)) {
                           <span
-                            class="inline-flex size-4 shrink-0 items-center justify-center rounded-pill text-[10px]"
+                            class="relative inline-flex size-4 shrink-0 items-center justify-center rounded-pill text-[10px]"
                             [class]="tone(colourOf(f.recipientId)).badge"
+                            [class.ml-auto]="f.style?.align !== 'right'"
                             aria-hidden="true"
                             >{{ signerNumber(f.recipientId) }}</span
                           >
@@ -675,6 +706,14 @@ interface Gesture {
                 />
               }
             }
+            <st-field-style-panel
+              [type]="f.type"
+              [fieldStyle]="f.style"
+              [canApplyToAll]="otherStyled(f)"
+              [note]="styleNote()"
+              (styleChange)="updateStyle(f.key, $event)"
+              (applyToAll)="applyStyleToAll(f)"
+            />
             <p class="rounded-sm bg-surface-raised px-3 py-2 text-code text-ink-muted">
               {{
                 'fields.position'
@@ -774,6 +813,14 @@ interface Gesture {
                 />
               </label>
             }
+            <st-field-style-panel
+              [type]="f.type"
+              [fieldStyle]="f.style"
+              [canApplyToAll]="otherStyled(f)"
+              [note]="styleNote()"
+              (styleChange)="updateStyle(f.key, $event)"
+              (applyToAll)="applyStyleToAll(f)"
+            />
             <p class="rounded-sm bg-surface-raised px-3 py-2 text-code text-ink-muted">
               {{
                 'fields.position'
@@ -876,6 +923,8 @@ export class FieldsStep implements OnInit {
   protected readonly saveError = signal<string | null>(null);
   protected readonly dirty = signal(false);
   protected readonly valueError = signal<string | null>(null);
+  /** What "Aplicar a todos" did, until the next change or selection. */
+  protected readonly styleNote = linkedSignal({ source: this.selectedKey, computation: () => '' });
 
   private readonly commands = inject(EditorBackend);
   /** An envelope holds the sender's values; a template only their defaults. */
@@ -1153,6 +1202,20 @@ export class FieldsStep implements OnInit {
       ? translate('templates.senderFields.sameKey', { n: pages[0] })
       : translate('templates.senderFields.sameKeyMany', { paginas: pageList(pages) });
   }
+  protected readonly css = fieldColourCss;
+  /** FR-09-007: the text a field shows on the page: the sender's value, else its label. */
+  protected printed(f: EditorField): string | null {
+    if (fieldStyling(f.type) !== 'text') return null;
+    if (isSenderField(f) && f.senderKey && this.holdsValues && this.valueOf(f.senderKey)) {
+      return this.fieldSubtitle(f);
+    }
+    return `${f.label || this.typeLabel(f.type)}${f.required ? '' : ' ?'}`;
+  }
+  protected otherStyled(f: EditorField): boolean {
+    return this.fields().some(
+      (o) => o.key !== f.key && o.documentId === f.documentId && fieldStyling(o.type) !== 'none',
+    );
+  }
   protected round(value: number): number {
     return Math.round(value);
   }
@@ -1329,6 +1392,21 @@ export class FieldsStep implements OnInit {
     return lines.length ? [...new Set(lines)] : null;
   }
 
+  /** FR-09-007: applied to the field as it is now, so quick changes add up. */
+  protected updateStyle(key: string, change: Partial<FieldStyle> | null): void {
+    const f = this.fields().find((x) => x.key === key);
+    if (!f) return;
+    const next = normalizeFieldStyle(f.type, change && { ...f.style, ...change });
+    if (next.ok) this.update(key, { style: next.style });
+  }
+
+  /** FR-09-008: one undoable action. */
+  protected applyStyleToAll(f: EditorField): void {
+    const { fields, count } = copyStyleToDocument(this.fields(), f);
+    this.commit(fields);
+    this.styleNote.set(translate('fields.style.applied', { n: count }));
+  }
+
   protected duplicate(f: EditorField): void {
     const copy = duplicateField(f, this.pageOf(f));
     this.commit([...this.fields(), copy]);
@@ -1464,6 +1542,7 @@ export class FieldsStep implements OnInit {
   }
 
   private afterChange(): void {
+    this.styleNote.set('');
     this.canUndo.set(this.history.canUndo);
     this.canRedo.set(this.history.canRedo);
     this.version++;
@@ -1517,6 +1596,7 @@ export class FieldsStep implements OnInit {
             label: f.label,
             placeholder: f.placeholder,
             maxLength: f.maxLength,
+            style: f.style,
             options: f.type === 'dropdown' && f.options ? [...f.options] : null,
           })),
         );
@@ -1585,6 +1665,7 @@ function senderInput(f: EditorField) {
     required: f.required,
     placeholder: f.placeholder,
     maxLength: f.maxLength,
+    style: f.style,
     multiline: f.multiline,
     minValue: f.minValue,
     maxValue: f.maxValue,

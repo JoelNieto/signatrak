@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { DEFAULT_FIELD_STYLE, fieldColourCss } from '@signatrak/shared/domain';
 import { SigningApi, type SignerEnvelope, type SignerField } from '../signing-api';
 import { DocumentStep } from './document.step';
 
@@ -154,6 +155,37 @@ describe('DocumentStep (FR-04-021..044)', () => {
     expect(shown.some((el) => el.closest('button'))).toBe(false);
     expect(root().querySelectorAll('[id^="field-"]')).toHaveLength(3);
     expect(text()).toContain('Campo 1 de 3');
+  });
+
+  it('FR-09-021, FR-09-022: values show in their style and prompts keep the app’s look', () => {
+    const style = { ...DEFAULT_FIELD_STYLE, colour: 'blue' as const, bold: true, size: 14 };
+    const [cedula, check, , name] = FIELDS;
+    const styled = (value: string | null) => {
+      fixture.componentRef.setInput('envelope', {
+        ...ENVELOPE,
+        fields: [
+          { ...cedula, value, style },
+          { ...check, value: 'true', style: { ...DEFAULT_FIELD_STYLE, colour: 'red' } },
+          { ...name, style },
+        ],
+        senderValues: ENVELOPE.senderValues?.map((v) => ({ ...v, style })),
+      } satisfies SignerEnvelope);
+      fixture.detectChanges();
+      return [...root().querySelectorAll<HTMLElement>('st-field-text')];
+    };
+    const shown = styled('8-123-456');
+    expect(shown.map((el) => el.textContent?.trim())).toEqual([
+      '1,200.00',
+      '8-123-456',
+      'Juan Ríos',
+    ]);
+    for (const el of shown) {
+      expect(el.style.color).toBe(fieldColourCss('blue'));
+      expect(el.style.fontWeight).toBe('700');
+    }
+    expect(fieldButton('f-check').querySelector('span')?.style.color).toBe(fieldColourCss('red'));
+    styled(null);
+    expect(fieldButton('f-text').querySelector('st-field-text')).toBeNull();
   });
 
   it('FR-04-024: each document links to its original PDF', () => {

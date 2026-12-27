@@ -1,6 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBase64, IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import {
+  FIELD_ALIGNS,
+  FIELD_COLOURS,
+  FIELD_FONTS,
   FIELD_TYPES,
   SIGNATURE_FONTS,
   SIGNATURE_KINDS,
@@ -96,6 +99,17 @@ export class SignerDocumentDto {
   @ApiProperty({ type: [PageSizeViewDto] }) pages!: PageSizeViewDto[];
 }
 
+/** FRD-09: how a value looks on the page and in the sealed PDF. */
+export class FieldStyleDto {
+  @ApiProperty({ enum: FIELD_COLOURS }) colour!: string;
+  @ApiProperty() bold!: boolean;
+  @ApiProperty() italic!: boolean;
+  @ApiProperty({ type: Number, nullable: true, description: 'Points; null: Automático' })
+  size!: number | null;
+  @ApiProperty({ enum: FIELD_ALIGNS }) align!: string;
+  @ApiProperty({ enum: FIELD_FONTS }) font!: string;
+}
+
 export class SignerFieldDto {
   @ApiProperty() id!: string;
   @ApiProperty() documentId!: string;
@@ -109,6 +123,8 @@ export class SignerFieldDto {
   @ApiProperty({ type: String, nullable: true }) label!: string | null;
   @ApiProperty({ type: String, nullable: true }) placeholder!: string | null;
   @ApiProperty({ type: Number, nullable: true }) maxLength!: number | null;
+  @ApiProperty({ type: FieldStyleDto, nullable: true, description: 'Null: the default style' })
+  style!: FieldStyleDto | null;
   @ApiProperty({
     type: [String],
     nullable: true,
@@ -132,6 +148,8 @@ export class SenderValueDto {
   @ApiProperty({ description: 'As printed: dd/mm/aaaa, es-PA separators (FR-05-057)' })
   text!: string;
   @ApiProperty() multiline!: boolean;
+  @ApiProperty({ type: FieldStyleDto, nullable: true, description: 'Null: the default style' })
+  style!: FieldStyleDto | null;
 }
 
 /** FR-04-025: a field completed by a signer who already finished, as it will print. */
@@ -143,6 +161,8 @@ export class CompletedFieldDto {
   @ApiProperty() width!: number;
   @ApiProperty() height!: number;
   @ApiProperty({ enum: ['text', 'check', 'image'] }) kind!: string;
+  @ApiProperty({ type: FieldStyleDto, nullable: true, description: 'Null: the default style' })
+  style!: FieldStyleDto | null;
   @ApiProperty({ type: String, nullable: true }) text!: string | null;
   @ApiProperty({ type: String, nullable: true, description: 'Short-lived URL of the PNG' })
   imageUrl!: string | null;

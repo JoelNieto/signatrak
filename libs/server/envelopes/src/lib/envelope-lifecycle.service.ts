@@ -623,6 +623,7 @@ export class EnvelopeLifecycleService implements RoutingTurns {
           label: f.label,
           placeholder: f.placeholder,
           maxLength: f.maxLength,
+          style: f.style,
           options: f.options,
         })),
       );
